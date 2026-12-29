@@ -1,0 +1,441 @@
+import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell, type WebContents } from 'electron';
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
+import { alimDinleme } from '../cekirdek/islemler.ts';
+import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
+import { dosyaAdi } from '../cekirdek/yol.ts';
+import { Ayirici } from './ayir.ts';
+import { Guzellestirici } from './guzellestir.ts';
+import { bitmisVideo, hedefDenetle } from './bitmis-video.ts';
+import { cozucuyuKur } from './cozucu.ts';
+import { kaydet, kisaIleti, KullaniciHatasi } from './ipc.ts';
+import { Kayit } from './kayit.ts';
+import { Prova } from './prova.ts';
+import { kodlayiciyiKur } from './kodlayici.ts';
+import { Oturum, projeOzeti, type OturumAyari } from './oturum.ts';
+import { KOKEN, protokoluKur, semayiTanit } from './protokol.ts';
+import { ayirAyari, bosOlur, dilim, dizge, guzelAyari, islem, kanallar, karsilastirma, kimlik, kip, klipListesi, mantik, ornek, sarmaHizi, secenek, tam, type Denet } from './sema.ts';
+import { Ses } from './ses.ts';
+import { BOS_TERCIH, sesTercihiOku, type SesTercihi } from './ses-tercihi.ts';
+
+const TASLAK = !app.isPackaged;
+const ortam = (ad: string): string | undefined => TASLAK ? process.env[ad] : undefined;
+
+const UZAKTAN = ['remote-debugging-port', 'remote-debugging-pipe'];
+if (!TASLAK && [...UZAKTAN, 'no-sandbox', 'disable-web-security', 'load-extension', 'inspect', 'inspect-brk'].some(a => app.commandLine.hasSwitch(a))) app.exit(1);
+if (UZAKTAN.some(a => app.commandLine.hasSwitch(a))) app.exit(1);
+if (ortam('RESONA_CDP') === '1') app.commandLine.appendSwitch('remote-debugging-port', '0');
+
+if (ortam('RESONA_GIZLI')) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.enableSandbox();
+semayiTanit();
+const veri = ortam('RESONA_VERI');
+if (veri) app.setPath('userData', path.resolve(veri));
+app.setName(URUN_ADI);
+if (!app.requestSingleInstanceLock()) app.exit(0);
+
+const MAIN = __dirname;
+let pencere: BrowserWindow | null = null, oturum: Oturum | null = null, kapaniyor = false, hazirlaniyor = false;
+const wc = (): WebContents | null => pencere && !pencere.isDestroyed() ? pencere.webContents : null;
+let sayfaVar = false;
+const yay = (o: KopruOlay): void => { const w = wc(); if (sayfaVar && w && !w.isDestroyed()) w.send('resona:olay', o); };
+
+interface Ayar { ses: SesTercihi; projeler: string[] }
+const ayarYolu = (): string => path.join(app.getPath('userData'), 'ayar.json');
+function ayarOku(): Ayar {
+  const v: Ayar = { ses: BOS_TERCIH, projeler: [] };
+  try {
+    const x = JSON.parse(fs.readFileSync(ayarYolu(), 'utf8')) as Partial<Ayar>;
+    const yazi = (s: unknown): string | null => typeof s === 'string' && s.length < 1000 ? s : null;
+    v.ses = sesTercihiOku(x.ses);
+    if (Array.isArray(x.projeler)) v.projeler = x.projeler.filter((p): p is string => yazi(p) !== null && path.isAbsolute(p)).slice(0, 100);
+  } catch { }
+  return v;
+}
+let ayar: Ayar;
+function ayarYaz(): void {
+  try { const g = `${ayarYolu()}.yeni`; fs.writeFileSync(g, JSON.stringify(ayar)); fs.renameSync(g, ayarYolu()); } catch (e) { console.error('Ayar yazılamadı:', e); }
+}
+
+let ses: Ses, kayit: Kayit, ayirici: Ayirici, prova: Prova, guzel: Guzellestirici;
+const kok = (): string => path.resolve(process.env['RESONA_KLASOR'] ?? path.join(app.getPath('documents'), 'Resona'));
+const yedekKlasoru = (): string => path.join(app.getPath('userData'), 'yedek');
+let dinlenen: Kimlik | null = null;
+const oturumAyari: OturumAyari = {
+  mainKlasor: MAIN, yay, get yedek() { return yedekKlasoru(); }, miks: g => ses.goruntuKoy(g), karsilastirma: () => guzel.karsilastirma, olcu: (medya, bas, son) => guzel.olcu(medya, bas, son),
+  miksKur: (p, kur) => { const d = dinlenen === null ? null : alimDinleme(p, dinlenen); return d ? kur(d.proje) : kayit.goruntu(p, kur); },
+  sor: async (ileti, ayrinti, evet) => await soru(ileti, ayrinti, ['Vazgeç', evet], 0, 1) === 1,
+};
+function dinlemeyiBirak(): void { if (dinlenen !== null) { dinlenen = null; oturum?.miksYolla(); } }
+
+const klasorKimligi = (k: string): string => createHash('sha256').update(path.resolve(k).toLowerCase()).digest('hex').slice(0, 32);
+function projeKlasorleri(): string[] {
+  let l: string[] = [];
+  try { l = fs.readdirSync(kok(), { withFileTypes: true }).filter(e => e.isDirectory()).slice(0, 5000).map(e => path.join(kok(), e.name)); } catch { }
+  const var_ = new Set(l.map(klasorKimligi));
+  return [...l, ...ayar.projeler.filter(p => !var_.has(klasorKimligi(p)) && !p.startsWith('\\\\') && fs.existsSync(p))];
+}
+function sonProjeler(): ProjeOzeti[] {
+  const sure = { kalan: 1500 };
+  return projeKlasorleri().flatMap(k => { const o = projeOzeti(k, yedekKlasoru(), sure); return o ? [{ kimlik: klasorKimligi(k), ...o }] : []; }).sort((a, b) => a.degisti < b.degisti ? 1 : -1).slice(0, 100);
+}
+const acik = (): Oturum => { if (!oturum) throw new KullaniciHatasi('projeYok', 'Açık proje yok.'); return oturum; };
+const kayitsiz = (): Oturum => { const o = acik(); if (kayit.suruyor) throw new KullaniciHatasi('kayitta', 'Kayıt sürüyor. Önce kaydı durdur.'); return o; };
+
+async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
+  if (hazirlaniyor) throw new KullaniciHatasi('mesgul', 'Bir proje zaten açılıyor.');
+  hazirlaniyor = true;
+  try {
+    if (oturum) await projeyiKapat();
+    const o = await ac();
+    oturum = o;
+    if (path.dirname(o.klasor).toLowerCase() !== kok().toLowerCase() && !ayar.projeler.includes(o.klasor)) { ayar.projeler = [o.klasor, ...ayar.projeler].slice(0, 100); ayarYaz(); }
+    o.miksYolla();
+    yay({ t: 'durum', durum: o.durum() });
+    void ses.ac(o.proje.oran).catch(e => console.error('Ses açılamadı:', e));
+    return { tamam: true, deger: null };
+  } finally { hazirlaniyor = false; }
+}
+async function projeyiKapat(): Promise<void> {
+  if (!oturum) return;
+  await aktarimiSor();
+  const o = oturum;
+  if (!o) return;
+  if (kayit.suruyor) await kayit.dur();
+  ses.dur();
+  await guzel.vazgec(null);
+  guzel.kapat();
+  await o.kapat();
+  oturum = null;
+  await ses.kapat();
+  yay({ t: 'durum', durum: { proje: null, surum: 0, geriAd: null, yineleAd: null, diskte: true, kurtarilan: 0, salt: false } });
+}
+
+const sinamaYolu = (ad: string): string | null => { const y = ortam(ad); try { return y ? fs.readFileSync(y, 'utf8').trim() || null : null; } catch { return null; } };
+const vazgecildi: Sonuc = { tamam: false, kod: 'vazgecildi', ileti: 'Vazgeçildi.' };
+async function soru(ileti: string, ayrinti: string, dugmeler: string[], varsayilan: number, sinama: number, geri = varsayilan): Promise<number> {
+  if (ortam('RESONA_GIZLI')) return Number(sinamaYolu('RESONA_SINAMA_SORU') ?? sinama);
+  if (!pencere) await pencereAc();
+  return (await dialog.showMessageBox(pencere!, { type: 'warning', title: URUN_ADI, message: ileti, detail: ayrinti, buttons: dugmeler, defaultId: varsayilan, cancelId: geri, noLink: true })).response;
+}
+const SUZGEC = {
+  video: [{ name: 'Video', extensions: ['mp4', 'm4v', 'mov'] }], srt: [{ name: 'Altyazı', extensions: ['srt'] }], proje: [{ name: 'Resona projesi', extensions: ['resona', 'dublor'] }],
+  ses: [{ name: 'Ses', extensions: ['wav', 'mp3', 'flac', 'm4a', 'ogg', 'opus', 'mp4', 'mov'] }],
+};
+async function dosyaSec(tur: keyof typeof SUZGEC, baslik: string): Promise<string | null> {
+  if (ortam('RESONA_SINAMA_DOSYA')) return sinamaYolu('RESONA_SINAMA_DOSYA');
+  const s = await dialog.showOpenDialog(pencere!, { title: baslik, properties: ['openFile', 'dontAddToRecent'], filters: [...SUZGEC[tur], { name: 'Bütün dosyalar', extensions: ['*'] }] });
+  return s.canceled ? null : s.filePaths[0] ?? null;
+}
+
+type Aktarilan = 'WAV' | 'Video' | 'İzler';
+const AKTARILAN: Record<Aktarilan, [string, string]> = { WAV: ['WAV dosyası', 'WAV’dan'], Video: ['bitmiş video', 'Videodan'], İzler: ['ayrılan izler', 'İzlerden'] };
+let aktarimda = false, aktarim: Promise<void> = Promise.resolve(), vazgecme: AbortController | null = null, aktarilan: Aktarilan = 'WAV';
+async function aktarimiSor(): Promise<void> {
+  if (!aktarimda) return;
+  const [ne, neden] = AKTARILAN[aktarilan], s = await soru(`${aktarilan} hâlâ yazılıyor.`, `Şimdi kapatırsan ${ne} oluşmaz. Projeyle ilgili hiçbir şey kaybolmaz.`, ['Bitsin, sonra kapat', `${neden} vazgeç ve kapat`, 'Geri dön'], 0, 1, 2);
+  if (s === 2) throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
+  if (s === 0) return aktarim;
+  vazgecme?.abort();
+  await Promise.race([aktarim, new Promise(c => setTimeout(c, 5000))]);
+}
+const projeUzunlugu = (p: Proje): number => [...p.klipler.map(k => k.bas + k.uzunluk), ...p.videolar.filter(v => v.goster).map(v => v.bas + v.uzunluk), ...p.replikler.map(x => x.cikis)].reduce((a, b) => Math.max(a, b), 0);
+const aktarUzunlugu = (p: Proje): number => projeUzunlugu({ ...p, replikler: [] });
+function eksikSesler(o: Oturum): Medya[] {
+  const p = o.proje, belgeler = new Set(p.klipler.flatMap(k => k.sustur || k.kaynak.tur !== 'belge' ? [] : [k.kaynak.belge])), id = new Set(p.belgeler.filter(b => belgeler.has(b.id)).flatMap(b => b.kanallar.flat().map(x => x.medya)));
+  return p.medya.filter(m => id.has(m.id) && o.depo.yolCoz(m) === null);
+}
+function eksikNotu(o: Oturum): string[] {
+  const l = eksikSesler(o);
+  return l.length ? [`${l.length === 1 ? `“${l[0]!.ad}” ses dosyası` : `${l.length} ses dosyası`} projenin klasöründe bulunamadı. O yerler sessiz.`] : [];
+}
+const kirpmaNotu = (tepe: number): string => `Ses yer yer tavanı aştı ve kırpıldı. En yüksek izin sesini ${(Math.max(0.1, Math.ceil(200 * Math.log10(tepe)) / 10)).toFixed(1).replace('.', ',')} dB kadar kısıp yeniden al.`;
+const ondalik = (x: number): string => (Math.round(x * 10) / 10 || 0).toFixed(1).replace('-', '−').replace('.', ',');
+function olcum(s: { lufs?: number | null; tepe?: number }): { alan: Pick<AktarSonu, 'lufs' | 'tepeDb'>; not: string[] } {
+  const lufs = s.lufs ?? null, tepeDb = s.tepe ? 20 * Math.log10(s.tepe) : null;
+  return { alan: { lufs, tepeDb }, not: tepeDb === null ? [] : [`En yüksek tepe ${ondalik(tepeDb)} dB.`] };
+}
+const ilerle = (oran: number): void => yay({ t: 'aktar', oran, bitti: false });
+
+async function aktarimaBasla(ne: Aktarilan, hazirla: (o: Oturum, iptal: AbortSignal) => Promise<(() => Promise<AktarSonu>) | null>): Promise<Sonuc> {
+  const o = kayitsiz();
+  if (aktarimda) throw new KullaniciHatasi('mesgul', 'Zaten bir dosya yazılıyor.');
+  aktarimda = true; aktarilan = ne;
+  const iptal = vazgecme = new AbortController();
+  let is: (() => Promise<AktarSonu>) | null = null;
+  try {
+    prova.bitir();
+    ses.dur();
+    void guzel.karsilastir(o, null);
+    is = await hazirla(o, iptal.signal);
+    if (!is) return vazgecildi;
+    const bitir = (oran: number, son: AktarSonu): void => { aktarimda = false; yay({ t: 'aktar', oran, bitti: true, ...son }); };
+    aktarim = is().then(s => bitir(s.ileti !== undefined || s.vazgecildi ? 0 : 1, s), e => {
+      if (e instanceof KullaniciHatasi) return bitir(0, e.kod === 'vazgecildi' ? { vazgecildi: true } : { ileti: e.message });
+      console.error(`${ne} yazılamadı:`, e);
+      bitir(0, { ileti: `${ne} yazılamadı. ${kisaIleti(e)}` });
+    });
+    return { tamam: true, deger: null };
+  } finally { if (!is) aktarimda = false; }
+}
+
+const wavAktar = (bit: 16 | 24 | 32): Promise<Sonuc> => aktarimaBasla('WAV', async (o, iptal) => {
+  const uzunluk = aktarUzunlugu(o.proje);
+  if (!o.proje.klipler.length) throw new KullaniciHatasi('bos', 'Çizelgede henüz ses yok.');
+  let yol = sinamaYolu('RESONA_SINAMA_KAYDET');
+  if (!yol && ortam('RESONA_SINAMA_KAYDET')) return null;
+  if (!yol) {
+    const s = await dialog.showSaveDialog(pencere!, { title: 'WAV al', defaultPath: path.join(o.klasor, `${dosyaAdi(o.proje.ad)}.wav`), filters: [{ name: 'WAV', extensions: ['wav'] }], properties: ['showOverwriteConfirmation', 'dontAddToRecent'] });
+    if (s.canceled || !s.filePath) return null;
+    yol = s.filePath;
+  }
+  if (!/\.wav$/i.test(yol)) yol += '.wav';
+  const g = path.relative(path.join(o.klasor, 'medya'), yol);
+  if (!g.startsWith('..') && !path.isAbsolute(g)) throw new KullaniciHatasi('hedef', 'Projenin medya klasörüne yazılamaz. Başka bir klasör seç.');
+  const d = await fs.promises.statfs(path.dirname(yol));
+  if (d.bavail * d.bsize < uzunluk * 2 * bit / 8 + 50e6) throw new KullaniciHatasi('yerYok', 'WAV için diskte yeterli yer yok.');
+  const hedef = yol, notlar = eksikNotu(o);
+  return async () => {
+    const s = await ses.aktar(randomUUID(), hedef, bit, 0, uzunluk, ilerle, iptal);
+    if (s.kod === 'vazgecildi') return { vazgecildi: true };
+    if (!s.tamam) return { ileti: s.ileti ?? 'WAV yazılamadı.' };
+    if ((s.tepe ?? 0) > 1 && s.kirpilan) notlar.unshift(kirpmaNotu(s.tepe!));
+    else if ((s.tepe ?? 0) > 1 && bit === 32) notlar.unshift('Ses yer yer 0 dB üstünde. 32 bit dosyada kırpılmadı ama başka programda kısman gerekir.');
+    const olc = olcum(s);
+    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...notlar, ...s.uyarilar ?? [], ...olc.not] };
+  };
+});
+
+const izleriAyir = (a: AyirAyari): Promise<Sonuc> => aktarimaBasla('İzler', async (o, iptal) => {
+  const notlar = eksikNotu(o), is = await ayirici.hazirla(o, a, aktarUzunlugu(o.proje), iptal);
+  return async () => { const s = await is(); return s.notlar ? { ...s, notlar: [...s.notlar, ...notlar] } : s; };
+});
+
+const videoAktar = (): Promise<Sonuc> => aktarimaBasla('Video', async (o, iptal) => {
+  const p = o.proje, v = p.videolar.find(x => x.goster), m = v && p.medya.find(x => x.id === v.medya), kaynak = m && o.depo.yolCoz(m);
+  if (!v || !m) throw new KullaniciHatasi('videoYok', 'Projede video yok.');
+  if (!kaynak) throw new KullaniciHatasi('videoYok', 'Video dosyası projenin klasöründe bulunamadı.');
+  if (!p.klipler.length) throw new KullaniciHatasi('bos', 'Çizelgede henüz ses yok.');
+  let yol = sinamaYolu('RESONA_SINAMA_KAYDET');
+  if (!yol && ortam('RESONA_SINAMA_KAYDET')) return null;
+  if (!yol) {
+    const s = await dialog.showSaveDialog(pencere!, { title: 'Bitmiş videoyu kaydet', defaultPath: path.join(o.klasor, `${dosyaAdi(p.ad)}.mp4`), filters: [{ name: 'MP4 video', extensions: ['mp4'] }], properties: ['showOverwriteConfirmation', 'dontAddToRecent'] });
+    if (s.canceled || !s.filePath) return null;
+    yol = s.filePath;
+  }
+  if (!/\.mp4$/i.test(yol)) {
+    yol += '.mp4';
+    if (fs.existsSync(yol) && await soru(`“${path.basename(yol)}” zaten var.`, 'Üstüne yazılsın mı?', ['Vazgeç', 'Üstüne yaz'], 0, 0) !== 1) return null;
+  }
+  await hedefDenetle(yol, path.join(o.klasor, 'medya'), kaynak, m.sha256);
+  const hedef = yol, notlar = eksikNotu(o), hiz = m.video?.hiz;
+  return async () => {
+    let miks: Awaited<ReturnType<typeof ses.aktar>> | null = null;
+    const s = await bitmisVideo({
+      kaynak, hedef, mainKlasor: MAIN, projeOrani: p.oran, bas: v.bas - (hiz ? Math.round(v.ilkKare * hiz.payda / hiz.pay * p.oran) : 0), iptal,
+      miks: async (y, bas, son, ilerleme) => miks = await ses.aktar(randomUUID(), y, 32, bas, son, ilerleme, iptal), ilerle,
+    });
+    const w = miks as Awaited<ReturnType<typeof ses.aktar>> | null, olc = olcum({ lufs: w?.lufs ?? null, tepe: s.tepe });
+    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...(s.kirpilan ? [kirpmaNotu(s.tepe)] : []), ...notlar, ...s.notlar, ...w?.uyarilar ?? [], ...olc.not] };
+  };
+});
+
+function ipcKur(): void {
+  const k = <const D extends readonly Denet<any>[]>(ad: string, sema: D, f: Parameters<typeof kaydet<D>>[4]): void => kaydet(`resona:${ad}`, KOKEN, wc, sema, f);
+  const tamam: Sonuc = { tamam: true, deger: null };
+  const sessiz = (f: () => unknown): (() => Promise<Sonuc>) => async () => { await f(); return tamam; };
+  k('sonProjeler', [], sonProjeler);
+  k('yeniProje', [dizge(200, 1), bosOlur(dizge(32767, 3))], async (ad, video) => {
+    if (!ad.trim()) throw new KullaniciHatasi('ad', 'Dublaja bir ad ver.');
+    const yol = video === 'sec' ? await dosyaSec('video', 'Video seç') : video;
+    if (video !== null && !yol) return vazgecildi;
+    const y = await projeyiAc(() => Oturum.yeni(kok(), ad, oturumAyari));
+    if (y.tamam && yol) await acik().ekle(yol, video === 'sec' ? 'video' : null);
+    return y;
+  });
+  k('projeAc', [bosOlur(dizge(32, 32))], async id => {
+    let klasor: string | undefined;
+    if (id === null) { const d = await dosyaSec('proje', 'Proje aç'); if (!d) return vazgecildi; klasor = path.dirname(d); }
+    else klasor = projeKlasorleri().find(x => klasorKimligi(x) === id);
+    if (!klasor) throw new KullaniciHatasi('projeYok', 'Bu proje artık yerinde değil.');
+    const h = klasor;
+    return projeyiAc(() => Oturum.ac(h, oturumAyari));
+  });
+  k('projeKapat', [], sessiz(projeyiKapat));
+  k('uygula', [islem], async i => { await kayitsiz().islemUygula(i); return tamam; });
+  k('geriAl', [], sessiz(() => kayitsiz().geriAl()));
+  k('yinele', [], sessiz(() => kayitsiz().yinele()));
+  k('noktaKoy', [dizge(200, 1)], async ad => { acik().nokta(ad); return tamam; });
+  k('noktalar', [], () => acik().noktalar());
+  k('noktayaDon', [dizge(200, 1)], async id => { kayitsiz().noktayaDon(id); return tamam; });
+  k('dosyaEkle', [secenek('video', 'ses', 'srt')], async tur => {
+    const o = kayitsiz(), yol = await dosyaSec(tur, tur === 'video' ? 'Video ekle' : tur === 'srt' ? 'Altyazı ekle' : 'Ses ekle');
+    if (!yol) return vazgecildi;
+    if (kayitsiz() !== o) throw new KullaniciHatasi('projeYok', 'Dosya seçilirken proje değişti. Yeniden ekle.');
+    await o.ekle(yol, tur);
+    return tamam;
+  });
+  k('birakilan', [dizge(32767, 3), bosOlur(mantik)], async (yol, yeniIz) => { await kayitsiz().ekle(yol, null, yeniIz ?? false); return tamam; });
+  k('videoAdresi', [kimlik], id => ({ tamam: true, deger: acik().videoAdresi(id) }));
+  k('tepeler', [kimlik, tam(0, 63), ornek, ornek, tam(1, 16384)], async (b, kanal, bas, son, sutun) => ({ tamam: true, deger: await acik().tepeler(b, kanal, bas, son, sutun) }));
+  k('sesDurumu', [], async (): Promise<SesDurumu> => { if (!ses.durum.girisler.length && !ses.durum.cikislar.length) await ses.listele(); return ses.durum; });
+  k('girisSec', [bosOlur(dizge(1000)), kip], async (id, kp) => { if (kayit.suruyor) kayitsiz(); await ses.girisSec(id, kp); return tamam; });
+  k('cikisSec', [bosOlur(dizge(1000))], async id => { if (kayit.suruyor) kayitsiz(); await ses.cikisSec(id); return tamam; });
+  k('girisKanal', [kanallar], async l => { if (kayit.suruyor) kayitsiz(); await ses.girisKanal(l); return tamam; });
+  k('surucuPaneli', [], async () => { if (kayit.suruyor) kayitsiz(); await ses.surucuPaneli(); return tamam; });
+  k('aygitYenile', [], async () => { kayitsiz(); await ses.yenile(); return tamam; });
+  k('cal', [ornek, dilim], async (konum, dongu) => {
+    const son = projeUzunlugu(kayitsiz().proje);
+    prova.bitir();
+    dinlemeyiBirak();
+    if (konum >= son && !dongu) { ses.dur(); yay({ t: 'saat', caliyor: false, konum, anMs: performance.timeOrigin + performance.now() }); return tamam; }
+    await ses.cal(konum, dongu, son);
+    return tamam;
+  });
+  k('alimDinle', [kimlik], async alim => {
+    const o = kayitsiz(), d = alimDinleme(o.proje, alim), a = o.proje.alimlar.find(x => x.id === alim), m = o.proje.medya.find(x => x.id === a?.hamMedya);
+    if (!d) throw new KullaniciHatasi('alimYok', 'Bu kaydın çizelgede duyulacak yeri yok.');
+    if (m && o.depo.yolCoz(m) === null) throw new KullaniciHatasi('dosyaYok', 'Bu kaydın ses dosyası projenin klasöründe bulunamadı.');
+    prova.bitir();
+    dinlenen = alim;
+    o.miksYolla();
+    try { await ses.cal(d.bas, null, d.son); } catch (e) { dinlemeyiBirak(); throw e; }
+    return { tamam: true, deger: { bas: d.bas, son: d.son } };
+  });
+  k('sar', [ornek, sarmaHizi], async (konum, hiz) => {
+    const son = projeUzunlugu(kayitsiz().proje);
+    prova.bitir();
+    dinlemeyiBirak();
+    if (hiz > 0 ? konum >= son : konum <= 0) { ses.dur(); yay({ t: 'saat', caliyor: false, konum, anMs: performance.timeOrigin + performance.now() }); return tamam; }
+    await ses.sar(konum, hiz, son);
+    return tamam;
+  });
+  k('tara', [ornek, ornek], async (konum, once) => {
+    if (kayit.suruyor || !oturum) return tamam;
+    try { await ses.tara(konum, once); } catch (e) { if (!(e instanceof KullaniciHatasi)) throw e; }
+    return tamam;
+  });
+  k('provaBasla', [bosOlur(kimlik), ornek, tam(0, 30), bosOlur(kimlik), mantik, mantik], async (r, konum, gs, iz, bip, dongu) => {
+    const o = kayitsiz();
+    if (o.ekleniyor) throw new KullaniciHatasi('mesgul', 'Dosya ekleniyor. Bitince prova yapabilirsin.');
+    dinlemeyiBirak();
+    await prova.basla(o, r, konum, gs, iz, bip, dongu, projeUzunlugu(o.proje));
+    return tamam;
+  });
+  k('dur', [], async () => { if (!kayit.suruyor) ses.dur(); return tamam; });
+  k('kayitBasla', [bosOlur(kimlik), ornek, tam(0, 30), bosOlur(kimlik), bosOlur(mantik)], async (r, konum, gs, iz, bip) => {
+    const o = acik();
+    if (aktarimda) throw new KullaniciHatasi('mesgul', `${aktarilan} yazılıyor. Bitince kaydedebilirsin.`);
+    if (o.ekleniyor) throw new KullaniciHatasi('mesgul', 'Dosya ekleniyor. Bitince kaydedebilirsin.');
+    prova.bitir();
+    dinlemeyiBirak();
+    void guzel.karsilastir(o, null);
+    await kayit.basla(o, r, konum, gs, iz, bip ?? true);
+    return tamam;
+  });
+  k('kayitDur', [], sessiz(() => kayit.dur()));
+  k('wavAktar', [secenek(16, 24, 32)], b => wavAktar(b as 16 | 24 | 32));
+  k('izleriAyir', [ayirAyari], izleriAyir);
+  k('ayirYeri', [mantik], async sec => {
+    const o = acik();
+    if (sec) {
+      const yol = ortam('RESONA_SINAMA_KLASOR') ? sinamaYolu('RESONA_SINAMA_KLASOR') : (await dialog.showOpenDialog(pencere!, { title: 'İzlerin yazılacağı klasör', defaultPath: ayirici.yeri(o), properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'] })).filePaths[0];
+      if (!yol) return vazgecildi;
+      if (acik() !== o) throw new KullaniciHatasi('projeYok', 'Klasör seçilirken proje değişti. Yeniden seç.');
+      ayirici.yerKoy(o, yol);
+    }
+    return { tamam: true, deger: ayirici.yerAdi(o) };
+  });
+  k('ayirAc', [], async () => {
+    const y = ayirici.klasor;
+    if (!y) throw new KullaniciHatasi('yok', 'Klasör artık yerinde değil.');
+    if (!ortam('RESONA_GIZLI') && await shell.openPath(y)) throw new KullaniciHatasi('acilmadi', 'Klasör açılamadı.');
+    return tamam;
+  });
+  k('videoAktar', [], videoAktar);
+  k('efektler', [], () => ses.efektler);
+  k('guzellestir', [klipListesi, guzelAyari], async (klipler, a) => { const o = kayitsiz(); o.yazilabilir(); return { tamam: true, deger: await guzel.basla(o, klipler, a) }; });
+  k('guzelVazgec', [kimlik], async is => { await guzel.vazgec(is); return tamam; });
+  k('sesimiDinle', [klipListesi], async klipler => ({ tamam: true, deger: await guzel.dinle(kayitsiz(), klipler) }));
+  k('karsilastir', [bosOlur(karsilastirma)], async x => { await guzel.karsilastir(kayitsiz(), x); return tamam; });
+  k('aktarVazgec', [], sessiz(() => vazgecme?.abort()));
+}
+
+app.on('web-contents-created', (_e, w) => {
+  w.setWindowOpenHandler(() => ({ action: 'deny' }));
+  for (const olay of ['will-navigate', 'will-redirect', 'will-frame-navigate', 'will-attach-webview'] as const) w.on(olay as 'will-navigate', e => e.preventDefault());
+});
+
+async function pencereAc(): Promise<void> {
+  const p = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 960, minHeight: 600, show: false, backgroundColor: '#17181b', title: URUN_ADI, autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(MAIN, 'preload.cjs'), sandbox: true, contextIsolation: true, webSecurity: true, nodeIntegration: false, nodeIntegrationInWorker: false,
+      webviewTag: false, spellcheck: false, devTools: TASLAK, backgroundThrottling: false,
+    },
+  });
+  pencere = p;
+  p.once('ready-to-show', () => { if (!ortam('RESONA_GIZLI')) return p.show(); p.setSkipTaskbar(true); p.setPosition(-20000, 0); p.showInactive(); });
+  p.on('close', e => { if (!kapaniyor) { e.preventDefault(); void cik(); } });
+  p.on('closed', () => { pencere = null; sayfaVar = false; });
+  p.on('query-session-end', () => { if (kayit.suruyor) void kayit.dur(); });
+  p.webContents.on('render-process-gone', (_e, d) => {
+    sayfaVar = false;
+    if (kapaniyor || d.reason === 'clean-exit') return;
+    console.error('Arayüz süreci durdu:', d.reason);
+    setTimeout(() => { if (!p.isDestroyed()) p.webContents.reload(); }, 300);
+  });
+  p.webContents.on('did-finish-load', () => { sayfaVar = true; if (oturum) yay({ t: 'durum', durum: oturum.durum() }); yay({ t: 'ses', ses: ses.durum }); });
+  await p.loadURL(`${KOKEN}/`);
+}
+
+let cikan: Promise<void> | null = null;
+const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; });
+async function kapan(): Promise<void> {
+  if (kapaniyor) return;
+  try { await projeyiKapat(); } catch (e) {
+    if (e instanceof KullaniciHatasi && e.kod === 'vazgecildi') { if (!pencere) await pencereAc(); return; }
+    console.error('Proje kapatılamadı:', e);
+    if (await soru('Son değişiklikler diske yazılamadı.', 'Diskte yer aç ya da diski yeniden tak, sonra bir daha kapat. Şimdi kapatırsan son değişiklikler kaybolur; ses kayıtların durur.', ['Geri dön', 'Yine de kapat'], 0, 0) === 0) return;
+  }
+  kapaniyor = true;
+  await ses.kapat();
+  app.quit();
+}
+
+app.on('second-instance', () => { if (pencere) { if (pencere.isMinimized()) pencere.restore(); pencere.focus(); } });
+app.on('window-all-closed', () => { if (kapaniyor) app.quit(); else void cik(); });
+app.on('before-quit', e => { if (!kapaniyor) { e.preventDefault(); void cik(); } });
+process.on('unhandledRejection', e => console.error('Yakalanmayan hata:', e));
+
+void app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  ayar = ayarOku();
+  const o = session.defaultSession;
+  o.setPermissionRequestHandler((_w, _i, cb) => cb(false));
+  o.setPermissionCheckHandler(() => false);
+  o.setDevicePermissionHandler(() => false);
+  o.setDisplayMediaRequestHandler((_i, cb) => cb({}));
+  o.on('will-download', e => e.preventDefault());
+  let tablo: Record<string, string> = {};
+  try { tablo = JSON.parse(fs.readFileSync(path.join(MAIN, 'arayuz-tablosu.json'), 'utf8')) as Record<string, string>; } catch (e) { console.error('Arayüz dosya tablosu okunamadı:', e); }
+  protokoluKur(o, { konak: 'uygulama', kok: path.join(MAIN, '..', 'arayuz'), tablo, medya: true });
+  cozucuyuKur(MAIN);
+  kodlayiciyiKur(MAIN);
+  const aygit = ortam('RESONA_AYGIT') ?? (app.isPackaged ? path.join(process.resourcesPath, 'yerel', 'resona-aygit.exe') : path.join(MAIN, '..', 'yerel', 'resona-aygit.exe'));
+  const efektYolu = ortam('RESONA_EFEKT') ?? (app.isPackaged ? path.join(process.resourcesPath, 'yerel', 'resona-efekt.node') : path.join(MAIN, '..', 'yerel', 'resona-efekt.node'));
+  ses = new Ses({
+    exe: aygit.endsWith('.mjs') ? ortam('RESONA_NODE') ?? 'node' : aygit, arg: aygit.endsWith('.mjs') ? [aygit] : [], motorYolu: path.join(MAIN, 'motor.cjs'), efektYolu, sahte: !!ortam('RESONA_SAHTE'),
+    tercih: ayar.ses, tercihYaz: t => { if (ortam('RESONA_SAHTE')) return; ayar.ses = t; ayarYaz(); }, yay,
+  });
+  kayit = new Kayit(ses, yay, path.join(app.getPath('userData'), 'bip'), yedekKlasoru());
+  ayirici = new Ayirici(ses, yay);
+  guzel = new Guzellestirici({ isciYolu: path.join(MAIN, 'isci.cjs'), efektYolu, yay, kayitta: () => kayit.suruyor });
+  prova = new Prova(ses, kayit, yay);
+  ses.calmaBittiOlayi = () => { prova.bitir(); dinlemeyiBirak(); };
+  powerMonitor.on('suspend', () => { if (kayit.suruyor) void kayit.dur(); });
+  ipcKur();
+  await pencereAc();
+}).catch(e => { console.error('Açılamadı:', e); dialog.showErrorBox(URUN_ADI, 'Program açılamadı. Yeniden kurmayı dene.'); app.exit(1); });

@@ -1,0 +1,59 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { AyirAyari, GuzelAyar, Islem, Karsilastirma, KopruApi, KopruOlay, SesKipi } from '../ortak/sozlesme.ts';
+
+const c = (kanal: string, ...a: unknown[]): Promise<never> => ipcRenderer.invoke(`resona:${kanal}`, ...a) as Promise<never>;
+
+const yolu = (dosya: File): string => { try { return webUtils.getPathForFile(dosya); } catch { return ''; } };
+const DOSYA_DEGIL = Promise.resolve({ tamam: false, kod: 'dosyaDegil', ileti: 'Bilgisayarındaki bir dosyayı bırak.' } as never);
+
+const api: KopruApi = {
+  sonProjeler: () => c('sonProjeler'),
+  yeniProje: (ad: string, video: File | 'sec' | null = null) => {
+    if (video === null || video === 'sec') return c('yeniProje', ad, video);
+    const yol = yolu(video);
+    return yol ? c('yeniProje', ad, yol) : DOSYA_DEGIL;
+  },
+  projeAc: (kimlik: string | null) => c('projeAc', kimlik),
+  projeKapat: () => c('projeKapat'),
+  uygula: (islem: Islem) => c('uygula', islem),
+  geriAl: () => c('geriAl'),
+  yinele: () => c('yinele'),
+  noktaKoy: (ad: string) => c('noktaKoy', ad),
+  noktalar: () => c('noktalar'),
+  noktayaDon: (kimlik: string) => c('noktayaDon', kimlik),
+  dosyaEkle: (tur: 'video' | 'ses' | 'srt') => c('dosyaEkle', tur),
+  birakilan: (dosya: File, yeniIz = false) => { const yol = yolu(dosya); return yol ? c('birakilan', yol, yeniIz) : DOSYA_DEGIL; },
+  videoAdresi: (video: string) => c('videoAdresi', video),
+  tepeler: (belge: string, kanal: number, bas: number, son: number, sutun: number) => c('tepeler', belge, kanal, bas, son, sutun),
+  sesDurumu: () => c('sesDurumu'),
+  girisSec: (id: string | null, kip: SesKipi) => c('girisSec', id, kip),
+  cikisSec: (id: string | null) => c('cikisSec', id),
+  girisKanal: (kanallar: number[]) => c('girisKanal', kanallar),
+  surucuPaneli: () => c('surucuPaneli'),
+  aygitYenile: () => c('aygitYenile'),
+  cal: (konum: number, dongu?: [number, number]) => c('cal', konum, dongu ?? null),
+  alimDinle: (alim: string) => c('alimDinle', alim),
+  dur: () => c('dur'),
+  kayitBasla: (replik: string | null, konum: number, geriSayimSn: number, iz?: string | null, bip?: boolean) => c('kayitBasla', replik, konum, geriSayimSn, iz ?? null, bip ?? null),
+  provaBasla: (replik: string | null, konum: number, geriSayimSn: number, iz: string | null, bip: boolean, dongu: boolean) => c('provaBasla', replik, konum, geriSayimSn, iz, bip, dongu),
+  sar: (konum: number, hiz: number) => c('sar', konum, hiz),
+  tara: (konum: number, once: number) => c('tara', konum, once),
+  kayitDur: () => c('kayitDur'),
+  wavAktar: (bit: 16 | 24 | 32) => c('wavAktar', bit),
+  videoAktar: () => c('videoAktar'),
+  izleriAyir: (ayar: AyirAyari) => c('izleriAyir', ayar),
+  ayirYeri: (sec: boolean) => c('ayirYeri', sec),
+  ayirAc: () => c('ayirAc'),
+  aktarVazgec: () => c('aktarVazgec'),
+  efektler: () => c('efektler'),
+  guzellestir: (klipler: string[], ayar: GuzelAyar) => c('guzellestir', klipler, ayar),
+  guzelVazgec: (is: string) => c('guzelVazgec', is),
+  sesimiDinle: (klipler: string[]) => c('sesimiDinle', klipler),
+  karsilastir: (k: Karsilastirma | null) => c('karsilastir', k),
+  dinle: (f: (o: KopruOlay) => void) => {
+    const g = (_e: unknown, o: KopruOlay): void => f(o);
+    ipcRenderer.on('resona:olay', g);
+    return () => { ipcRenderer.removeListener('resona:olay', g); };
+  },
+};
+contextBridge.exposeInMainWorld('resona', Object.freeze(api));

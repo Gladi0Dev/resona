@@ -1,0 +1,106 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { hamaDon } from '../../src/cekirdek/guzellestir.ts';
+import { islemKur } from '../../src/cekirdek/islemler.ts';
+import { ornekKodla, wavBasligiYaz } from '../../src/cekirdek/wav.ts';
+import { konusma } from '../isci/konusma.ts';
+import { bekle, bitir, denet, klasorAc, Uygulama, wavOku } from './ana-ortak.mjs';
+
+const k = klasorAc('guzel'), sha = y => createHash('sha256').update(fs.readFileSync(y)).digest('hex'), ayni = (a, b) => Buffer.compare(Buffer.from(a.v.buffer), Buffer.from(b.v.buffer)) === 0;
+const wavYaz = (ad, x) => { const y = path.join(k, `${ad}.wav`), b = new Uint8Array(x.length * 4); ornekKodla(x, 'f32', b); fs.writeFileSync(y, Buffer.concat([wavBasligiYaz({ oran: 48000, kanal: 1, kare: x.length, depo: 'f32' }), b])); return y; };
+const klasor = path.join(k, 'projeler', 'Güzel'), islenmis = () => fs.readdirSync(path.join(klasor, 'medya', 'islenmis')).sort();
+const AYAR = { dertler: ['roket'], guc: 50, duzey: true };
+
+let u = await Uygulama.ac(k);
+await u.cagir('yeniProje', 'Güzel');
+await u.dosyaEkle('ses', wavYaz('kisa', konusma(10, { gurultu: 0.004 })));
+await u.dosyaEkle('ses', wavYaz('uzun', konusma(400, { gurultu: 0.004 })));
+await u.hazir();
+let p = (await u.durum()).proje;
+const kisa = p.klipler.find(x => x.ad === 'kisa').id, uzun = p.klipler.find(x => x.ad === 'uzun').id, hamYollar = p.medya.map(m => path.join(klasor, m.konum.yol)), hamOzet = hamYollar.map(sha);
+const son = is => u.kadar(`__o.find(o => o.t === "guzel" && o.is === ${JSON.stringify(is)} && o.bitti)`, 60000), calis = async (l, a = AYAR) => son(await u.cagir('guzellestir', l, a));
+const al = async ad => { await u.wavAl(32, path.join(k, ad)); return wavOku(path.join(k, ad)); }, ek = async id => (await u.durum()).proje.klipler.find(x => x.id === id).ekler?.['resona.guzellestir'];
+const ham = await al('ham.wav');
+
+const oneri = await u.cagir('sesimiDinle', [kisa]);
+denet('Sesimi dinle gürültüyü bulur', oneri.emin && oneri.dertler.join() === 'roket', oneri.ileti);
+denet('dinlemek projeyi değiştirmez', (await u.durum()).surum === (await u.olaylar('durum')).at(-1).durum.surum && islenmis().length === 0);
+
+let o = await calis([kisa]);
+p = (await u.durum()).proje;
+const m = p.medya.find(x => x.tur === 'islenmis'), kk = p.klipler.find(x => x.id === kisa);
+denet('işlenir, yeni dosya olur', !o.ileti && !o.vazgecildi && !!m && (await ek(kisa))?.belge != null, o.ileti ? u.cikti.slice(-1500) : '');
+denet('dosya float32, özeti doğru, salt okunur', m.ses.depo === 'f32' && sha(path.join(klasor, m.konum.yol)) === m.sha256 && (fs.statSync(path.join(klasor, m.konum.yol)).mode & 0o200) === 0);
+denet('klibin ham bağı durur', p.belgeler.find(b => b.id === kk.kaynak.belge).kanallar[0][0].medya === m.uretim.kaynaklar[0]);
+denet('mono ses mikste -23 LUFS duyulacak düzeyde', Math.abs(m.uretim.param.lufs - 3 + 23) < 0.6, `${m.uretim.param.lufsHam.toFixed(1)} -> ${m.uretim.param.lufs.toFixed(1)}`);
+const guzel = await al('guzel.wav');
+denet('WAV değişti', guzel.kare === ham.kare && !ayni(guzel, ham));
+
+const surum = (await u.durum()).surum;
+o = await calis([kisa]);
+denet('aynı ayar ikinci kez hesaplanmaz', !o.ileti && islenmis().length === 1 && (await u.durum()).surum === surum);
+await calis([kisa], { ...AYAR, guc: 100 });
+denet('başka güç yeni dosya yapar', islenmis().length === 2 && !ayni(await al('yuz.wav'), guzel));
+await calis([kisa]);
+denet('eski ayara dönünce eski dosya kullanılır', islenmis().length === 2 && ayni(await al('eski.wav'), guzel));
+await calis([kisa], { ...AYAR, guc: 0, duzey: false });
+denet('güç 0: ses ham, ayar yazılı', (await ek(kisa)).belge === null && ayni(await al('sifir.wav'), ham));
+await calis([kisa]);
+
+let is = await u.cagir('guzellestir', [uzun], AYAR);
+await u.kadar(`__o.some(o => o.t === "guzel" && o.is === ${JSON.stringify(is)} && o.oran > 0.3)`, 30000);
+denet('sürerken yarım dosya yazılıyor', islenmis().some(a => a.endsWith('.yarim')));
+const t0 = Date.now();
+await u.cagir('guzelVazgec', is);
+o = await son(is);
+denet('vazgeçilir, iz kalmaz', o.vazgecildi === true && islenmis().length === 2 && await ek(uzun) === undefined, `${Date.now() - t0} ms`);
+
+is = await u.cagir('guzellestir', [uzun], AYAR);
+await u.kadar(`__o.some(o => o.t === "guzel" && o.is === ${JSON.stringify(is)} && o.oran > 0.25)`, 30000);
+await u.cagir('kayitBasla', null, 0, 0, null, false);
+await u.kadar('__o.some(o => o.t === "kayit" && o.durum === "kayitta")');
+const surec = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', `ConvertTo-Json @(Get-CimInstance Win32_Process -Filter "ParentProcessId=${u.s.pid}" | Where-Object { $_.CommandLine -match 'NodeService' } | Sort-Object CreationDate | ForEach-Object { $_.ProcessId })`], { encoding: 'utf8', windowsHide: true }));
+denet('işçi ayrı süreç', surec.length === 2, surec.join());
+process.kill(surec.at(-1));
+o = await son(is);
+denet('işçi ölünce söylenir, yarım dosya kalmaz', /durdu/.test(o.ileti ?? '') && islenmis().length === 2, o.ileti);
+await bekle(1200);
+await u.cagir('kayitDur');
+await u.kadar('__o.some(o => o.t === "kayit" && o.durum === "bitti")');
+await u.kadar('__o.filter(o => o.t === "durum").at(-1).durum.proje.medya.some(m => m.tur === "kayit")');
+const kayit = (await u.durum()).proje.medya.find(x => x.tur === 'kayit');
+denet('kayıt etkilenmez', kayit.ses.ornekSayisi > 48000 && !kayit.kayit.yarim && !kayit.kayit.bosluklar.length, `${kayit.ses.ornekSayisi} örnek`);
+await u.cagir('geriAl');
+
+is = await u.cagir('guzellestir', [uzun], AYAR);
+await u.js('__o = __o.filter(o => o.t !== "kayit"); true');
+await u.cagir('kayitBasla', null, 0, 0, null, false);
+for (let i = 0; i < 150 && !(islenmis().length === 3 && !islenmis().some(a => a.endsWith('.yarim'))); i++) await bekle(200);
+await bekle(600);
+denet('kayıt sürerken sonuç bekletilir', islenmis().length === 3 && !(await u.olaylar('guzel')).some(x => x.is === is && x.bitti) && await ek(uzun) === undefined);
+await u.cagir('kayitDur');
+o = await son(is);
+const ara = (await u.olaylar('guzel')).filter(x => x.is === is).map(x => x.oran);
+denet('ölen işçi yeniden açılır, uzun ses işlenir', !o.ileti && (await ek(uzun))?.belge !== null && islenmis().length === 3, o.ileti ?? '');
+denet('ilerleme hep ileri', ara.length > 5 && ara.every((x, i) => !i || x >= ara[i - 1]), `${ara.length} haber`);
+denet('ham dosyalar değişmedi', hamYollar.every((y, i) => sha(y) === hamOzet[i]));
+p = (await u.durum()).proje;
+await u.cagir('uygula', islemKur(p, 'Sil', p.klipler.filter(x => x.id !== kisa && x.id !== uzun).map(x => ({ tablo: 'klipler', id: x.id, deger: null }))));
+const once = await al('once.wav');
+await u.cagir('guzellestir', [uzun], { ...AYAR, guc: 90 });
+await bekle(500);
+await u.kapat();
+denet('işlerken kapanınca yarım dosya kalmaz', islenmis().length === 3);
+
+u = await Uygulama.ac(k);
+await u.cagir('projeAc', (await u.k_('sonProjeler'))[0].kimlik);
+await u.hazir();
+denet('yeniden açınca işlenmiş ses çalar', ayni(await al('acilan.wav'), once));
+await u.cagir('uygula', hamaDon((await u.durum()).proje, [kisa, uzun]));
+denet('Ham hâline dön: ilk WAV ile bit eşit', ayni(await al('donus.wav'), ham));
+denet('ham dosyalar yine aynı', hamYollar.every((y, i) => sha(y) === hamOzet[i]));
+denet('konsol temiz', !u.konsol.length, u.konsol.join(' | '));
+await u.kapat();
+bitir();

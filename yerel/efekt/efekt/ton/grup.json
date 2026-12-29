@@ -1,0 +1,19 @@
+{
+  "audacity": [
+    "au3-builtin-effects/BassTrebleBase.cpp",
+    "au3-builtin-effects/EchoBase.cpp",
+    "au3-builtin-effects/EqualizationBase.cpp",
+    "au3-builtin-effects/EqualizationCurves.cpp",
+    "au3-builtin-effects/EqualizationCurvesList.cpp",
+    "au3-builtin-effects/EqualizationFilter.cpp",
+    "au3-builtin-effects/EqualizationParameters.cpp",
+    "au3-builtin-effects/ScienFilterBase.cpp",
+    "src/effects/builtin_collection/basstreble/basstrebleeffect.cpp",
+    "src/effects/builtin_collection/equalization_common/equalizationenvelopeutils.cpp",
+    "src/effects/builtin_collection/filtercurveeq/filtercurveeq.cpp",
+    "src/effects/builtin_collection/graphiceq/equalizationbandsliders.cpp",
+    "src/effects/builtin_collection/graphiceq/graphiceq.cpp",
+    "src/effects/builtin_collection/reverb/reverbeffect.cpp"
+  ],
+  "degisen": {}
+}

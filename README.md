@@ -1,0 +1,119 @@
+# Resona
+
+**Dublaj için açık kaynak DAW.** Videoyu aç, repliği oku, kaydet, düzelt, sesi güzelleştir, bitmiş videoyu al.
+
+*Resona is an open source DAW for dubbing on Windows. The interface is in Turkish for now.*
+
+![Kayıt yap: video, replik ve mikrofon düzeyi aynı ekranda](gorsel/kayit.png)
+
+> Resona geliştirme aşamasında. Hazır kurulum dosyası daha yok, şimdilik kaynaktan derleniyor.
+
+## Neler yapıyor?
+
+- **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez.
+- **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
+- **Sesi güzelleştir:** Derdini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, bir alçalıp bir yükselen ses. Önce ve Sonra'yı eşit yükseklikte dinle.
+- **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit.
+- **Ham kayda dokunmaz:** Efekt uygulayınca yeni dosya oluşur, kaydettiğin ses olduğu gibi kalır.
+- **Kayıt kaybolmasın diye:** Ses kayıt sürerken diske yazılır. Program kapanırsa yarım kalan kayıt sonraki açılışta kurtarılır.
+
+## Kurulum
+
+Gerekenler:
+
+- Windows 10 ya da 11, 64 bit
+- [Node.js 24](https://nodejs.org) ya da yenisi
+- [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/), içinden **C++ ile masaüstü geliştirme** seçili
+- [Git](https://git-scm.com)
+
+Sonra:
+
+```powershell
+git clone https://github.com/Gladi0Dev/resona.git
+cd resona
+npm install
+npm run basla
+```
+
+İlk açılışta C++ parçaları da derlenir, birkaç dakika sürebilir. Sonrakiler hızlı açılır.
+
+## Nasıl kullanılır?
+
+Ekranın üstündeki dört adımı sırayla izle.
+
+### 1. Kayıt yap
+
+1. **Video seç**'e bas ya da videoyu pencereye bırak. Videon yoksa **Videosuz başla**.
+2. Metnin varsa **Dosya > Altyazı ekle (SRT)**. Replikler solda sıralanır. SRT olmadan da kayıt alabilirsin.
+3. Sağdaki **Giriş** panelinden mikrofonunu ve kulaklığını seç. ASIO aygıtları listenin başındadır.
+4. Konuş, düzey "Tam kararında" bölümüne gelsin.
+5. Kırmızı **Kayıt** düğmesine bas. Beğenmezsen yeniden kaydet, eski tekrarlar sağda durur.
+
+### 2. Düzelt
+
+![Düzelt: çok izli çizelge](gorsel/duzelt.png)
+
+Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** düğmesi, sıradaki kaydın o ize gitmesini sağlar.
+
+### 3. Sesi güzelleştir
+
+![Sesi güzelleştir: dert kartları ve Önce / Sonra](gorsel/guzellestir.png)
+
+1. Soldan sesi seç. Derdini bilmiyorsan **Sesimi dinle**'ye bas.
+2. Kartlardan birini seç, gücünü ayarla, **Uygula**'ya bas.
+3. **Önce** ve **Sonra** ile karşılaştır. Olmadıysa **Ham hâline dön**.
+
+### 4. Dışa aktar
+
+![Dışa aktar: bitmiş video, yalnız ses ya da ayrı izler](gorsel/disa-aktar.png)
+
+**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur.
+
+Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir.
+
+## Kısayollar
+
+| Tuş | İş |
+|---|---|
+| `Boşluk` | Çal, durdur |
+| `Shift+Boşluk` | Kayıt |
+| `P` | Prova, kaydetmeden |
+| `D` | Döngü |
+| `J` `K` `L` | Geri sar, dur, ileri sar |
+| `←` `→` | Bir kare geri, ileri |
+| `↑` `↓` | Önceki, sonraki replik |
+| `R` | Kesme aracı |
+| `V` | Seçme aracı |
+| `O` | Önce / Sonra |
+| `Ctrl+Z` `Ctrl+Y` | Geri al, yinele |
+| `Ctrl+S` | Dönüş noktası koy |
+
+## Şimdilik olmayanlar
+
+- Hazır kurulum dosyası
+- MP4 ve MOV dışındaki video biçimleri
+- VST eklentileri
+- Mac ve Linux sürümü
+
+## Katkı
+
+Hata bildir, fikir ver, kod gönder. Forkla, yıldızı bas, beraber yazalım.
+
+Kod göndermeden önce şunlar temiz geçsin:
+
+```powershell
+npm run tip
+npm run sina
+```
+
+## Para mı verdin?
+
+Resona ücretsizdir. Biri sana bunu sattıysa kaynak kodunu da istemeye hakkın var; aldığın kopyayı istediğine bedava verebilirsin.
+
+Satmayı mı düşünüyorsun? Yapma kardeş. Lisans izin veriyor ama satıldığını görürsek daha iyisini yapar, ücretsiz veririz. Gel bizden forkla, beraber yazalım.
+
+## Lisans
+
+[GPL-3.0](LICENSE). Efektlerin hesabını [Audacity](https://github.com/audacity/audacity) 4.0.2'den alınan kod yapar. Kullanılan bütün kaynaklar ve lisansları [`lisanslar`](lisanslar) klasöründedir.
+
+Resona, Audacity ya da Steinberg'in ürünü değildir. ASIO is a registered trademark of Steinberg Media Technologies GmbH.

@@ -1,0 +1,12 @@
+{
+  "audacity": [
+    "src/effects/builtin_collection/noisereduction/noisereductioneffect.cpp",
+    "src/effects/builtin_collection/clickremoval/clickremovaleffect.cpp",
+    "src/effects/builtin_collection/repair/repaireffect.cpp",
+    "src/effects/builtin_collection/removedcoffset/removedcoffseteffect.cpp"
+  ],
+  "degisen": {
+    "src/effects/builtin_collection/noisereduction/noisereductioneffect.cpp": "ApplyFreqSmoothing: mKeepDetectedSignal acikken frekans yumusatmasi hicbir kazanci dusurmez; kapaliyken ozgun hesap",
+    "src/effects/builtin_collection/noisereduction/noisereductioneffect.h": "NoiseReductionSettings icine mKeepDetectedSignal alani (varsayilan false) ve karsilastirmasi eklendi"
+  }
+}

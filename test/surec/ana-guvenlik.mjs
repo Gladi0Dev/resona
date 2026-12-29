@@ -1,0 +1,45 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { bitir, denet, klasorAc, KOK, Uygulama } from './ana-ortak.mjs';
+const k = klasorAc('guvenlik'), u = await Uygulama.ac(k);
+let vurus = 0; const sunucu = http.createServer((_i, y) => { vurus++; y.setHeader('Access-Control-Allow-Origin', '*'); y.end('x'); }); await new Promise(c => sunucu.listen(0, '127.0.0.1', c));
+const http_ = `http://127.0.0.1:${sunucu.address().port}/`;
+try {
+  denet('yalıtım', await u.js('typeof require === "undefined" && typeof process === "undefined" && typeof module === "undefined" && !("ipcRenderer" in window)'));
+  denet('köprü yalnız işlev taşır', await u.js('Object.values(resona).every(x => typeof x === "function") && Object.isFrozen(resona)'), String(await u.js('Object.keys(resona).length')));
+  await u.cagir('yeniProje', '..\\..\\CON'); const ad = fs.readdirSync(path.join(k, 'projeler'));
+  denet('proje adı klasörden çıkamaz', ad.length === 1 && !/[\\/]|^con$/i.test(ad[0]), ad.join());
+  const kotu = [['uygula', { ad: 'x', ileri: [{ tablo: 'medya', id: crypto.randomUUID(), deger: { konum: { tur: 'dis', yol: 'C:\\Windows\\win.ini' } } }], geri: [] }], ['projeAc', 'C:\\Windows'], ['projeAc', '../../x'], ['videoAdresi', '../../../x'], ['tepeler', crypto.randomUUID(), 0, 0, 10, 1e9], ['cal', -1], ['kayitBasla', null, 0, 1e6], ['wavAktar', 'C:\\x.wav'], ['dosyaEkle', 'exe'], ['girisSec', 'x'.repeat(5000), 'ozel']];
+  for (const [f, ...a] of kotu) { const y = await u.k_(f, ...a); denet(`${f}(${JSON.stringify(a).slice(0, 50)}) reddedilir`, y.tamam === false && y.kod === 'gecersiz', y.kod); }
+  denet('tanınmayan proje kimliği', (await u.k_('projeAc', '0'.repeat(32))).kod === 'projeYok');
+  denet('sahte File ile yol verilemez', await u.js('resona.birakilan({ path: "C:\\\\Windows\\\\win.ini", name: "a.wav" }).then(y => y.tamam === false, () => true)'));
+  denet('bellekten üretilen File reddedilir', await u.js('resona.birakilan(new File(["x"], "a.wav")).then(y => y.tamam === false, () => true)'));
+  const f = (y, s = '{}') => u.js(`fetch(${JSON.stringify(y)}, ${s}).then(async r => [r.status, r.headers.get('content-range'), (await r.arrayBuffer()).byteLength, r.headers.get('content-security-policy')], e => ['hata', String(e)])`);
+  const ana = await f('/index.html');
+  denet('sayfa CSP ile gelir', ana[0] === 200 && /default-src 'none'/.test(ana[3]) && !/unsafe/.test(ana[3]));
+  denet('aralık isteği', JSON.stringify((await f('/index.html', '{headers:{Range:"bytes=2-5"}}')).slice(0, 3)) === JSON.stringify([206, `bytes 2-5/${ana[2]}`, 4]));
+  denet('aralık dışı 416', (await f('/index.html', '{headers:{Range:"bytes=99999999-"}}'))[0] === 416);
+  for (const y of ['/../main/main.cjs', '/%2e%2e/main/main.cjs', '/..%5cmain%5cmain.cjs', '/C:/Windows/win.ini', '/medya/' + '0'.repeat(32), '/medya/../index.htm', '/assets/', '/arayuz-tablosu.json']) denet(`${y} verilmez`, (await f(y))[0] === 404);
+  denet('POST 405', (await f('/index.html', '{method:"POST",body:"x"}'))[0] === 405);
+  denet('başka konak', (await f('resona://cozucu/'))[0] !== 200);
+  denet('ağa istek çıkmaz', (await f(http_))[0] === 'hata' && await u.js(`new Promise(c => { const i = new Image(); i.onload = () => c(false); i.onerror = () => c(true); i.src = ${JSON.stringify(http_)}; })`) && vurus === 0);
+  denet('window.open kapalı', await u.js(`window.open(${JSON.stringify(http_)}) === null && window.open('about:blank') === null`));
+  await u.js('window.__iz = 1; true');
+  for (const y of [http_, 'data:text/html,x', 'resona://cozucu/', 'file:///C:/Windows/win.ini']) await u.js(`{ const a = document.createElement('a'); a.href = ${JSON.stringify(y)}; document.body.append(a); a.click(); a.remove(); } new Promise(c => setTimeout(() => c(1), 150))`);
+  denet('gezinme engellenir', await u.js('window.__iz === 1 && location.origin === "resona://uygulama"') && vurus === 0);
+  denet('izinler kapalı', JSON.stringify(await u.js('Promise.all(["microphone","camera","geolocation","notifications"].map(n => navigator.permissions.query({name:n}).then(p => p.state)))')) === '["denied","denied","denied","denied"]');
+  denet('HTML sokulamaz (Trusted Types)', await u.js('(() => { try { const d = document.createElement("div"); d.innerHTML = "<img src=x onerror=1>"; return false; } catch (e) { return e instanceof TypeError; } })()'));
+  denet('satır içi betik çalışmaz', await u.js('new Promise(c => { const s = document.createElement("script"); try { s.src = "data:text/javascript,window.__k=1"; document.head.append(s); } catch {} setTimeout(() => c(window.__k === undefined), 150); })'));
+  denet('alt çerçevede köprü yok', await u.js('(() => { const i = document.createElement("iframe"); document.body.append(i); const y = !i.contentWindow || i.contentWindow.resona === undefined; i.remove(); return y; })()'));
+  const env = { ...process.env, RESONA_KLASOR: path.join(k, 'projeler'), RESONA_VERI: path.join(k, 'veri'), RESONA_SAHTE: '1', RESONA_GIZLI: '1' }; delete env.ELECTRON_RUN_AS_NODE;
+  const t0 = Date.now(), s2 = spawn(createRequire(import.meta.url)('electron'), [KOK], { cwd: KOK, env, windowsHide: true, stdio: 'ignore' }), kod = await Promise.race([new Promise(c => s2.on('exit', c)), new Promise(c => setTimeout(() => c('açık kaldı'), 8000))]);
+  if (kod === 'açık kaldı') s2.kill();
+  denet('ikinci örnek hemen çıkar, ilki sürer', kod === 0 && await u.js('true'), `${Date.now() - t0} ms`);
+  const s3 = spawn(createRequire(import.meta.url)('electron'), ['--remote-debugging-port=0', KOK], { cwd: KOK, env: { ...env, RESONA_VERI: path.join(k, 'veri2') }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let yazi = ''; s3.stderr.on('data', d => { yazi += d; });
+  const kod3 = await Promise.race([new Promise(c => s3.on('exit', c)), new Promise(c => setTimeout(() => c('açık kaldı'), 8000))]); if (kod3 === 'açık kaldı') s3.kill();
+  denet('uzaktan hata ayıklama RESONA_CDP olmadan reddedilir', kod3 === 1, `çıkış ${kod3}, ${/listening/.test(yazi) ? 'kapı kısa süre açıldı' : 'kapı hiç açılmadı'}`);
+} catch (e) { denet('akış', false, e.stack + u.cikti.slice(-2000)); } finally { await u.kapat(); sunucu.close(); }
+bitir();

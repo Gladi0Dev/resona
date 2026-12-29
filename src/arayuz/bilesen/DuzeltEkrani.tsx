@@ -1,0 +1,80 @@
+import { useRef } from 'react';
+import { izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
+import { aktarAc, boyKoy, geriAl, islemUygula, kayitta, konumSimdi, proje, projesi, useArayuz, uyar } from '../durum.ts';
+import { kis } from '../mantik/gorunum.ts';
+import { klipAlimi, replikAdi } from '../mantik/replik.ts';
+import { bolmeEngeli } from '../mantik/secim.ts';
+import { surguden, surguye } from '../mantik/seviye.ts';
+import { paylastir } from '../mantik/yerlesim.ts';
+import { dbYaz, sayiYaz } from '../mantik/yazim.ts';
+import { AlimPaneli } from './AlimPaneli.tsx';
+import { Cizelge, hepsiniGoster, yakinlastirDugme } from './Cizelge.tsx';
+import { DuzeltSeridi } from './EkranSeridi.tsx';
+import { VideoCubugu } from './KayitEkrani.tsx';
+import { Ayrac, degisken, Panel, Simge, Surgu, useBoy } from './ortak.tsx';
+import { VideoAlani } from './VideoAlani.tsx';
+
+export const secileniSil = (): void => {
+  const p = proje(), { secili, seciliIz } = useArayuz.getState();
+  if (!p || kayitta()) return;
+  if (secili.size) return void islemUygula(klipSil(p, [...secili]));
+  const z = p.izler.find(x => x.id === seciliIz), n = p.klipler.filter(k => k.iz === seciliIz).length;
+  if (!z) return;
+  void islemUygula(izSil(p, z.id));
+  if (n) uyar('bilgi', `“${z.ad}” izi ve ${n} klibi silindi. Kayıtların duruyor.`, { ad: 'Geri al', yap: () => void geriAl() });
+};
+export const imlectenBol = (): void => {
+  const p = proje(), s = useArayuz.getState().secili;
+  if (!p || !s.size || kayitta()) return;
+  const konum = Math.round(konumSimdi()), engel = bolmeEngeli(p.klipler.filter(k => s.has(k.id)), konum);
+  if (engel) uyar('bilgi', engel); else void islemUygula(klipBol(p, [...s], konum));
+};
+
+function Ozellikler({ boy }: { boy: number | undefined }) {
+  const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), l = p.klipler.filter(k => secili.has(k.id)), k = l[0];
+  if (!k) return <Panel ad="ozellikler" ozet="seçili klip yok" sinif="ozellik" boy={boy}><p className="not">Bir klibe tıkla: ses düzeyi ve tekrarları burada açılır.</p></Panel>;
+  const { replik } = klipAlimi(p, k), iz = p.izler.find(z => z.id === k.iz), ad = l.length > 1 ? `${l.length} klip` : replik ? replikAdi(p, replik) : k.ad;
+  return <Panel ad="ozellikler" ozet={ad} sinif="ozellik" boy={boy}>
+    <div className="bolum">
+      <div className="ozB"><span className="renkK" style={degisken({ '--renk': k.renk ?? iz?.renk ?? '#7F8A8E' })} /><b className="kirp">{ad}</b><span className="k s2">{l.length === 1 && `${sayiYaz(k.uzunluk / p.oran)} sn`}</span></div>
+      {l.length === 1 && replik?.metin && <p className="s2">{replik.metin}</p>}
+      <div className="alan"><span>Ses düzeyi</span><Surgu etiket="Klibin ses düzeyi" deger={surguye(k.kazanc)} sifir={75} yaz={x => dbYaz(surguden(x))} bitince={x => void islemUygula(klipKazanc(p, l.map(q => q.id), surguden(x)))} /></div>
+      <div className="dugmeler"><button className="dg" title="Seçili klibi imlecin olduğu yerden ikiye böler" onClick={imlectenBol}><Simge ad="bol" />İmleçten böl</button><button className="dg" title="Seçili klibi çizelgeden kaldırır (Delete)" onClick={secileniSil}><Simge ad="cop" />Sil</button></div>
+    </div>
+    <div className="bolum"><span className="iyi"><Simge ad="kilit" />Ham ses korunuyor</span><p className="s2 koru">Kesmek, kısmak ve silmek kaydı değiştirmez.</p></div>
+  </Panel>;
+}
+
+const CIZELGE_EN_AZ = 460, SAG_EN_AZ = 250, BASLIK_EN_AZ = 180, VIDEO_EN_AZ = 90, CUBUKLAR = 48, OZELLIK_EN_AZ = 110, ALIM_EN_AZ = 150, INCE = 37;
+export function DuzeltEkrani() {
+  const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), boylar = useArayuz(s => s.boylar);
+  const kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok), aracKoy = (a: 'sec' | 'kes') => () => useArayuz.setState({ arac: a });
+  const [sag] = paylastir(en - 1, CIZELGE_EN_AZ, [{ enAz: SAG_EN_AZ, varsayilan: kis(en * 0.21, 280, 520), istenen: boylar.sagD }]), cizEn = en - 1 - sag!.boy;
+  const baslikCok = Math.max(BASLIK_EN_AZ, Math.min(480, cizEn - 260)), baslik = kis(boylar.baslik ?? (en < 1240 ? 232 : en < 2400 ? 296 : 340), BASLIK_EN_AZ, baslikCok);
+  const alt = (pn.ozellikler === 'acik' ? OZELLIK_EN_AZ + 1 : pn.ozellikler === 'ince' ? INCE : 0) + (pn.alimlar === 'acik' ? ALIM_EN_AZ : pn.alimlar === 'ince' ? INCE : 0);
+  const videoCok = Math.max(VIDEO_EN_AZ, boy - CUBUKLAR - alt), video = kis(boylar.videoD ?? Math.min((sag!.boy * 9) / 16, boy * 0.42), VIDEO_EN_AZ, videoCok);
+  const ikisi = pn.ozellikler === 'acik' && pn.alimlar === 'acik', ozCok = Math.max(OZELLIK_EN_AZ, boy - CUBUKLAR - video - ALIM_EN_AZ - 1);
+  return <main ref={kok} className={suruyor ? 'duzeltE suruyor' : 'duzeltE'} style={degisken({ '--sag': `${sag!.boy}px`, '--baslik': `${Math.round(baslik)}px`, '--video': `${Math.round(video)}px` })}>
+    <section className="cizelgeP" aria-label="Çizelge">
+      <div className="cubuk">
+        <button className="dg" aria-pressed={arac === 'sec'} title="Seç, taşı, kenarından kırp" onClick={aracKoy('sec')}><Simge ad="sec" />Seç<kbd>V</kbd></button>
+        <button className="dg" aria-pressed={arac === 'kes'} title="Tıkladığın yerden kes" onClick={aracKoy('kes')}><Simge ad="kes" />Kes<kbd>R</kbd></button>
+        <span className="dikey" />
+        <button className="dg" disabled={!silinir || suruyor} title={izSecili ? 'Seçili izi sil (Delete)' : 'Seçili klibi sil (Delete)'} onClick={secileniSil}><Simge ad="cop" />{izSecili ? 'İzi sil' : 'Sil'}</button>
+        <button className="dg" disabled={suruyor || !p.klipler.length} title="Her izi ayrı WAV dosyası yapar" onClick={() => aktarAc('izler')}><Simge ad="disa" />İzleri ayır</button>
+        <span className="es" />
+        <button className="dg kare duz" title="Uzaklaştır (−)" aria-label="Uzaklaştır" onClick={() => yakinlastirDugme(1 / 1.6)}><Simge ad="eksi" /></button>
+        <button className="dg kare duz" title="Yakınlaştır (+)" aria-label="Yakınlaştır" onClick={() => yakinlastirDugme(1.6)}><Simge ad="arti" /></button>
+        <button className="dg kare duz" title="Hepsini göster" aria-label="Hepsini göster" onClick={hepsiniGoster}><Simge ad="sigdir" /></button>
+      </div>
+      <Cizelge baslikEn={{ enAz: BASLIK_EN_AZ, enCok: baslikCok, istenen: boylar.baslik }} />
+      <DuzeltSeridi />
+    </section>
+    <Ayrac ad="Sağ sütunun genişliği" eksen="x" taraf="sonra" sinif="sola" enAz={SAG_EN_AZ} enCok={sag!.enCok} istenen={boylar.sagD} koy={(x, y) => boyKoy('sagD', x, y)} />
+    <div className="sutun sagS"><VideoAlani kucuk /><VideoCubugu p={p} />
+      <Ayrac ad="Videonun yüksekliği" eksen="y" taraf="once" enAz={VIDEO_EN_AZ} enCok={videoCok} istenen={boylar.videoD} olc={() => video} koy={(x, y) => boyKoy('videoD', x, y)} />
+      {pn.ozellikler !== 'gizli' && <Ozellikler boy={ikisi && boylar.ozellik !== undefined && boy ? kis(boylar.ozellik, OZELLIK_EN_AZ, ozCok) : undefined} />}
+      {ikisi && <Ayrac ad="Özellikler panelinin yüksekliği" eksen="y" taraf="once" enAz={OZELLIK_EN_AZ} enCok={ozCok} istenen={boylar.ozellik} koy={(x, y) => boyKoy('ozellik', x, y)} />}
+      <AlimPaneli /></div>
+  </main>;
+}

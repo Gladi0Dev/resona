@@ -1,0 +1,55 @@
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
+import { projeAc, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { dosyadanAd, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
+import { degisken, Simge } from './ortak.tsx';
+
+const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
+
+export function Acilis() {
+  const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
+  const [ad, adKoy] = useState(() => varsayilanAd()), [ustu, ustuKoy] = useState(false), yazildi = useRef(false);
+  const kurtarilan = son?.filter(p => p.kurtarilan > 0) ?? [];
+  const ayniAdli = (a: string): boolean => (son?.filter(p => p.ad === a).length ?? 0) > 1;
+  const adi = (): string => ad.trim() || varsayilanAd();
+  const birak = (e: DragEvent): void => {
+    e.preventDefault(); ustuKoy(false);
+    const d = [...e.dataTransfer.files].find(f => VIDEO.test(f.name));
+    if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d);
+    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi dublajı açınca eklersin.');
+  };
+  const gonder = (e: FormEvent): void => { e.preventDefault(); void yeniDublaj(adi(), 'sec'); };
+  return <main className="acilis">
+    <div className="acIc">
+      {kurtarilan.map(p => <div className="acKart acKurtar" key={p.kimlik} role="status">
+        <Simge ad="gecmis" />
+        <div><b>Yarım kalan kayıt kurtarıldı: {p.ad}</b><span>{p.kurtarilan === 1 ? 'Bir kayıt' : `${p.kurtarilan} kayıt`} duruyor. Projeyi açınca tekrarların arasında görürsün.</span></div>
+        <button className="dg asil" disabled={!!mesgul} onClick={() => void projeAc(p.kimlik)}>Projeyi aç</button>
+      </div>)}
+      <form className={ustu ? 'acKart acYeni ustu' : 'acKart acYeni'} onSubmit={gonder} onDragOver={e => { e.preventDefault(); ustuKoy(true); }} onDragLeave={() => ustuKoy(false)} onDrop={birak}>
+        <span className="buyukIk"><Simge ad="video" /></span>
+        <h1>Yeni dublaj</h1>
+        <p>Videoyu buraya bırak ya da seç.</p>
+        <label className="acAd"><span>Dublajın adı</span><input type="text" value={ad} maxLength={80} onChange={e => { yazildi.current = true; adKoy(e.target.value); }} onFocus={e => e.target.select()} /></label>
+        <div className="acDg"><button className="dg asil" type="submit" disabled={!!mesgul}>Video seç</button>
+          <button className="dg duz" type="button" disabled={!!mesgul} onClick={() => void yeniDublaj(adi(), null)}>Videosuz başla</button></div>
+      </form>
+      <div className="acSag">
+        <section className="acKart acSon" aria-label="Son projeler">
+          <h2>Son projeler</h2>
+          <div className="acListe">
+            {son === null && <p className="not">Aranıyor…</p>}
+            {son?.length === 0 && <p className="not">Daha proje yok. Soldan bir video seçince ilk dublajın başlar.</p>}
+            {son?.map(p => <button key={p.kimlik} className="pr" disabled={!!mesgul} title={p.klasor} onClick={() => void projeAc(p.kimlik)}>
+              <span className="kapakR"><Simge ad="video" /></span>
+              <span className="prY"><b className="kirp">{p.ad}</b>{ayniAdli(p.ad) && <span className="s3 k kirp prKl">{p.klasor}</span>}<span className="s2">{tarihYaz(p.degisti)}{p.replik ? ` · ${p.tamam} / ${p.replik} replik` : ' · replik yok'}</span>
+                <span className="cubukI"><i style={degisken({ '--oran': p.replik ? p.tamam / p.replik : 0 })} /></span></span>
+            </button>)}
+          </div>
+        </section>
+        <button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Bilgisayardan</small></span></button>
+      </div>
+    </div>
+    <p className="acAlt">{UCRETSIZ_METNI}</p>
+  </main>;
+}

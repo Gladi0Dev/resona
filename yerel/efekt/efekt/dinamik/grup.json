@@ -1,0 +1,51 @@
+{
+  "audacity": [
+    "au3-builtin-effects/AutoDuckBase.cpp",
+    "au3-dynamic-range-processor/CompressorProcessor.cpp",
+    "au3-dynamic-range-processor/DynamicRangeProcessorUtils.cpp",
+    "au3-dynamic-range-processor/SimpleCompressor/GainReductionComputer.cpp",
+    "au3-dynamic-range-processor/SimpleCompressor/LookAheadGainReduction.cpp"
+  ],
+  "degisen": {
+    "au3-dynamic-range-processor/CompressorProcessor.cpp": "Process bellek ayirmaz; ikiden cok kanalda olcum dizisi tasmaz; istege bagli blok boyundan bagimsiz on bakis (SetBlockIndependent, kapaliyken ozgunle ayni)",
+    "au3-dynamic-range-processor/CompressorProcessor.h": "Kanal gosterici uyeleri, SetBlockIndependent ve GetDelayInSamples eklendi"
+  },
+  "sinamaAudacity": [
+    "au3-builtin-effects/CompressorInstance.cpp",
+    "au3-dynamic-range-processor/DynamicRangeProcessorHistory.cpp",
+    "src/effects/builtin_collection/dynamics/compressor/compressoreffect.cpp",
+    "src/effects/builtin_collection/dynamics/limiter/limitereffect.cpp"
+  ],
+  "tasinan": [
+    {
+      "dosya": "efekt/dinamik/kapi.cpp",
+      "ozgun": "share/nyquist-plug-ins/noisegate.ny (Steve Daulton)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "Lisp'ten C++'a tasindi"
+    },
+    {
+      "dosya": "efekt/dinamik/kapi.cpp",
+      "ozgun": "share/nyquist-runtime/nyquist.lsp, dspprims.lsp (Roger B. Dannenberg)",
+      "lisans": "Nyquist lisansi (lisanslar/Nyquist.txt)",
+      "not": "gate, lowpass8, highpass8 hesabi tasindi"
+    },
+    {
+      "dosya": "efekt/dinamik/kisma.cpp",
+      "ozgun": "au3/libraries/au3-builtin-effects/AutoDuckBase.cpp (Markus Meyer)",
+      "lisans": "GPL-2.0-or-later (proje geneli)",
+      "not": "Process ve ApplyDuckFade hesabi canli icin blok blok yurutulur"
+    },
+    {
+      "dosya": "sinama/dinamik/asil/CompressorProcessor.cpp, .h",
+      "ozgun": "au3/libraries/au3-dynamic-range-processor/CompressorProcessor.cpp, .h",
+      "lisans": "GPL-2.0-or-later",
+      "not": "yok, birebir; karsilastirma kopyasi, urune girmez"
+    },
+    {
+      "dosya": "sinama/dinamik/kompresor.cpp",
+      "ozgun": "au3/libraries/au3-dynamic-range-processor/tests/*.cpp",
+      "lisans": "GPL-2.0-or-later",
+      "not": "beklenen degerler alindi"
+    }
+  ]
+}

@@ -1,0 +1,848 @@
+Audacity 4.0.2'den alınan dosyalar
+
+Kaynak: https://github.com/audacity/audacity, etiket Audacity-4.0.2,
+commit 7472497768314bcd4c641ef6dc91e366d92b2fcc.
+Copyright (C) 1999-2026 Audacity Team ve katkı verenler.
+
+Dosyada ayrıca yazmıyorsa lisans GPL-2.0-or-later'dır (GPL-2.0.txt, GPL-3.0 için ../LICENSE).
+SimpleCompressor dosyaları yalnız GPL-3.0'dır; bu yüzden derlenen resona-efekt.node ve
+onu içeren program GPL-3.0-only olarak dağıtılır.
+
+Bu dosyayı "node yerel/efekt/derle.mjs --kaynak" üretir; her dosya RESONA_AUDACITY ile
+gösterilen özgün kaynakla bayt bayt karşılaştırılır.
+
+
+yerel/efekt/audacity/ altındaki dosyalar
+
+au3-audio-graph/AudioGraphBuffers.cpp
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphBuffers.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphBuffers.h
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphBuffers.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphChannel.cpp
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphChannel.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphChannel.h
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphChannel.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphSink.cpp
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphSink.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphSink.h
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphSink.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphSource.cpp
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphSource.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphSource.h
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphSource.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphTask.cpp
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphTask.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-audio-graph/AudioGraphTask.h
+  ozgun: au3/libraries/au3-audio-graph/AudioGraphTask.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-basic-ui/BasicUI.cpp
+  ozgun: au3/libraries/au3-basic-ui/BasicUI.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-basic-ui/BasicUI.h
+  ozgun: au3/libraries/au3-basic-ui/BasicUI.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/AutoDuckBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/AutoDuckBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/AutoDuckBase.h
+  ozgun: au3/libraries/au3-builtin-effects/AutoDuckBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/BassTrebleBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/BassTrebleBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/BassTrebleBase.h
+  ozgun: au3/libraries/au3-builtin-effects/BassTrebleBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/CompressorInstance.cpp
+  ozgun: au3/libraries/au3-builtin-effects/CompressorInstance.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; yalniz sinamada
+au3-builtin-effects/CompressorInstance.h
+  ozgun: au3/libraries/au3-builtin-effects/CompressorInstance.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; yalniz sinamada
+au3-builtin-effects/EchoBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EchoBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EchoBase.h
+  ozgun: au3/libraries/au3-builtin-effects/EchoBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationBase.h
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationCurves.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationCurves.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationCurves.h
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationCurves.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationCurvesList.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationCurvesList.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationCurvesList.h
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationCurvesList.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationFilter.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationFilter.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationFilter.h
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationFilter.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationParameters.cpp
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationParameters.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/EqualizationParameters.h
+  ozgun: au3/libraries/au3-builtin-effects/EqualizationParameters.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/Generator.cpp
+  ozgun: au3/libraries/au3-builtin-effects/Generator.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/Generator.h
+  ozgun: au3/libraries/au3-builtin-effects/Generator.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/ScienFilterBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/ScienFilterBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/ScienFilterBase.h
+  ozgun: au3/libraries/au3-builtin-effects/ScienFilterBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/SilenceBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/SilenceBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/SilenceBase.h
+  ozgun: au3/libraries/au3-builtin-effects/SilenceBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/ToneGenBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/ToneGenBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/ToneGenBase.h
+  ozgun: au3/libraries/au3-builtin-effects/ToneGenBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/TruncSilenceBase.cpp
+  ozgun: au3/libraries/au3-builtin-effects/TruncSilenceBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-builtin-effects/TruncSilenceBase.h
+  ozgun: au3/libraries/au3-builtin-effects/TruncSilenceBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-command-parameters/ShuttleAutomation.cpp
+  ozgun: au3/libraries/au3-command-parameters/ShuttleAutomation.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-command-parameters/ShuttleAutomation.h
+  ozgun: au3/libraries/au3-command-parameters/ShuttleAutomation.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-components/ComponentInterface.cpp
+  ozgun: au3/libraries/au3-components/ComponentInterface.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-components/ComponentInterface.h
+  ozgun: au3/libraries/au3-components/ComponentInterface.h
+  lisans: BSD-3-Clause
+  degisiklik: yok, birebir
+au3-components/ComponentInterfaceSymbol.h
+  ozgun: au3/libraries/au3-components/ComponentInterfaceSymbol.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-components/EffectAutomationParameters.cpp
+  ozgun: au3/libraries/au3-components/EffectAutomationParameters.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-components/EffectAutomationParameters.h
+  ozgun: au3/libraries/au3-components/EffectAutomationParameters.h
+  lisans: BSD-3-Clause
+  degisiklik: yok, birebir
+au3-components/EffectInterface.cpp
+  ozgun: au3/libraries/au3-components/EffectInterface.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-components/EffectInterface.h
+  ozgun: au3/libraries/au3-components/EffectInterface.h
+  lisans: BSD-3-Clause
+  degisiklik: yok, birebir
+au3-components/PluginProvider.h
+  ozgun: au3/libraries/au3-components/PluginProvider.h
+  lisans: BSD-3-Clause
+  degisiklik: yok, birebir
+au3-components/SettingsVisitor.cpp
+  ozgun: au3/libraries/au3-components/SettingsVisitor.cpp
+  lisans: wxWindows Library Licence
+  degisiklik: yok, birebir
+au3-components/SettingsVisitor.h
+  ozgun: au3/libraries/au3-components/SettingsVisitor.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/CompressorProcessor.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/CompressorProcessor.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: Process bellek ayirmaz; ikiden cok kanalda olcum dizisi tasmaz; istege bagli blok boyundan bagimsiz on bakis (SetBlockIndependent, kapaliyken ozgunle ayni)
+au3-dynamic-range-processor/CompressorProcessor.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/CompressorProcessor.h
+  lisans: GPL-2.0-or-later
+  degisiklik: Kanal gosterici uyeleri, SetBlockIndependent ve GetDelayInSamples eklendi
+au3-dynamic-range-processor/DynamicRangeProcessorDummyOutputs.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorDummyOutputs.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; yalniz sinamada
+au3-dynamic-range-processor/DynamicRangeProcessorHistory.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorHistory.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; yalniz sinamada
+au3-dynamic-range-processor/DynamicRangeProcessorHistory.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorHistory.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; yalniz sinamada
+au3-dynamic-range-processor/DynamicRangeProcessorTypes.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorTypes.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/DynamicRangeProcessorUtils.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorUtils.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/DynamicRangeProcessorUtils.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/DynamicRangeProcessorUtils.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/SimpleCompressor/GainReductionComputer.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/SimpleCompressor/GainReductionComputer.cpp
+  lisans: GPL-3.0-only
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/SimpleCompressor/GainReductionComputer.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/SimpleCompressor/GainReductionComputer.h
+  lisans: GPL-3.0-only
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/SimpleCompressor/LookAheadGainReduction.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/SimpleCompressor/LookAheadGainReduction.cpp
+  lisans: GPL-3.0-only
+  degisiklik: yok, birebir
+au3-dynamic-range-processor/SimpleCompressor/LookAheadGainReduction.h
+  ozgun: au3/libraries/au3-dynamic-range-processor/SimpleCompressor/LookAheadGainReduction.h
+  lisans: GPL-3.0-only
+  degisiklik: yok, birebir
+au3-effects/Effect.cpp
+  ozgun: au3/libraries/au3-effects/Effect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/Effect.h
+  ozgun: au3/libraries/au3-effects/Effect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectBase.cpp
+  ozgun: au3/libraries/au3-effects/EffectBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectBase.h
+  ozgun: au3/libraries/au3-effects/EffectBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectOutputTracks.cpp
+  ozgun: au3/libraries/au3-effects/EffectOutputTracks.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectOutputTracks.h
+  ozgun: au3/libraries/au3-effects/EffectOutputTracks.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectPlugin.cpp
+  ozgun: au3/libraries/au3-effects/EffectPlugin.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/EffectPlugin.h
+  ozgun: au3/libraries/au3-effects/EffectPlugin.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/LoadEffects.h
+  ozgun: au3/libraries/au3-effects/LoadEffects.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/PerTrackEffect.cpp
+  ozgun: au3/libraries/au3-effects/PerTrackEffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/PerTrackEffect.h
+  ozgun: au3/libraries/au3-effects/PerTrackEffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulEffect.cpp
+  ozgun: au3/libraries/au3-effects/StatefulEffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulEffect.h
+  ozgun: au3/libraries/au3-effects/StatefulEffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulEffectBase.cpp
+  ozgun: au3/libraries/au3-effects/StatefulEffectBase.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulEffectBase.h
+  ozgun: au3/libraries/au3-effects/StatefulEffectBase.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulPerTrackEffect.cpp
+  ozgun: au3/libraries/au3-effects/StatefulPerTrackEffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-effects/StatefulPerTrackEffect.h
+  ozgun: au3/libraries/au3-effects/StatefulPerTrackEffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/AudacityException.cpp
+  ozgun: au3/libraries/au3-exceptions/AudacityException.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/AudacityException.h
+  ozgun: au3/libraries/au3-exceptions/AudacityException.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/InconsistencyException.cpp
+  ozgun: au3/libraries/au3-exceptions/InconsistencyException.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/InconsistencyException.h
+  ozgun: au3/libraries/au3-exceptions/InconsistencyException.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/UserException.cpp
+  ozgun: au3/libraries/au3-exceptions/UserException.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-exceptions/UserException.h
+  ozgun: au3/libraries/au3-exceptions/UserException.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/FFT.cpp
+  ozgun: au3/libraries/au3-fft/FFT.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/FFT.h
+  ozgun: au3/libraries/au3-fft/FFT.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/RealFFTf.cpp
+  ozgun: au3/libraries/au3-fft/RealFFTf.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-fft/RealFFTf.h
+  ozgun: au3/libraries/au3-fft/RealFFTf.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/Spectrum.cpp
+  ozgun: au3/libraries/au3-fft/Spectrum.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/Spectrum.h
+  ozgun: au3/libraries/au3-fft/Spectrum.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/SpectrumAnalyst.cpp
+  ozgun: au3/libraries/au3-fft/SpectrumAnalyst.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/SpectrumAnalyst.h
+  ozgun: au3/libraries/au3-fft/SpectrumAnalyst.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/SpectrumTransformer.cpp
+  ozgun: au3/libraries/au3-fft/SpectrumTransformer.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-fft/SpectrumTransformer.h
+  ozgun: au3/libraries/au3-fft/SpectrumTransformer.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Biquad.cpp
+  ozgun: au3/libraries/au3-math/Biquad.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Biquad.h
+  ozgun: au3/libraries/au3-math/Biquad.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Dither.cpp
+  ozgun: au3/libraries/au3-math/Dither.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Dither.h
+  ozgun: au3/libraries/au3-math/Dither.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/EBUR128.cpp
+  ozgun: au3/libraries/au3-math/EBUR128.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: IntegrativeLoudness: butun bloklar histogram disindayken (bastan sona -70 LUFS alti ya da 0 LUFS ustu) okuma halka tamponun boyuyla sinirlandi; ozgun kod en cok 100 ms'lik sinir disi bellek okuyordu
+au3-math/EBUR128.h
+  ozgun: au3/libraries/au3-math/EBUR128.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/InterpolateAudio.cpp
+  ozgun: au3/libraries/au3-math/InterpolateAudio.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/InterpolateAudio.h
+  ozgun: au3/libraries/au3-math/InterpolateAudio.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Matrix.cpp
+  ozgun: au3/libraries/au3-math/Matrix.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Matrix.h
+  ozgun: au3/libraries/au3-math/Matrix.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/Reverb_libSoX.h
+  ozgun: au3/libraries/au3-math/Reverb_libSoX.h
+  lisans: LGPL-2.1
+  degisiklik: yok, birebir
+au3-math/SampleCount.cpp
+  ozgun: au3/libraries/au3-math/SampleCount.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/SampleCount.h
+  ozgun: au3/libraries/au3-math/SampleCount.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/SampleFormat.cpp
+  ozgun: au3/libraries/au3-math/SampleFormat.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/SampleFormat.h
+  ozgun: au3/libraries/au3-math/SampleFormat.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-math/float_cast.h
+  ozgun: au3/libraries/au3-math/float_cast.h
+  lisans: HPND turu izin (Erik de Castro Lopo, 2001); bildirim korunur
+  degisiklik: yok, birebir
+au3-mixer/EffectStage.cpp
+  ozgun: au3/libraries/au3-mixer/EffectStage.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/EffectStage.h
+  ozgun: au3/libraries/au3-mixer/EffectStage.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/Envelope.cpp
+  ozgun: au3/libraries/au3-mixer/Envelope.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/Envelope.h
+  ozgun: au3/libraries/au3-mixer/Envelope.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/WideSampleSequence.cpp
+  ozgun: au3/libraries/au3-mixer/WideSampleSequence.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/WideSampleSequence.h
+  ozgun: au3/libraries/au3-mixer/WideSampleSequence.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/WideSampleSource.cpp
+  ozgun: au3/libraries/au3-mixer/WideSampleSource.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-mixer/WideSampleSource.h
+  ozgun: au3/libraries/au3-mixer/WideSampleSource.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-strings/Identifier.cpp
+  ozgun: au3/libraries/au3-strings/Identifier.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-strings/Identifier.h
+  ozgun: au3/libraries/au3-strings/Identifier.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-strings/Internat.h
+  ozgun: au3/libraries/au3-strings/Internat.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-strings/TranslatableString.h
+  ozgun: au3/libraries/au3-strings/TranslatableString.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-strings/WxMuseStringCompat.h
+  ozgun: au3/libraries/au3-strings/WxMuseStringCompat.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-track/TimeWarper.cpp
+  ozgun: au3/libraries/au3-track/TimeWarper.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-track/TimeWarper.h
+  ozgun: au3/libraries/au3-track/TimeWarper.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/IteratorX.cpp
+  ozgun: au3/libraries/au3-utility/IteratorX.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/IteratorX.h
+  ozgun: au3/libraries/au3-utility/IteratorX.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/LockFreeQueue.h
+  ozgun: au3/libraries/au3-utility/LockFreeQueue.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-utility/MathApprox.h
+  ozgun: au3/libraries/au3-utility/MathApprox.h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir
+au3-utility/MemoryX.cpp
+  ozgun: au3/libraries/au3-utility/MemoryX.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/MemoryX.h
+  ozgun: au3/libraries/au3-utility/MemoryX.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/Observer.cpp
+  ozgun: au3/libraries/au3-utility/Observer.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/Observer.h
+  ozgun: au3/libraries/au3-utility/Observer.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-utility/TypedAny.h
+  ozgun: au3/libraries/au3-utility/TypedAny.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-wave-track-fft/TrackSpectrumTransformer.cpp
+  ozgun: au3/libraries/au3-wave-track-fft/TrackSpectrumTransformer.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-wave-track-fft/TrackSpectrumTransformer.h
+  ozgun: au3/libraries/au3-wave-track-fft/TrackSpectrumTransformer.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-wave-track/WaveTrackSink.cpp
+  ozgun: au3/libraries/au3-wave-track/WaveTrackSink.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+au3-wave-track/WaveTrackSink.h
+  ozgun: au3/libraries/au3-wave-track/WaveTrackSink.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/au3wrap/au3types.h
+  ozgun: src/au3wrap/au3types.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/amplify/amplifyeffect.cpp
+  ozgun: src/effects/builtin_collection/amplify/amplifyeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/amplify/amplifyeffect.h
+  ozgun: src/effects/builtin_collection/amplify/amplifyeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/basstreble/basstrebleeffect.cpp
+  ozgun: src/effects/builtin_collection/basstreble/basstrebleeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/basstreble/basstrebleeffect.h
+  ozgun: src/effects/builtin_collection/basstreble/basstrebleeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/clickremoval/clickremovaleffect.cpp
+  ozgun: src/effects/builtin_collection/clickremoval/clickremovaleffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/clickremoval/clickremovaleffect.h
+  ozgun: src/effects/builtin_collection/clickremoval/clickremovaleffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/common/generatoreffect.cpp
+  ozgun: src/effects/builtin_collection/common/generatoreffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/common/generatoreffect.h
+  ozgun: src/effects/builtin_collection/common/generatoreffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/common/params.h
+  ozgun: src/effects/builtin_collection/common/params.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/dtmfgen/dtmfgenerator.cpp
+  ozgun: src/effects/builtin_collection/dtmfgen/dtmfgenerator.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/dtmfgen/dtmfgenerator.h
+  ozgun: src/effects/builtin_collection/dtmfgen/dtmfgenerator.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/dynamics/compressor/compressoreffect.cpp
+  ozgun: src/effects/builtin_collection/dynamics/compressor/compressoreffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir; yalniz sinamada
+src/effects/builtin_collection/dynamics/compressor/compressoreffect.h
+  ozgun: src/effects/builtin_collection/dynamics/compressor/compressoreffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir; yalniz sinamada
+src/effects/builtin_collection/dynamics/dynamicseffectsmacros.h
+  ozgun: src/effects/builtin_collection/dynamics/dynamicseffectsmacros.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir; yalniz sinamada
+src/effects/builtin_collection/dynamics/limiter/limitereffect.cpp
+  ozgun: src/effects/builtin_collection/dynamics/limiter/limitereffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir; yalniz sinamada
+src/effects/builtin_collection/dynamics/limiter/limitereffect.h
+  ozgun: src/effects/builtin_collection/dynamics/limiter/limitereffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir; yalniz sinamada
+src/effects/builtin_collection/equalization_common/equalizationenvelopeutils.cpp
+  ozgun: src/effects/builtin_collection/equalization_common/equalizationenvelopeutils.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/equalization_common/equalizationenvelopeutils.h
+  ozgun: src/effects/builtin_collection/equalization_common/equalizationenvelopeutils.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/fade/fadeeffect.cpp
+  ozgun: src/effects/builtin_collection/fade/fadeeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/fade/fadeeffect.h
+  ozgun: src/effects/builtin_collection/fade/fadeeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/filtercurveeq/filtercurveeq.cpp
+  ozgun: src/effects/builtin_collection/filtercurveeq/filtercurveeq.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/filtercurveeq/filtercurveeq.h
+  ozgun: src/effects/builtin_collection/filtercurveeq/filtercurveeq.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/graphiceq/equalizationbandsliders.cpp
+  ozgun: src/effects/builtin_collection/graphiceq/equalizationbandsliders.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/graphiceq/equalizationbandsliders.h
+  ozgun: src/effects/builtin_collection/graphiceq/equalizationbandsliders.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/graphiceq/graphiceq.cpp
+  ozgun: src/effects/builtin_collection/graphiceq/graphiceq.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/graphiceq/graphiceq.h
+  ozgun: src/effects/builtin_collection/graphiceq/graphiceq.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/invert/inverteffect.cpp
+  ozgun: src/effects/builtin_collection/invert/inverteffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/invert/inverteffect.h
+  ozgun: src/effects/builtin_collection/invert/inverteffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/loudness/normalizeloudnesseffect.cpp
+  ozgun: src/effects/builtin_collection/loudness/normalizeloudnesseffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/loudness/normalizeloudnesseffect.h
+  ozgun: src/effects/builtin_collection/loudness/normalizeloudnesseffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/noisegen/noisegenerator.cpp
+  ozgun: src/effects/builtin_collection/noisegen/noisegenerator.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/noisegen/noisegenerator.h
+  ozgun: src/effects/builtin_collection/noisegen/noisegenerator.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/noisereduction/noisereductioneffect.cpp
+  ozgun: src/effects/builtin_collection/noisereduction/noisereductioneffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: ApplyFreqSmoothing: mKeepDetectedSignal acikken frekans yumusatmasi hicbir kazanci dusurmez; kapaliyken ozgun hesap
+src/effects/builtin_collection/noisereduction/noisereductioneffect.h
+  ozgun: src/effects/builtin_collection/noisereduction/noisereductioneffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: NoiseReductionSettings icine mKeepDetectedSignal alani (varsayilan false) ve karsilastirmasi eklendi
+src/effects/builtin_collection/normalize/normalizeeffect.cpp
+  ozgun: src/effects/builtin_collection/normalize/normalizeeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/normalize/normalizeeffect.h
+  ozgun: src/effects/builtin_collection/normalize/normalizeeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/removedcoffset/removedcoffseteffect.cpp
+  ozgun: src/effects/builtin_collection/removedcoffset/removedcoffseteffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/removedcoffset/removedcoffseteffect.h
+  ozgun: src/effects/builtin_collection/removedcoffset/removedcoffseteffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/repair/repaireffect.cpp
+  ozgun: src/effects/builtin_collection/repair/repaireffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/repair/repaireffect.h
+  ozgun: src/effects/builtin_collection/repair/repaireffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/reverb/reverbeffect.cpp
+  ozgun: src/effects/builtin_collection/reverb/reverbeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/reverb/reverbeffect.h
+  ozgun: src/effects/builtin_collection/reverb/reverbeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/reverse/reverseeffect.cpp
+  ozgun: src/effects/builtin_collection/reverse/reverseeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/reverse/reverseeffect.h
+  ozgun: src/effects/builtin_collection/reverse/reverseeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/silencegen/silencegenerator.cpp
+  ozgun: src/effects/builtin_collection/silencegen/silencegenerator.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/silencegen/silencegenerator.h
+  ozgun: src/effects/builtin_collection/silencegen/silencegenerator.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/tonegen/chirpeffect.cpp
+  ozgun: src/effects/builtin_collection/tonegen/chirpeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/tonegen/chirpeffect.h
+  ozgun: src/effects/builtin_collection/tonegen/chirpeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/tonegen/toneeffect.cpp
+  ozgun: src/effects/builtin_collection/tonegen/toneeffect.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/effects/builtin_collection/tonegen/toneeffect.h
+  ozgun: src/effects/builtin_collection/tonegen/toneeffect.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/shared/types/decibel.cpp
+  ozgun: src/shared/types/decibel.cpp
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+src/shared/types/decibel.h
+  ozgun: src/shared/types/decibel.h
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: yok, birebir
+
+
+yerel/efekt/ altında başka dosyaya ya da başka dile taşınan kod
+
+kopru/node_api_asgari.h
+  ozgun: Node.js Node-API (kararli ikili arayuz, belge: nodejs.org/api/n-api.html)
+  lisans: Resona GPL-3.0-or-later; dosya kopyalanmadi
+  degisiklik: yalniz kullanilan 27 islevin imzasi yazildi; node_api.h bu bilgisayarda yok
+uyum/au3-wave-track/WaveTrack.h
+  ozgun: au3/libraries/au3-wave-track/WaveTrack.h (bildirimler)
+  lisans: GPL-2.0-or-later
+  degisiklik: bildirimler Audacity kaynagindan uyarlandi, govdeler Resona
+uyum/effects/effects_base/effectstypes.h
+  ozgun: src/effects/effects_base/effectstypes.h (bildirimler)
+  lisans: GPL-2.0-or-later
+  degisiklik: bildirimler Audacity kaynagindan uyarlandi, govdeler Resona
+uyum/au3-time-frequency-selection/ViewInfo.h
+  ozgun: au3 ViewInfo.h (bildirimler)
+  lisans: GPL-2.0-or-later
+  degisiklik: bildirimler Audacity kaynagindan uyarlandi, govdeler Resona
+uyum/au3-track/Track.h
+  ozgun: au3/libraries/au3-track/Track.h (bildirimler)
+  lisans: GPL-2.0-or-later
+  degisiklik: bildirimler Audacity kaynagindan uyarlandi, govdeler Resona
+uyum/resona_dalga.cpp
+  ozgun: au3/libraries/au3-wave-track/WaveTrack.cpp (bildirimler)
+  lisans: GPL-2.0-or-later
+  degisiklik: bildirimler Audacity kaynagindan uyarlandi, govdeler Resona
+efekt/dinamik/kapi.cpp
+  ozgun: share/nyquist-plug-ins/noisegate.ny (Steve Daulton)
+  lisans: GPL-2.0-or-later
+  degisiklik: Lisp'ten C++'a tasindi
+efekt/dinamik/kapi.cpp
+  ozgun: share/nyquist-runtime/nyquist.lsp, dspprims.lsp (Roger B. Dannenberg)
+  lisans: Nyquist lisansi (lisanslar/Nyquist.txt)
+  degisiklik: gate, lowpass8, highpass8 hesabi tasindi
+efekt/dinamik/kisma.cpp
+  ozgun: au3/libraries/au3-builtin-effects/AutoDuckBase.cpp (Markus Meyer)
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: Process ve ApplyDuckFade hesabi canli icin blok blok yurutulur
+sinama/dinamik/asil/CompressorProcessor.cpp, .h
+  ozgun: au3/libraries/au3-dynamic-range-processor/CompressorProcessor.cpp, .h
+  lisans: GPL-2.0-or-later
+  degisiklik: yok, birebir; karsilastirma kopyasi, urune girmez
+sinama/dinamik/kompresor.cpp
+  ozgun: au3/libraries/au3-dynamic-range-processor/tests/*.cpp
+  lisans: GPL-2.0-or-later
+  degisiklik: beklenen degerler alindi
+efekt/duzey/fade_egrisi.h
+  ozgun: share/nyquist-plug-ins/adjustable-fade.ny (Steve Daulton)
+  lisans: GPL-2.0-or-later
+  degisiklik: Nyquist'ten C++'a tasindi
+sinama/duzey/ses_yuksekligi.cpp
+  ozgun: au3/tests/octave/loudness_test.m (Max Maisel)
+  lisans: GPL-2.0-or-later (proje geneli)
+  degisiklik: octaveLufs, sinyaller ve beklenen degerler C++'a tasindi; urune girmez

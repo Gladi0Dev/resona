@@ -1,0 +1,60 @@
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Depo } from '../../src/cekirdek/depo.ts';
+import { hamaDon, islenmisBelgeKur, islenmisKoy } from '../../src/cekirdek/guzellestir.ts';
+import { ornekKodla, wavBasligiYaz } from '../../src/cekirdek/wav.ts';
+import { bitir, denet, klasorAc, Uygulama, wavOku } from './ana-ortak.mjs';
+
+const k = klasorAc('efekt'), KARE = 96000, sha = y => createHash('sha256').update(fs.readFileSync(y)).digest('hex');
+const wavYaz = (y, f) => { const v = Float32Array.from({ length: KARE }, (_, i) => f(i)), b = new Uint8Array(KARE * 4); ornekKodla(v, 'f32', b); fs.writeFileSync(y, Buffer.concat([wavBasligiYaz({ oran: 48000, kanal: 1, kare: KARE, depo: 'f32' }), b])); };
+const ayni = (a, b) => Buffer.compare(Buffer.from(a.v.buffer), Buffer.from(b.v.buffer)) === 0;
+const enYuksek = w => w.v.reduce((a, x) => Math.max(a, x), 0), kaynak = path.join(k, 'ses.wav');
+wavYaz(kaynak, i => 0.2 * Math.sin(i * 0.05));
+
+let u = await Uygulama.ac(k);
+await u.cagir('yeniProje', 'Efekt sınaması');
+await u.dosyaEkle('ses', kaynak);
+await u.hazir();
+const e = await u.k_('efektler');
+denet('efekt listesi arayüze gelir', e.hata === null && e.liste.length > 20 && e.liste.some(t => t.ad === 'Kompresör' && t.yetenek.includes('canli')), `${e.liste.length} efekt`);
+denet('liste olayla da gelir', (await u.olaylar('efektler')).some(o => o.liste.length === e.liste.length));
+const klip = (await u.durum()).proje.klipler[0].id, ayar = { dertler: ['roket'], guc: 50, duzey: false };
+denet('bozuk istek geri çevrilir', await u.k_('guzellestir', [klip], { ...ayar, guc: 500 }).then(y => y.tamam === false, () => true) && await u.k_('karsilastir', { klipler: ['x'], taraf: 'once' }).then(y => y.tamam === false, () => true));
+await u.wavAl(32, path.join(k, 'ham.wav'));
+await u.kapat();
+
+const klasor = path.join(k, 'projeler', 'Efekt sınaması'), d = Depo.ac(klasor), p = d.proje, hamBelge = p.belgeler[0], ham = p.medya.find(m => m.id === hamBelge.kanallar[0][0].medya);
+const hamYol = d.yolCoz(ham), hamSha = sha(hamYol), id = randomUUID(), goreli = `medya/islenmis/${id}.wav`, yeniYol = path.join(klasor, goreli);
+wavYaz(yeniYol, i => 0.4 * Math.sin(i * 0.05));
+const yeni = { ...ham, id, konum: { tur: 'proje', yol: goreli }, boy: fs.statSync(yeniYol).size, sha256: sha(yeniYol), tur: 'islenmis', uretim: { islem: 'guzellestir', kaynaklar: [ham.id], param: { lufsHam: -20, lufs: -14 } } };
+d.uygula(islenmisKoy(p, [klip], [{ hamBelge: hamBelge.id, medya: yeni, belge: islenmisBelgeKur(hamBelge, yeni) }], ayar));
+const don = hamaDon(d.proje, [klip]);
+d.kapat();
+
+u = await Uygulama.ac(k);
+await u.cagir('projeAc', (await u.k_('sonProjeler'))[0].kimlik);
+await u.hazir();
+const h = wavOku(path.join(k, 'ham.wav'));
+const al = async ad => { await u.wavAl(32, path.join(k, ad)); return wavOku(path.join(k, ad)); };
+const i = await al('islenmis.wav');
+denet('yeniden açınca işlenmiş ses çalar', i.kare === h.kare && !ayni(i, h) && enYuksek(i) > 1.9 * enYuksek(h));
+await u.cagir('karsilastir', { klipler: [klip], taraf: 'once' });
+denet('önce/sonra dinlerken alınan WAV işlenmiş sestir', ayni(await al('karsi.wav'), i));
+await u.cagir('uygula', don);
+denet('ham hâline dönünce ilk WAV ile bit eşit', ayni(await al('donus.wav'), h));
+await u.cagir('geriAl');
+denet('geri alınca işlenmiş ses döner', ayni(await al('geri.wav'), i));
+denet('ham kayıt değişmedi', sha(hamYol) === hamSha);
+denet('konsol temiz', !u.konsol.length, u.konsol.join(' | '));
+await u.kapat();
+
+u = await Uygulama.ac(k, { ortam: { RESONA_EFEKT: path.join(k, 'yok.node') } });
+await u.cagir('projeAc', (await u.k_('sonProjeler'))[0].kimlik);
+await u.hazir();
+const y = await u.k_('efektler');
+denet('eklenti yoksa program çalışır ve söyler', y.liste.length === 0 && !!y.hata, y.hata);
+await u.cagir('cal', 0);
+denet('eklentisiz çalar', !!await u.kadar('__o.some(o => o.t === "saat" && o.caliyor && o.konum > 4800)'));
+await u.kapat();
+bitir();

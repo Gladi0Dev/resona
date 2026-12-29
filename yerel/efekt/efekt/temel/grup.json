@@ -1,0 +1,92 @@
+{
+  "audacity": [
+    "au3-audio-graph/AudioGraphBuffers.cpp",
+    "au3-audio-graph/AudioGraphChannel.cpp",
+    "au3-audio-graph/AudioGraphSink.cpp",
+    "au3-audio-graph/AudioGraphSource.cpp",
+    "au3-audio-graph/AudioGraphTask.cpp",
+    "au3-basic-ui/BasicUI.cpp",
+    "au3-command-parameters/ShuttleAutomation.cpp",
+    "au3-components/ComponentInterface.cpp",
+    "au3-components/EffectAutomationParameters.cpp",
+    "au3-components/EffectInterface.cpp",
+    "au3-components/SettingsVisitor.cpp",
+    "au3-effects/Effect.cpp",
+    "au3-effects/EffectBase.cpp",
+    "au3-effects/EffectOutputTracks.cpp",
+    "au3-effects/EffectPlugin.cpp",
+    "au3-effects/PerTrackEffect.cpp",
+    "au3-effects/StatefulEffect.cpp",
+    "au3-effects/StatefulEffectBase.cpp",
+    "au3-effects/StatefulPerTrackEffect.cpp",
+    "au3-exceptions/AudacityException.cpp",
+    "au3-exceptions/InconsistencyException.cpp",
+    "au3-exceptions/UserException.cpp",
+    "au3-fft/FFT.cpp",
+    "au3-fft/RealFFTf.cpp",
+    "au3-fft/Spectrum.cpp",
+    "au3-fft/SpectrumAnalyst.cpp",
+    "au3-fft/SpectrumTransformer.cpp",
+    "au3-math/Biquad.cpp",
+    "au3-math/Dither.cpp",
+    "au3-math/EBUR128.cpp",
+    "au3-math/InterpolateAudio.cpp",
+    "au3-math/Matrix.cpp",
+    "au3-math/SampleCount.cpp",
+    "au3-math/SampleFormat.cpp",
+    "au3-mixer/EffectStage.cpp",
+    "au3-mixer/Envelope.cpp",
+    "au3-mixer/WideSampleSequence.cpp",
+    "au3-mixer/WideSampleSource.cpp",
+    "au3-strings/Identifier.cpp",
+    "au3-track/TimeWarper.cpp",
+    "au3-utility/IteratorX.cpp",
+    "au3-utility/MemoryX.cpp",
+    "au3-utility/Observer.cpp",
+    "au3-wave-track-fft/TrackSpectrumTransformer.cpp",
+    "au3-wave-track/WaveTrackSink.cpp",
+    "src/effects/builtin_collection/common/generatoreffect.cpp",
+    "src/shared/types/decibel.cpp"
+  ],
+  "degisen": {
+    "au3-math/EBUR128.cpp": "IntegrativeLoudness: butun bloklar histogram disindayken (bastan sona -70 LUFS alti ya da 0 LUFS ustu) okuma halka tamponun boyuyla sinirlandi; ozgun kod en cok 100 ms'lik sinir disi bellek okuyordu"
+  },
+  "tasinan": [
+    {
+      "dosya": "kopru/node_api_asgari.h",
+      "ozgun": "Node.js Node-API (kararli ikili arayuz, belge: nodejs.org/api/n-api.html)",
+      "lisans": "Resona GPL-3.0-or-later; dosya kopyalanmadi",
+      "not": "yalniz kullanilan 27 islevin imzasi yazildi; node_api.h bu bilgisayarda yok"
+    },
+    {
+      "dosya": "uyum/au3-wave-track/WaveTrack.h",
+      "ozgun": "au3/libraries/au3-wave-track/WaveTrack.h (bildirimler)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "bildirimler Audacity kaynagindan uyarlandi, govdeler Resona"
+    },
+    {
+      "dosya": "uyum/effects/effects_base/effectstypes.h",
+      "ozgun": "src/effects/effects_base/effectstypes.h (bildirimler)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "bildirimler Audacity kaynagindan uyarlandi, govdeler Resona"
+    },
+    {
+      "dosya": "uyum/au3-time-frequency-selection/ViewInfo.h",
+      "ozgun": "au3 ViewInfo.h (bildirimler)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "bildirimler Audacity kaynagindan uyarlandi, govdeler Resona"
+    },
+    {
+      "dosya": "uyum/au3-track/Track.h",
+      "ozgun": "au3/libraries/au3-track/Track.h (bildirimler)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "bildirimler Audacity kaynagindan uyarlandi, govdeler Resona"
+    },
+    {
+      "dosya": "uyum/resona_dalga.cpp",
+      "ozgun": "au3/libraries/au3-wave-track/WaveTrack.cpp (bildirimler)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "bildirimler Audacity kaynagindan uyarlandi, govdeler Resona"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "audacity": [
+    "src/effects/builtin_collection/amplify/amplifyeffect.cpp",
+    "au3-builtin-effects/Generator.cpp",
+    "au3-builtin-effects/SilenceBase.cpp",
+    "au3-builtin-effects/ToneGenBase.cpp",
+    "au3-builtin-effects/TruncSilenceBase.cpp",
+    "src/effects/builtin_collection/dtmfgen/dtmfgenerator.cpp",
+    "src/effects/builtin_collection/fade/fadeeffect.cpp",
+    "src/effects/builtin_collection/invert/inverteffect.cpp",
+    "src/effects/builtin_collection/loudness/normalizeloudnesseffect.cpp",
+    "src/effects/builtin_collection/noisegen/noisegenerator.cpp",
+    "src/effects/builtin_collection/normalize/normalizeeffect.cpp",
+    "src/effects/builtin_collection/reverse/reverseeffect.cpp",
+    "src/effects/builtin_collection/silencegen/silencegenerator.cpp",
+    "src/effects/builtin_collection/tonegen/chirpeffect.cpp",
+    "src/effects/builtin_collection/tonegen/toneeffect.cpp"
+  ],
+  "degisen": {},
+  "tasinan": [
+    {
+      "dosya": "efekt/duzey/fade_egrisi.h",
+      "ozgun": "share/nyquist-plug-ins/adjustable-fade.ny (Steve Daulton)",
+      "lisans": "GPL-2.0-or-later",
+      "not": "Nyquist'ten C++'a tasindi"
+    },
+    {
+      "dosya": "sinama/duzey/ses_yuksekligi.cpp",
+      "ozgun": "au3/tests/octave/loudness_test.m (Max Maisel)",
+      "lisans": "GPL-2.0-or-later (proje geneli)",
+      "not": "octaveLufs, sinyaller ve beklenen degerler C++'a tasindi; urune girmez"
+    }
+  ]
+}

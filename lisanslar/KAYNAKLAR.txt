@@ -1,0 +1,26 @@
+Resona'da kullanılan başkalarının işleri
+
+Resona'nın kendi dosyaları GPL-3.0-or-later'dır. Audacity'den gelen SimpleCompressor
+dosyaları yalnız GPL-3.0 olduğu için programın bütünü GPL-3.0-only olarak dağıtılır.
+
+
+Audacity 4.0.2
+  Dosyalar ve değişiklikler: AUDACITY.txt
+  Metinler: GPL-2.0.txt, ../LICENSE, LGPL-2.1.txt, wxWindows.txt, Nyquist.txt
+
+Ses yüksekliği ölçümü
+  Dosya: src/cekirdek/yukseklik.ts
+  Audacity 4.0.2 au3/libraries/au3-math/EBUR128.cpp ve EBUR128.h dosyalarından
+  TypeScript'e çevrildi (Max Maisel). Lisans: GPL-2.0-or-later.
+
+Steinberg ASIO SDK 2.3.5
+  Dosyalar: yerel/asio/asio.h, asiosys.h, iasiodrv.h, LICENSE.txt. Değiştirilmedi.
+  Lisans: iki seçenekten GPLv3 olanı kullanılır (yerel/asio/LICENSE.txt).
+
+ASIO uyumluluk işareti
+  Dosya: src/arayuz/gorsel/asio-uyumlu.svg. Marka işaretidir, GPL kapsamında değildir.
+  ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+
+
+Resona, Audacity ya da Steinberg'in ürünü değildir ve onlarca onaylanmamıştır.
+Audacity, Muse Group'un tescilli markasıdır.
