@@ -176,7 +176,7 @@ async function istenenProjeyiAc(): Promise<void> {
 }
 export async function projeKapat(): Promise<void> {
   if (kayitta()) return void uyar('bilgi', 'Önce kaydı durdur.');
-  if (!(await taslagiYaz())) return;
+  if (!(await yaziyiBitir())) return;
   surukIptal(); dur();
   await cagir(kopru().projeKapat());
 }
@@ -230,7 +230,9 @@ export function duzenlemeAc(r: Replik): void {
 }
 export const taslakKoy = (t: Partial<Taslak>): void => koy(s => s.duzenlenen ? { duzenlenen: { ...s.duzenlenen, ...t } } : {});
 export const duzenlemeBirak = (): void => koy({ duzenlenen: null });
-export async function taslagiYaz(): Promise<boolean> {
+let yazilan: Promise<unknown> = Promise.resolve();
+export const taslagiYaz = (): Promise<boolean> => { const is = taslagiGonder(); yazilan = Promise.all([yazilan, is]); return is; };
+async function taslagiGonder(): Promise<boolean> {
   const t = al().duzenlenen, p = proje(), r = t && p?.replikler.find(x => x.id === t.replik);
   if (!t) return true;
   koy({ duzenlenen: null });
@@ -242,8 +244,8 @@ export async function taslagiYaz(): Promise<boolean> {
 async function yaziyiBitir(): Promise<boolean> {
   (globalThis.document?.activeElement as HTMLElement | null | undefined)?.blur();
   const oldu = await taslagiYaz();
-  await sonIslem;
-  return oldu;
+  await Promise.all([sonIslem, yazilan]);
+  return oldu && al().duzenlenen === null;
 }
 export const geriAl = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.geriAd) await adimla(() => kopru().geriAl()); };
 export const yinele = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.yineleAd) await adimla(() => kopru().yinele()); };
