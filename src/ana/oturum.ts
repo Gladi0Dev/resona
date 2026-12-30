@@ -46,7 +46,7 @@ export class Oturum {
     const o = new Oturum(Depo.ac(klasor), a);
     try { if (o.depo.salt === null) o.kurtarilan = await kurtar(o, a.yedek); } catch (e) { console.error('Kurtarma tamamlanamadı:', e); o.uyar('uyari', 'Yarım kalan kayıtlar şimdi kurtarılamadı. Dosyaları duruyor; proje yeniden açılınca bir daha denenir.'); }
     for (const u of o.depo.rapor.uyarilar.slice(0, 3)) o.uyar('uyari', u);
-    const eksikler = o.proje.medya.filter(m => m.ses && o.depo.yolCoz(m) === null), islenmis = eksikler.filter(m => m.tur === 'islenmis').length, eksik = eksikler.length - islenmis;
+    const islenmis = o.kayipSes().length, eksik = o.proje.medya.filter(m => m.ses && m.tur !== 'islenmis' && o.depo.yolCoz(m) === null).length;
     if (islenmis) o.uyar('uyari', `${islenmis} güzelleştirilmiş ses dosyası kayıp ya da yarım. O kayıtlar ham çalar. Düzeltmek için “Sesi güzelleştir”de Uygula’ya bas.`);
     if (eksik) o.uyar('uyari', `${eksik} ses dosyası projenin klasöründe bulunamadı. O bölümler sessiz çalar.`);
     for (const u of miksEksikleri(o.proje)) o.uyar('uyari', u);
@@ -61,7 +61,7 @@ export class Oturum {
 
   private kayipSes(): Kimlik[] {
     const { proje: p } = this.depo, belgeler = new Map(p.belgeler.map(b => [b.id, b])), kullanilan = new Set(p.klipler.map(k => islenmisBelge(k, belgeler)?.kanallar[0]?.[0]?.medya));
-    return p.medya.filter(m => m.tur === 'islenmis' && kullanilan.has(m.id) && this.depo.yolCoz(m) === null).map(m => m.id);
+    return p.medya.filter(m => m.tur === 'islenmis' && kullanilan.has(m.id) && this.depo.yolCoz(m) === null && !this.depo.coptenAl(m)).map(m => m.id);
   }
   durum(): Durum {
     const d = this.depo, kayip = this.kayipSes();

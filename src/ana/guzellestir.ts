@@ -97,6 +97,7 @@ export class Guzellestirici {
   async vazgec(is: Kimlik | null): Promise<void> {
     await Promise.all([...this.isler].filter(x => is === null || x.id === is).map(x => { x.iptal.abort(vazgecildi()); return x.bitti; }));
   }
+  get suruyor(): boolean { return this.isler.size > 0; }
   kapat(): void { this.karsiSira++; this.karsilastirma = null; this.isci.kapat(); }
 
   private sesler(o: Oturum, klipler: readonly Klip[]): Ses[] {

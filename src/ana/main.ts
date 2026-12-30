@@ -8,6 +8,7 @@ import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
 import { Ayirici } from './ayir.ts';
 import { Guzellestirici } from './guzellestir.ts';
+import { islenmisTemizle } from './temizlik.ts';
 import { bitmisVideo, hedefDenetle } from './bitmis-video.ts';
 import { cozucuyuKur } from './cozucu.ts';
 import { kaydet, kisaIleti, KullaniciHatasi } from './ipc.ts';
@@ -84,6 +85,12 @@ function sonProjeler(): ProjeOzeti[] {
 const acik = (): Oturum => { if (!oturum) throw new KullaniciHatasi('projeYok', 'Açık proje yok.'); return oturum; };
 const kayitsiz = (): Oturum => { const o = acik(); if (kayit.suruyor) throw new KullaniciHatasi('kayitta', 'Kayıt sürüyor. Önce kaydı durdur.'); return o; };
 
+const TEMIZLIK_MS = 4000;
+async function temizle(o: Oturum): Promise<void> {
+  const mesgul = (): boolean => oturum !== o || guzel.suruyor || o.ekleniyor || aktarimda || kayit.suruyor;
+  if (mesgul()) return;
+  try { const s = await islenmisTemizle(o.depo, mesgul); if (s && s.tasinan + s.silinen + s.donen) console.log(`Kullanılmayan işlenmiş ses: ${s.tasinan} çöpe, ${s.silinen} silindi, ${s.donen} geri geldi.`); } catch (e) { console.error('Kullanılmayan sesler ayıklanamadı:', e); }
+}
 async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
   if (hazirlaniyor) throw new KullaniciHatasi('mesgul', 'Bir proje zaten açılıyor.');
   hazirlaniyor = true;
@@ -95,6 +102,7 @@ async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
     o.miksYolla();
     yay({ t: 'durum', durum: o.durum() });
     void ses.ac(o.proje.oran).catch(e => console.error('Ses açılamadı:', e));
+    setTimeout(() => { void temizle(o); }, TEMIZLIK_MS);
     return { tamam: true, deger: null };
   } finally { hazirlaniyor = false; }
 }

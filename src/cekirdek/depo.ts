@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ResonaDosyasi, Medya, Proje } from '../ortak/proje.ts';
 import type { Islem } from '../ortak/sozlesme.ts';
+import { Basvurular, islenmisYolu } from './basvuru.ts';
 import { bosProje } from './bosProje.ts';
 import { farkIslemi, IslemHatasi, islemKur, uygula as islemUygula } from './islemler.ts';
 import { EN_COK_DOSYA, islemOku, projeOku, projeYaz, SemaHatasi, SURUM, type Artik, type OkunanProje } from './sema.ts';
@@ -23,6 +24,7 @@ export interface AcilisRaporu {
 export interface Nokta { ad: string; zaman: string; dosya: string }
 
 const EN_COK_GECMIS = 500, NESIL_ISLEM = 500, NESIL_BAYT = 8 * 1024 * 1024, SAKLA = 20, SAKLA_GUN = 7;
+export const COP = /^islenmis-(\d{4})(\d{2})(\d{2})$/;
 const DIZIN_MS = 50, BOY_MS = 3000;
 const KOK = /^(\d{6,9})-([0-9a-f]{32})$/, EXLOCK = 0x10000000;
 export const MEDYA_KLASORLERI = ['kayit', 'ice-alinan', 'islenmis', 'video', 'altyazi'] as const;
@@ -383,6 +385,46 @@ export class Depo {
     try { o = n ? this.nesilOku(dosya) : null; } catch { }
     if (!o) throw new DepoHatasi('bozuk', 'Bu dönüş noktası okunamadı.');
     return this.farkUygula(o.dosya.proje, `“${n!.ad.slice(0, 100)}” noktasına dön`);
+  }
+  async basvurular(dinlen: () => Promise<void>): Promise<Basvurular | null> {
+    const r = this.rapor, supheli = (): boolean => this.kapandi || this.salt !== null || !this.diskte || r.bozukNesiller.length > 0 || r.bozukGunluk !== null || r.disaridanDegismis, b = new Basvurular();
+    if (supheli() || this.klasorBagi() !== null) return null;
+    const { noktalar, bozuk } = this.noktaOku(), nesiller = this.kokler('nesil', '.json'), ilk = nesiller.slice(0, SAKLA).at(-1), nesilde = new Set(nesiller);
+    if (bozuk || !ilk || noktalar.some(x => !nesilde.has(x.dosya))) return null;
+    for (const k of nesiller) {
+      let o: OkunanProje | null;
+      try { o = this.nesilOku(k); } catch { return null; }
+      if (!o) { if (!fs.existsSync(this.yol('nesil', `${k}.json`)) && !noktalar.some(x => x.dosya === k)) continue; return null; }
+      b.proje(o.dosya.proje, o.artiklar);
+      await dinlen();
+      if (supheli()) return null;
+    }
+    const gunlukler = this.kokler('islem', '.gunluk').filter(k => no(k) >= no(ilk)), gunlukte = new Set(gunlukler);
+    if (nesiller.some(k => no(k) >= no(ilk) && !gunlukte.has(k))) return null;
+    for (const k of gunlukler) {
+      const g = gunlukOku(this.yol('islem', `${k}.gunluk`), k);
+      if (!g.baslik || g.bozuk || g.sonEksik) return null;
+      for (const s of g.satirlar) b.islem(s.islem);
+      await dinlen();
+      if (supheli()) return null;
+    }
+    this.canliBasvurular(b);
+    return b;
+  }
+  canliBasvurular(b: Basvurular): void {
+    b.proje(this.proje, this.artiklar); b.proje(this.acilis);
+    for (const l of [this.gecmis.geri, this.gecmis.ileri]) for (const a of l) b.islem(a.islem);
+  }
+  coptenAl(m: Medya): boolean {
+    if (this.salt !== null || this.kapandi || this.klasorBagi() !== null || m.konum.tur !== 'proje' || m.konum.yol !== islenmisYolu(m.id)) return false;
+    try {
+      for (const k of fs.readdirSync(this.yol('cop'))) {
+        const y = this.yol('cop', k, `${m.id}.wav`), s = COP.test(k) ? fs.lstatSync(y, { throwIfNoEntry: false }) : undefined;
+        if (!s?.isFile() || s.size !== m.boy || fs.existsSync(this.yol(m.konum.yol))) continue;
+        fs.renameSync(y, this.yol(m.konum.yol)); this.dizinler.clear(); return true;
+      }
+    } catch { }
+    return false;
   }
   acilisaDon(): boolean { this.yazilabilir(); return this.farkUygula(this.acilis, 'Açılıştaki hâline dön'); }
   private farkUygula(hedef: Proje, ad: string): boolean { const i = farkIslemi(this.proje, hedef, ad); if (i) this.uygula(i); return i !== null; }
