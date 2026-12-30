@@ -1,6 +1,6 @@
 import type { Iz, Kimlik, Klip, Medya, Proje } from '../ortak/proje.ts';
 import type { AyirDosyasi, MiksGoruntusu } from '../ortak/sozlesme.ts';
-import { miksGoruntusu, zincirKanali } from './miks.ts';
+import { miksGoruntusu } from './miks.ts';
 import { dosyaAdi } from './yol.ts';
 
 const AD_BOY = 40;
@@ -39,9 +39,8 @@ export function ayirDosyalari(p: Proje, g: MiksGoruntusu, izler: readonly Kimlik
   const istenen = new Set(izler), kanal = new Map(g.kaynaklar.map(k => [k.id, k.kanal]));
   return p.izler.flatMap((z, iz) => {
     if (!istenen.has(z.id)) return [];
-    let en = 1;
-    for (const k of g.klipler) if (k.iz === iz) en = Math.max(en, kanal.get(k.kaynak) ?? 1);
-    if (islenmis) en = zincirKanali(g.izler[iz]!.zincir, en === 1) > 1 || g.izler[iz]!.pan !== 0 ? 2 : 1;
+    let en = islenmis ? 2 : 1;
+    if (!islenmis) for (const k of g.klipler) if (k.iz === iz) en = Math.max(en, kanal.get(k.kaynak) ?? 1);
     return [{ iz, ad: izDosyaAdi(p, z), kanal: en }];
   });
 }

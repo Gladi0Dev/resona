@@ -99,7 +99,7 @@ export async function ayir(k: AyirIsi, okuyucu: Okuyucu, e: Efektler | null, dur
           if (akis?.zincirli || klipler.some(x => x.bas < n + bu && x.bas + x.uzunluk > n)) for (let i = 0; i < bu;) {
             const m = Math.min(caliyor() ? BLOK / 8 : BLOK, bu - i), t = f.subarray(0, m * kanal);
             if (!akis) hamKat(g, klipler, n + i, m, kanal, oku, t);
-            else { const c = f.subarray(0, m * 2); akis.uret(n + i, m, c); if (kalan.sonme) sondur(c, 2, kare - n - i, kalan.sonme); if (kanal === 1) for (let x = 0; x < m; x++) f[x] = f[2 * x]!; }
+            else { const c = f.subarray(0, m * 2); akis.uret(n + i, m, c); if (kalan.sonme) sondur(c, 2, kare - n - i, kalan.sonme); }
             for (let x = 0; x < t.length; x++) { const a = Math.abs(t[x]!); if (a > buTepe) buTepe = a; if (a > 1 && k.bit !== 32) buKirpilan++; }
             yukseklik.ekle(t, kanal);
             ornekKodla(t, depo, cikis.subarray(i * blok, (i + m) * blok));

@@ -85,7 +85,7 @@ Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** dü�
 
 ![Dışa aktar: bitmiş video, yalnız ses ya da ayrı izler](gorsel/disa-aktar.png)
 
-**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
+**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **İşlenmiş** seçersen dosyalar iki kanallıdır; Resona'ya geri koyunca da ses düzeyi aynı kalır. **Ham** seçersen kaydettiğin ses olduğu gibi çıkar. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
 
 Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski bir hâle dönmek için **Dosya > Dönüş noktasına dön**.
 
