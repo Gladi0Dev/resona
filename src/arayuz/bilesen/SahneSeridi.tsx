@@ -30,7 +30,7 @@ const YAZI = '"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",sans-serif
 const R = { kuyu: '#101112', zemin: '#1D1F21', cizgi: '#3A3F42', ince: '#565E61', kenar: '#8A9193', metin: '#B4B8B8', ses: '#87949A', canli: '#FF8A80', canliZemin: 'rgb(255 90 77/.2)' };
 const tepe: [number, number] = [0, 0];
 
-function dalgaCiz(x: CanvasRenderingContext2D, o: SeritKlip, oran: number, g: Gorunum, en: number, y: number, h: number, oku: TepeOkuyucu): boolean {
+export function dalgaCiz(x: CanvasRenderingContext2D, o: SeritKlip, oran: number, g: Gorunum, en: number, y: number, h: number, oku: TepeOkuyucu): boolean {
   if (!o.belge || h < 6) return false;
   const { k, belge, belgeBoy } = o, bd = belge.oran / oran, sik = g.sik * bd, kat = Math.max(0, Math.floor(Math.log2(Math.max(1, sik)))), kaz = 10 ** (Math.max(-90, dbSayi(k.kazanc)) / 20), yar = h / 2 - 1, orta = y + h / 2;
   const x0 = Math.max(0, Math.floor(pikselde(g, k.bas))), x1 = Math.min(en, Math.ceil(pikselde(g, k.bas + k.uzunluk)));
