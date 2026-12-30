@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Klip, Proje } from '../../src/ortak/proje.ts';
 import type { Islem } from '../../src/ortak/sozlesme.ts';
-import { bosProje } from '../../src/cekirdek/bosProje.ts';
+import { bosProje, RENKLER } from '../../src/cekirdek/bosProje.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
 import { projeOku, projeYaz } from '../../src/cekirdek/sema.ts';
 import { kaliciyla, rast, rastgeleIslem, sesMedyasi, tam, yeni } from './uretec.ts';
@@ -19,7 +19,24 @@ test('birden çok klibin düzeyi birlikte kayar, aralarındaki fark korunur', ()
   const { p: p0, k } = hazir(), l = [-8.5, 0, '-inf', -3] as const, klip = l.map((kazanc, i) => ({ ...k, id: crypto.randomUUID(), kazanc })), p = { ...p0, klipler: klip }, ids = klip.map(x => x.id), son = (db: number | '-inf', q: Proje = p) => uygula(q, I.klipKazanc(q, ids, db)).klipler.map(x => x.kazanc);
   expect(I.enYuksekKazanc(p.klipler)).toBe(0);
   expect(son(-1.1)).toEqual([-9.6, -1.1, '-inf', -4.1]); expect(son(12)).toEqual([3.5, 12, '-inf', 9]); expect(son('-inf')).toEqual(['-inf', '-inf', '-inf', '-inf']);
-  expect(son(-3, uygula(p, I.klipKazanc(p, ids, '-inf')))).toEqual([-3, -3, -3, -3]); expect(I.klipKazanc(p, ids, 0)).toBeNull();
+  expect(son(-3, uygula(p, I.klipKazanc(p, ids, '-inf')))).toEqual([-11.5, -3, '-inf', -6]); expect(I.klipKazanc(p, ids, 0)).toBeNull();
+});
+test('birlikte kapatılan klipler açılınca aralarındaki fark geri gelir; tek tek kapatılan klip düz açılır', () => {
+  const { p: p0, k } = hazir(), klip = ([-8.8, 0, -3] as const).map(kazanc => ({ ...k, id: crypto.randomUUID(), kazanc })), p = { ...p0, klipler: klip }, [a, b, c] = klip.map(x => x.id) as [string, string, string];
+  const yap = (q: Proje, ids: string[], db: number | '-inf'): Proje => { const i = I.klipKazanc(q, ids, db)!, s = uygula(q, i); expect(I.uygula(s, i, 'geri')).toEqual(q); return s; }, duzey = (q: Proje) => q.klipler.map(x => x.kazanc);
+  const kapali = yap(p, [a, b, c], '-inf'); expect(I.klipKazanc(kapali, [a, b, c], '-inf')).toBeNull(); expect(projeOku(projeYaz({ bicim: 'resona-proje', surum: [1, 0], gerekenler: [], nesil: 1, oncekiOzet: null, yazan: '', yazildi: '', proje: kapali }, []).bayt).dosya.proje).toEqual(kapali);
+  const acik = yap(kapali, [a, b, c], 6); expect(duzey(acik)).toEqual([-2.8, 6, 3]); expect(acik.klipler.every(x => !('ekler' in x))).toBe(true);
+  expect(duzey(yap(kapali, [a, c], -4))).toEqual([-9.8, '-inf', -4]); expect(duzey(yap(kapali, [a], 2))).toEqual([2, '-inf', '-inf']); expect(duzey(yap(yap(yap(acik, [a, b, c], '-inf'), [a, b], 0), [c], 0))).toEqual([-8.8, 0, 0]);
+  const tek = yap(yap(p, [a], '-inf'), [b], '-inf'); expect(duzey(yap(tek, [a, b], -5))).toEqual([-5, -5, -3]);
+});
+test('yeni iz ve karakter, kullanılmayan rengi alır; hepsi kullanılmışsa en azını', () => {
+  let p = uygula(bosProje('x', 48000), I.srtEkle(bosProje('x', 48000), ['Ayşe', 'Murat', 'Zeynep', 'Can', 'Ayşe'].map((konusan, i) => ({ no: i + 1, basMs: i * 1000, sonMs: i * 1000 + 900, metin: `söz ${i}`, konusan }))));
+  for (const no of [0, 3]) { const m = sesMedyasi(4800), b = I.belgeKur(m); p = uygula(p, I.alimYerlestir(p, { medya: m, belge: b, alim: I.alimKur(m, b), replik: p.replikler[no]!.id, konum: no * 48000 })); }
+  const dolu = new Set(p.karakterler.map(k => k.renk)), m = sesMedyasi(4800); expect(dolu.size).toBe(4);
+  const q = uygula(p, I.sesEkle(p, m, I.belgeKur(m), '02 Ayşe', 'diger', 0)); expect(dolu.has(q.izler.at(-1)!.renk)).toBe(false);
+  let r = uygula(q, I.izEkle(q, 'a')); r = uygula(r, I.klipTasiYeniIze(r, [r.klipler[0]!.id, r.klipler[2]!.id], 0)); r = uygula(r, I.replikKisi(r, r.replikler[0]!.id, 'Yeni kişi'));
+  const l = [...r.izler.slice(3), ...r.karakterler].map(v => v.renk); expect(new Set(l.slice(0, 4)).size).toBe(4); expect(l.slice(0, 4).some(x => dolu.has(x))).toBe(false); expect(r.karakterler).toHaveLength(5);
+  let b = bosProje('x', 48000); for (let i = 0; i < 16; i++) b = uygula(b, I.izEkle(b, `${i}`)); for (const renk of RENKLER) expect(b.izler.filter(z => z.renk === renk)).toHaveLength(2);
 });
 test('10.000 rastgele işlem: her adımda geri al özdeş; sonra tümü geri, tümü ileri aynı durum', () => {
   const r = rast(42), ilk = dondur(bosProje('Rastgele', 48000)), gecmis: Islem[] = [];

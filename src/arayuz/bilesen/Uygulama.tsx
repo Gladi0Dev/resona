@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { URUN_ADI } from '../../ortak/sozlesme.ts';
-import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy, geriAl, guzelIzi, kayitDugmesi, kaydiDurdur, kayitta, noktaKoy, panelKoy, proje, projeKapat, provaDugmesi, replikSec, sarCal, secimiKaldir, sesSec, suruk, tarafCevir, tercihKoy, useArayuz, uyariKapat, yerlesimiSifirla, yinele, type Ekran, type PanelAdi } from '../durum.ts';
+import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy, geriAl, guzelIzi, kayitDugmesi, kaydiDurdur, kayitta, noktaKoy, panelKoy, proje, projeKapat, provaDugmesi, replikSec, sarCal, secimiKaldir, sesSec, suruk, tarafCevir, tercihKoy, useArayuz, uyariGecerli, uyariKapat, yerlesimiSifirla, yinele, type Ekran, type PanelAdi } from '../durum.ts';
 import { komsuSes } from '../mantik/guzel.ts';
 import { komsu, sirali } from '../mantik/replik.ts';
 import { Acilis } from './Acilis.tsx';
@@ -78,7 +78,7 @@ function Baslik() {
 }
 
 function Uyarilar({ hepsi }: { hepsi: boolean }) {
-  const l = useArayuz(s => s.uyarilar).filter(u => hepsi || u.duzey !== 'bilgi'), kapali = useArayuz(s => kayitta(s));
+  const uyarilar = useArayuz(s => s.uyarilar), durum = useArayuz(s => s.durum), l = uyarilar.filter(u => (hepsi || u.duzey !== 'bilgi') && uyariGecerli({ durum }, u)), kapali = useArayuz(s => kayitta(s));
   return <div className="uyarilar">{l.map(u => <div key={u.no} className={`uyariS ${u.duzey}`} role={u.duzey === 'hata' ? 'alert' : 'status'}><Simge ad={u.duzey === 'bilgi' ? 'bilgi' : 'uyar'} /><span>{u.ileti}</span>
     {u.eylemler.map(e => <button key={e.ad} className="dg" disabled={kapali} title={e.ipucu} onClick={() => { uyariKapat(u.no); e.yap(); }}>{e.ad}</button>)}<button className="dg kare duz" aria-label="Kapat" title="Kapat" onClick={() => uyariKapat(u.no)}><Simge ad="kapat" /></button></div>)}</div>;
 }

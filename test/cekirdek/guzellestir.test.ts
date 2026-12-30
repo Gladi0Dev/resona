@@ -36,6 +36,13 @@ test('aynı kaydın başka izdeki, istenmemiş parçası bölünürse yeni parç
   const p = { ...izli, klipler: izli.klipler.map(k => k.id === b ? { ...k, iz } : k) }, simdi = uygula(p, I.klipBol(p, [b], 36000));
   expect(simdi.klipler).toHaveLength(3); expect(islenecekKlipler(p, simdi, new Set([x.klip]))).toEqual([x.klip]);
 });
+test('iş sürerken klip başka ize taşınıp kesilse de, kesilip taşınsa da iki parça işlenir', () => {
+  const x = hazir(), istenen = new Set([x.klip]), yeni = (q: Proje): string => q.klipler.find(k => k.id !== x.klip)!.id;
+  const tasi = uygula(x.p, I.klipTasiYeniIze(x.p, [x.klip], 0)), tk = uygula(tasi, I.klipBol(tasi, [x.klip], 24000)); expect(islenecekKlipler(x.p, tk, istenen)).toHaveLength(2);
+  const kes = uygula(x.p, I.klipBol(x.p, [x.klip], 24000)), kt = uygula(kes, I.klipTasiYeniIze(kes, [yeni(kes)], 0)); expect(islenecekKlipler(x.p, kt, istenen)).toHaveLength(2);
+  const uz = uygula(kt, I.klipKirp(kt, yeni(kt), 'bas', 0)), si = uygula(uz, I.klipSil(uz, [x.klip])); expect(islenecekKlipler(x.p, si, istenen)).toEqual([yeni(si)]);
+  const iki = uygula(kt, I.klipBol(kt, [x.klip], 12000)); expect(islenecekKlipler(kt, uygula(iki, I.klipTasiYeniIze(iki, [iki.klipler[1]!.id], 0)), istenen)).toHaveLength(2);
+});
 test('ayar okuma: bozuk ayar yok sayılır, iki mikrofon seçilmez', () => {
   expect(guzelAyarOku(AYAR)).toEqual(AYAR);
   expect(guzelAyarOku({ dertler: ['teneke', 'roket', 'iyi', 'roket'], guc: 0, duzey: false })!.dertler).toEqual(['roket', 'iyi']);

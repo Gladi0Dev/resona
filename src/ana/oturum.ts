@@ -146,9 +146,9 @@ export class Oturum {
     if (!satirlar.length) throw new KullaniciHatasi('srt', 'Bu altyazıda okunabilen satır yok. Dosya SRT olmalı.');
     const id = randomUUID(), goreli = `medya/altyazi/${id}.srt`, k = await kopyala(yol, path.join(this.klasor, goreli));
     await muhurle(path.join(this.klasor, goreli));
-    const { islem: i, atlanan, eklenen, kalanKayit, ileti } = srtBirlestir(this.proje, satirlar, { id, ad: tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'altyazi' });
+    const { islem: i, atlanan, eklenen, kalanKayit, ezilen, ileti } = srtBirlestir(this.proje, satirlar, { id, ad: tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'altyazi' });
     if (i && this.proje.replikler.length) this.otoNokta('Altyazı eklemeden önce');
-    const soyle = (): void => kalanKayit ? this.uyar('uyari', ileti, 'kayitlariTasi') : this.uyar('bilgi', ileti);
+    const soyle = (): void => kalanKayit ? this.uyar('uyari', ileti, 'kayitlariTasi') : this.uyar(ezilen ? 'uyari' : 'bilgi', ileti);
     if (!i) {
       await this.sil(path.join(this.klasor, goreli));
       if (!atlanan) throw new KullaniciHatasi('srt', 'Replikler eklenemedi. Altyazı çok uzun olabilir.');

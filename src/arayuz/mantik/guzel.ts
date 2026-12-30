@@ -57,6 +57,10 @@ export function hamKalan(p: Proje, z: Iz, kayip: readonly Kimlik[] = []): number
   const h = sesHali(p, z, kayip), islenmis = new Set(h.islenmis), bekleyen = new Set(h.bekleyen);
   return ayarBos(izAyari(z)) ? 0 : h.klipler.filter(k => !k.sustur && bekleyen.has(k.id) && !islenmis.has(k.id)).length;
 }
+export function isinHami(p: Proje, isteki: ReadonlySet<Kimlik>, kayip: readonly Kimlik[] = []): number {
+  const l = p.klipler.filter(k => isteki.has(k.id)), izler = new Set(l.map(k => k.iz)), belgeler = new Set(l.map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null));
+  return p.izler.filter(z => izler.has(z.id)).reduce((n, z) => n + (ayarBos(izAyari(z)) ? sesKlipleri(p, z.id).filter(k => k.kaynak.tur === 'belge' && belgeler.has(k.kaynak.belge) && !k.sustur && !klipGuzeli(k)).length : hamKalan(p, z, kayip)), 0);
+}
 const gucsuzMu = (a: GuzelAyar): boolean => a.guc === 0 && a.dertler.length > 0;
 export function sesYazisi(h: SesHali, a: GuzelAyar, canli: boolean): string {
   if (h.hal === 'degisti') return h.neden === 'yeni' ? `${h.bekleyen.length} yeni kayıt daha ham` : h.neden === 'kayip' ? 'İşlenmiş dosyası kayıp, ham çalar' : 'Ayar değişti, uygulanmadı';

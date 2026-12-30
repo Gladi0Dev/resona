@@ -4,7 +4,7 @@ import type { Efekt, Proje } from '../../src/ortak/proje.ts';
 import { DERTLER } from '../../src/ortak/sozlesme.ts';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { islenmisBelgeKur, islenmisKoy, izGuzelAyari } from '../../src/cekirdek/guzellestir.ts';
-import { belgeKur, sesEkle, uygula } from '../../src/cekirdek/islemler.ts';
+import { belgeKur, klipBol, klipTasiYeniIze, sesEkle, uygula } from '../../src/cekirdek/islemler.ts';
 import { anaSinirlayici, anaSinirlayiciKoy, zincirKur } from '../../src/cekirdek/miks.ts';
 import { projeOku, projeYaz } from '../../src/cekirdek/sema.ts';
 import * as g from '../../src/arayuz/mantik/guzel.ts';
@@ -61,6 +61,12 @@ describe('ses hâli', () => {
     expect(yazi()).toEqual(['yeni', '1 yeni kayıt daha ham', 'Yeni kayıt daha ham. Uygula’ya bas, o da işlensin.']); expect(g.hamKalan(p, iz())).toBe(1);
     p = uygula(p, izGuzelAyari(p, id, { ...AYAR, guc: 70 })!, 'ileri');
     expect(yazi().slice(0, 2)).toEqual(['ayar', 'Ayar değişti, uygulanmadı']); expect(g.hamKalan(p, iz())).toBe(1);
+  });
+  it('işin klibi ayarsız ize taşınmışsa orada ham kalan parçası sayılır', () => {
+    let p = kur(1); const k = p.klipler[0]!.id; p = uygula(p, klipBol(p, [k], p.klipler[0]!.bas + 100)!, 'ileri'); const b = p.klipler.find(x => x.id !== k)!.id;
+    p = uygula(p, klipTasiYeniIze(p, [k, b], 0)!, 'ileri'); const iz = p.klipler.find(x => x.id === k)!.iz; expect(g.hamKalan(p, p.izler.find(z => z.id === iz)!)).toBe(0); expect(g.isinHami(p, new Set())).toBe(0);
+    const isli = (l: string[]) => ({ ...p, klipler: p.klipler.map(x => l.includes(x.id) ? { ...x, ekler: { 'resona.guzellestir': { ...AYAR, belge: null } } } : x) }) as unknown as typeof p;
+    expect(g.isinHami(isli([k]), new Set([k]))).toBe(1); expect(g.isinHami(isli([k, b]), new Set([k]))).toBe(0);
   });
   it('güç 0 yazıları ve düzey ipucu', () => {
     const p = kur(1), h = g.sesHali(p, g.sesler(p)[0]!), S = { ...AYAR, guc: 0 }, y = (hal: 'ham' | 'hazir' | 'degisti', a: GuzelAyar, oteki = false) => g.guzelIpucu({ ...h, hal, neden: hal === 'degisti' ? 'ayar' : null }, a, oteki);

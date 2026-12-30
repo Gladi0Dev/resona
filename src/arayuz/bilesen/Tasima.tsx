@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Proje } from '../../ortak/proje.ts';
 import { karedenOrnek, kareyeCevir } from '../../cekirdek/zamanKodu.ts';
-import { cal, calDur, canli, donguDugmesi, dur, geriAl, imlecKoy, imleciGoster, kayitDugmesi, kayitta, konumSimdi, proje, projesi, provaDugmesi, sesiniTara, useArayuz, uyariKapat, yinele } from '../durum.ts';
+import { cal, calDur, canli, donguDugmesi, dur, geriAl, imlecKoy, imleciGoster, kayitDugmesi, kayitta, konumSimdi, proje, projesi, provaDugmesi, sesiniTara, useArayuz, uyariGecerli, uyariKapat, yinele } from '../durum.ts';
 import { etkinVideo, hedefBul, imlectenHedef, projeUzunlugu, replikAdi } from '../mantik/replik.ts';
 import { kareOku, kisaZaman, sayacYaz, zamanOku } from '../mantik/yazim.ts';
 import { Simge, useHerKare } from './ortak.tsx';
@@ -71,7 +71,7 @@ function KayitYazisi() {
     const s = useArayuz.getState(), y = kisaZaman(canli.kayitKare / (s.ses?.girisOran ?? s.durum?.proje?.oran ?? 48000), 1);
     if (b.current && b.current.textContent !== y) b.current.textContent = y;
   });
-  const bilgi = useArayuz(s => s.uyarilar.findLast(u => u.duzey === 'bilgi'));
+  const bilgi = useArayuz(s => s.uyarilar.findLast(u => u.duzey === 'bilgi' && uyariGecerli(s, u)));
   if (prova) return <div className="kayitYazi" role="status"><b>{prova.kalanSn > 0 ? 'Hazırlan' : 'PROVA'}</b><span className="s2">Kaydedilmez</span></div>;
   if (caliyor && hiz !== 1) return <div className="kayitYazi hizY" role="status"><b>{hiz < 0 ? 'Geri' : 'İleri'} {Math.abs(hiz)}x</b></div>;
   if (kayit.durum === 'yok') return bilgi ? <div className="bilgiY" role="status" key={bilgi.no}><Simge ad="bilgi" /><span title={bilgi.ileti}>{bilgi.ileti}</span>{bilgi.eylemler.map(e => <button key={e.ad} className="dg kck cizgili" title={e.ipucu} onClick={() => { uyariKapat(bilgi.no); e.yap(); }}>{e.ad}</button>)}<button className="dg kare duz" aria-label="Kapat" title="Kapat" onClick={() => uyariKapat(bilgi.no)}><Simge ad="kapat" /></button></div> : olu && !gorunur ? <div className="bilgiY oluY" role="status"><Simge ad="uyar" /><span>Mikrofondan hiç ses gelmiyor.</span></div> : null;
