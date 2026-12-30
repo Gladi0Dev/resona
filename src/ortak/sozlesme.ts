@@ -146,7 +146,7 @@ export type KopruOlay =
   | ({ t: 'efektler' } & EfektListesi)
   | { t: 'guzel'; is: Kimlik; klipler: Kimlik[]; oran: number; bitti: boolean; vazgecildi?: true; ileti?: string; notlar?: string[] }
   | { t: 'projeIstendi' }
-  | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit'; oneri?: 'kayitlariTasi' };
+  | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit' | 'kayit'; oneri?: 'kayitlariTasi' };
 
 export type Sonuc<T = null> = { tamam: true; deger: T } | { tamam: false; kod: string; ileti: string };
 export interface DonusNoktasi { ad: string; zaman: string; kimlik: string; oto: boolean }
@@ -161,7 +161,7 @@ export interface KopruApi {
   surum(): Promise<string>;
   kaynakAc(ne: 'kod' | 'lisans'): Promise<Sonuc>;
   uygula(islem: Islem): Promise<Sonuc>; geriAl(): Promise<Sonuc>; yinele(): Promise<Sonuc>;
-  noktaKoy(ad: string): Promise<Sonuc>;
+  noktaKoy(ad: string): Promise<Sonuc<boolean>>;
   noktalar(): Promise<DonusNoktasi[]>;
   noktayaDon(kimlik: string): Promise<Sonuc<null>>;
   dosyaEkle(tur: 'video' | 'ses' | 'srt'): Promise<Sonuc>; birakilan(dosya: File, yeniIz?: boolean): Promise<Sonuc>;

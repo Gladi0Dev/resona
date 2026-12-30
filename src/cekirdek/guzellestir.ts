@@ -60,6 +60,11 @@ export function notYazilari(notlar: readonly GuzelNotu[], kayitlar: readonly Omi
   }).slice(0, EN_COK_NOT);
 }
 
+export function islenecekKlipler(once: Proje, simdi: Proje, istenen: ReadonlySet<Kimlik>): Kimlik[] {
+  const imza = (k: Klip): string => JSON.stringify([k.kaynak, k.ekler?.[GUZEL_EKI]]), eski = new Map(once.klipler.map(k => [k.id, imza(k)])), parcalar = new Set([...istenen].map(id => eski.get(id)));
+  return simdi.klipler.filter(k => eski.has(k.id) ? istenen.has(k.id) && eski.get(k.id) === imza(k) : parcalar.has(imza(k))).map(k => k.id);
+}
+
 export interface IslenmisSes { hamBelge: Kimlik; medya: Medya; belge: SesBelgesi }
 function ayniBoy(p: Proje, x: IslenmisSes): boolean {
   const ham = p.belgeler.find(b => b.id === x.hamBelge), a = p.medya.find(m => m.id === ham?.kanallar[0]?.[0]?.medya)?.ses, b = x.medya.ses;

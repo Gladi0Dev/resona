@@ -116,7 +116,7 @@ export class Kayit {
       if (!makul) console.error(`Kaydın başı ölçülemedi: ${b.duyulanKonum}, çalma ${calBas}, şimdi ${simdi}`);
       s.duyulan = makul ? b.duyulanKonum : null; s.yerBelli = true;
       const gec = replik === null || s.duyulan === null ? 0 : (s.duyulan - ref) / oran;
-      if (gec > EN_COK_GEC_SN && !s.dur) this.yay({ t: 'uyari', duzey: 'uyari', ileti: `Mikrofon geç başladı, repliğin ilk ${gec.toFixed(1).replace('.', ',')} sn’si kayda girmedi. Yeniden kaydet.` });
+      if (gec > EN_COK_GEC_SN && !s.dur) this.yay({ t: 'uyari', duzey: 'uyari', ileti: `Mikrofon geç başladı, repliğin ilk ${gec.toFixed(1).replace('.', ',')} sn’si kayda girmedi. Yeniden kaydet.`, konu: 'kayit' });
       this.niyetEkle(s, o, { tur: 'basladi', duyulan: s.duyulan ?? calBas, oran: b.oran, kanal: b.kanal });
       basladiKoy(true);
       if (!geriSayimSn && !s.dur) this.gec(s);
@@ -141,7 +141,7 @@ export class Kayit {
       kopya = sn(await fs.promises.statfs(this.yedek)) >= (ayni ? 3600 : 1800);
     } catch (e) { console.error('Yedek klasörü kullanılamıyor:', (e as NodeJS.ErrnoException).code); }
     const sure = kopya && ayni ? kalan / 2 : kalan;
-    if (sure < 1800) this.yay({ t: 'uyari', duzey: 'uyari', ileti: `Diskte yaklaşık ${Math.floor(sure / 60)} dakikalık kayıt yeri kaldı.` });
+    if (sure < 1800) this.yay({ t: 'uyari', duzey: 'uyari', ileti: `Diskte yaklaşık ${Math.floor(sure / 60)} dakikalık kayıt yeri kaldı.`, konu: 'kayit' });
     if (!kopya) this.yay(KOPYASIZ);
     return kopya;
   }
@@ -250,11 +250,11 @@ export class Kayit {
         if (eksik > b.oran / 100) iletiler.push(`${muhursuz ? 'Kayıt yazıcısı kapandı' : 'Kayıt dosyası bozuk yazılmış'}. Parçaları birleştirildi ama son ${(eksik / b.oran).toFixed(1).replace('.', ',')} sn okunamadı. Dinleyip denetle.`);
         else if (!muhursuz) iletiler.push(parcali ? 'Kayıt dosyası parçalı yazılmış; parçaları birleştirildi, ses eksilmedi.' : 'Kayıt dosyası bozuk yazılmış; sağlam kopyasından alındı.');
       }
-      const kare = medya.ses!.ornekSayisi, tepe = await tepeUret(o, medya);
+      const kare = medya.ses!.ornekSayisi, sure = sureYaz(Math.max(0, kare - s.gecKare) / b.oran), tepe = await tepeUret(o, medya);
       const bosluklar = medya.kayit!.bosluklar, kayip = bosluklar.reduce((n, x) => n + x.boy, 0);
       if (kayip) iletiler.push(`Bu kayıtta ${bosluklar.length} yerde toplam ${Math.round(kayip * 1000 / b.oran)} ms ses eksik. Yeniden kaydetmek iyi olur.`);
-      if (b.neden === 'koptu') iletiler.unshift(`${this.kopma}. O ana kadarki ses kaydedildi (${sureYaz(kare / b.oran)}).${this.ses.durum.girisKip === 'asio' ? '' : ' Takınca kendiliğinden bağlanır.'}`);
-      if (b.neden === 'disk') iletiler.unshift(`${b.sha256 ? 'Diske yazılamadı' : 'Kayıt yazıcısı çalıştırılamadı'}, kayıt durdu. O ana kadarki ses güvende (${sureYaz(kare / b.oran)}).`);
+      if (b.neden === 'koptu') iletiler.unshift(`${this.kopma}. O ana kadarki ses kaydedildi (${sure}).${this.ses.durum.girisKip === 'asio' ? '' : ' Takınca kendiliğinden bağlanır.'}`);
+      if (b.neden === 'disk') iletiler.unshift(`${b.sha256 ? 'Diske yazılamadı' : 'Kayıt yazıcısı çalıştırılamadı'}, kayıt durdu. O ana kadarki ses güvende (${sure}).`);
       if (tepe === 0) iletiler.push(`${this.ses.girisAdi === null ? 'Mikrofondan' : `“${this.ses.girisAdi}” mikrofonundan`} hiç ses gelmedi, bu kayıt boş. Mikrofonu sessizden çıkar ya da başkasını seç.`);
       else if (tepe >= 0.999) iletiler.push('Ses tepede kırpılmış olabilir. Mikrofon kazancını düşürüp yeniden kaydet.');
       if (s.duyulan === null) iletiler.push('Kaydın çizelgedeki yeri kesin ölçülemedi. Dinleyip denetle.');
@@ -263,7 +263,7 @@ export class Kayit {
       const yan = kayitUyarilari(p, i);
       await o.islemUygula(i);
       if (saglam && s.kopya && !b.yedegeGecti && o.depo.diskte) yedekSil(this.yedek, s.id);
-      for (const ileti of yan) this.yay({ t: 'uyari', duzey: 'uyari', ileti });
+      for (const ileti of yan) this.yay({ t: 'uyari', duzey: 'uyari', ileti, konu: 'kayit' });
       bitti(iletiler.length && b.neden !== 'istek' ? 'hata' : 'bitti', kare, iletiler.join(' ') || undefined);
     } catch (e) {
       console.error('Kayıt bitirilemedi:', e);
@@ -272,7 +272,7 @@ export class Kayit {
   }
 }
 
-const KOPYASIZ: KopruOlay = { t: 'uyari', duzey: 'uyari', ileti: 'İkinci kopya için yer yok. Kayıt yalnız projenin klasörüne yazılıyor.' };
+const KOPYASIZ: KopruOlay = { t: 'uyari', duzey: 'uyari', ileti: 'İkinci kopya için yer yok. Kayıt yalnız projenin klasörüne yazılıyor.', konu: 'kayit' };
 async function tepeUret(o: Oturum, m: Medya): Promise<number> {
   const w = await WavDosya.ac(path.join(o.klasor, ...(m.konum as { yol: string }).yol.split('/')));
   try { const t = await w.tepeUret(); let tepe = 0; for (const x of t.ince) tepe = Math.max(tepe, Math.abs(x)); o.tepeKoy(m.id, t); return tepe; } finally { w.kapat(); }
@@ -313,6 +313,11 @@ function sahipsizler(klasor: string, yedek: string | null, p: Proje): { id: Kiml
     return !l.length || niyet?.vazgecildi ? [] : [{ id, l, niyet }];
   });
 }
+interface Yer { ref: number; ilk: number; vardi: boolean }
+function niyetYeri(p: Proje, niyet: Niyet | null, kare: number, kayitOrani: number): Yer {
+  const oranla = p.oran / (niyet?.oran ?? p.oran), ref = Math.round((niyet?.konum ?? 0) * oranla), ilk = Math.round((niyet?.duyulan ?? niyet?.konum ?? 0) * oranla);
+  return { ref, ilk, vardi: ilk >= ref || ilk + kare * p.oran / kayitOrani >= ref + EN_AZ_SN * p.oran };
+}
 export async function kurtar(o: Oturum, yedek: string | null, yalniz?: Set<Kimlik>): Promise<number> {
   let n = 0, sessiz = 0, ulasmayan = 0;
   const bul = (): ReturnType<typeof sahipsizler> => sahipsizler(o.klasor, yedek, o.proje).filter(k => !yalniz || yalniz.has(k.id));
@@ -328,8 +333,8 @@ export async function kurtar(o: Oturum, yedek: string | null, yalniz?: Set<Kimli
       const t = await kayitTopla(l, path.join(kayitDizini(o.klasor), `${yeni}.wav`));
       if (!t) { sessiz++; continue; }
       if (t.yeni) derleme = t.s.yol;
-      const p = o.proje, oranla = p.oran / (niyet?.oran ?? p.oran), ref = Math.round((niyet?.konum ?? 0) * oranla), ilk = Math.round((niyet?.duyulan ?? niyet?.konum ?? 0) * oranla);
-      if (ilk + t.s.kare * p.oran / t.s.oran < ref + EN_AZ_SN * p.oran && ilk < ref) {
+      const p = o.proje, { ref, ilk, vardi } = niyetYeri(p, niyet, t.s.kare, t.s.oran);
+      if (!vardi) {
         ulasmayan++;
         if (t.yeni) derlemeyiSil(t.s.yol);
         niyetYaz(kayitDizini(o.klasor), id, { tur: 'vazgecildi' });
@@ -366,4 +371,7 @@ async function yedekSupur(o: Oturum, yedek: string): Promise<void> {
   }
   if (bozuk) o.uyar('uyari', `${bozuk === 1 ? 'Bir kaydın dosyası' : `${bozuk} kaydın dosyası`} bozulmuş, sesi hatalı çıkabilir. Sağlam ikinci kopyası bilgisayarında saklanıyor, silinmedi.`);
 }
-export const bekleyenKayit = (klasor: string, yedek: string | null, p: Proje): number => sahipsizler(klasor, yedek, p).length;
+export const bekleyenKayit = (klasor: string, yedek: string | null, p: Proje): number => sahipsizler(klasor, yedek, p).filter(({ l, niyet }) => {
+  const enUzun = l.map(gunluguAc).filter(d => d !== null).sort((a, b) => b.son - a.son)[0];
+  return !!enUzun?.son && niyetYeri(p, niyet, enUzun.son, enUzun.g.basla!.oran).vardi;
+}).length;

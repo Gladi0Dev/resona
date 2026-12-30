@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Json, Kimlik, Klip, Medya, Proje, SesBelgesi } from '../ortak/proje.ts';
 import type { BasvuruVerisi, GuzelAyar, Karsilastirma, KopruOlay, SesCozumu, SesOnerisi, UretimParam } from '../ortak/sozlesme.ts';
 import { duzeyKazanci, grupOzeti, grupYuksekligi, guzelPlani, ornekOlur, PLAN_SURUMU, sesOnerisi, type PlanGrubu } from '../cekirdek/guzelPlan.ts';
-import { GUZEL_EKI, hamSes, islenmisBelge, islenmisBelgeKur, islenmisKoy, notYazilari, type GuzelNotu, type IslenmisSes } from '../cekirdek/guzellestir.ts';
+import { hamSes, islenecekKlipler, islenmisBelge, islenmisBelgeKur, islenmisKoy, notYazilari, type GuzelNotu, type IslenmisSes } from '../cekirdek/guzellestir.ts';
 import { butunMu, kiyasAraligi } from '../cekirdek/miks.ts';
 import { dosyaOzeti } from '../cekirdek/wavDosya.ts';
 import { KullaniciHatasi } from './ipc.ts';
@@ -150,7 +150,7 @@ export class Guzellestirici {
 
   private async yurut(o: Oturum, is: Is, ayar: GuzelAyar, ilerle: (oran: number) => void): Promise<string[]> {
     const iptal = is.iptal.signal, p = o.proje, istenen = new Set(is.klipler), klipler = p.klipler.filter(k => istenen.has(k.id)), notlar: GuzelNotu[] = [], notEkle = (metin: string, s: Ses): void => { for (const iz of s.izler) notlar.push({ metin, iz, kayit: s.medya.id }); };
-    const sesler = this.sesler(o, klipler), bakilan = new Set(sesler.flatMap(s => [...s.belgeler.keys()])), atlanan = klipler.filter(k => k.kaynak.tur !== 'belge' || !bakilan.has(k.kaynak.belge)), ekler = new Map(klipler.map(k => [k.id, JSON.stringify(k.ekler?.[GUZEL_EKI])]));
+    const sesler = this.sesler(o, klipler), bakilan = new Set(sesler.flatMap(s => [...s.belgeler.keys()])), atlanan = klipler.filter(k => k.kaynak.tur !== 'belge' || !bakilan.has(k.kaynak.belge));
     if (!sesler.length) throw new KullaniciHatasi('sesYok', 'Bu ses işlenemiyor. Dosyası kayıp ya da ikiden çok kanallı.');
     for (const k of atlanan) notlar.push({ metin: 'Dosyası kayıp ya da ikiden çok kanallı, işlenemedi.', iz: k.iz, kayit: k.kaynak.tur === 'belge' ? k.kaynak.belge : k.id });
     const grubu = gruplayici(p), gruplar = new Set(sesler.map(s => s.grup)), bosMu = !ayar.duzey && (ayar.guc === 0 || !ayar.dertler.length);
@@ -209,7 +209,7 @@ export class Guzellestirici {
       if (iptal.aborted) throw vazgecildi();
       if (!hazir.length && !bos.length) throw new KullaniciHatasi('islenemedi', 'Ses işlenemedi. Kayıtların duruyor.');
       o.yazilabilir();
-      const simdi = o.proje, ayni = is.klipler.filter(id => { const k = simdi.klipler.find(x => x.id === id); return k !== undefined && JSON.stringify(k.ekler?.[GUZEL_EKI]) === ekler.get(id); }), kullanilan = new Set(simdi.belgeler.map(b => b.id));
+      const simdi = o.proje, ayni = islenecekKlipler(p, simdi, istenen), kullanilan = new Set(simdi.belgeler.map(b => b.id));
       const i = islenmisKoy(simdi, ayni, hazir.filter(x => kullanilan.has(x.hamBelge)), ayar, bos);
       if (i) await o.islemUygula(i);
       kaldi = i !== null;

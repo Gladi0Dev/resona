@@ -125,7 +125,7 @@ export function sahteKopru(): KopruApi {
     uygula: async i => { await bekle(15); return isle(i); },
     geriAl: async () => { const i = geri.pop(); if (i && proje) { proje = uygula(proje, i, 'geri'); ileri.push(i); bildir(); } return tamam; },
     yinele: async () => { const i = ileri.pop(); if (i && proje) { proje = uygula(proje, i, 'ileri'); geri.push(i); bildir(); } return tamam; },
-    noktaKoy: async ad => { if (proje) noktalar.unshift({ ad, zaman: new Date().toISOString(), kimlik: crypto.randomUUID(), oto: false, proje }); return tamam; },
+    noktaKoy: async ad => { if (proje) noktalar.unshift({ ad, zaman: new Date().toISOString(), kimlik: crypto.randomUUID(), oto: false, proje }); return { tamam: true, deger: true }; },
     noktalar: async () => noktalar.map(({ ad, zaman, kimlik, oto }) => ({ ad, zaman, kimlik, oto })),
     noktayaDon: async k => { const n = noktalar.find(x => x.kimlik === k); if (!n || !proje) return hata('yok', 'Bu dönüş noktası bulunamadı.'); const i = farkIslemi(proje, n.proje, `“${n.ad}” noktasına dön`); return i ? isle(i) : tamam; },
     dosyaEkle: async tur => { await bekle(400); if (sahte.vazgec) return hata('vazgecildi', ''); if (tur === 'srt') return srtKoy(new TextEncoder().encode(ORNEK_SRT)); if (tur === 'video') videoKoy('sahne.mp4'); else { const m = medya('muzik.wav', 'iceAlinan', 30 * ORAN, 2); isle(sesEkle(proje!, m, belgeKur(m), 'Müzik', 'muzik', konum)); } return tamam; },
