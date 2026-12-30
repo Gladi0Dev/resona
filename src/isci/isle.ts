@@ -12,7 +12,7 @@ import { tiniCentik } from './tini.ts';
 import { yankiAzalt } from './yanki.ts';
 import { YukseklikOlcer } from './yukseklik.ts';
 
-const HIZA = 8192, EN_COK_ORNEK = 1 << 21, PAY_SN = 0.75, ZINCIR_BLOK = 4096, GECIS_SN = 0.01, PROFIL_PAYI_SN = 0.5;
+const HIZA = 8192, EN_COK_ORNEK = 1 << 21, PAY_SN = 0.75, ZINCIR_BLOK = 4096, GECIS_SN = 0.01, PROFIL_PAYI_SN = 0.5, YANKI_EN_COK_EK = 6;
 
 const yeniKanallar = (kanal: number, n: number): Kanallar => Array.from({ length: kanal }, () => new Float32Array(n));
 
@@ -122,6 +122,11 @@ class TizOlcer {
   ekle(k: Kanallar): void { if (this.y.length < k[0]!.length) this.y = new Float64Array(k[0]!.length); k.forEach((x, c) => this.s[c]!.forEach((z, i) => { z.isle(x, this.y); let t = 0; for (let j = 0; j < x.length; j++) t += this.y[j]! ** 2; this.p[i] = this.p[i]! + t; })); }
   get fark(): number | null { return this.p[0]! > 0 && this.p[1]! > 0 ? guctenDb(this.p[1]!) - guctenDb(this.p[0]!) : null; }
 }
+async function yankiKaybi(w: WavDosya, x: IslemAdimi, iptal: AbortSignal): Promise<number> {
+  const { oran, kanal, kare } = w.bilgi, once = new YukseklikOlcer(oran, kanal), sonra = new YukseklikOlcer(oran, kanal), a = async function* (): Akis { for await (const k of kaynakAkisi(w, HIZA * 8, iptal)) { once.ekle(k); yield k; } };
+  for await (const k of yankiAzalt(a(), { oran, kanal, kare }, x.ayar['sonum'] ?? 0, x.ayar['kat'] ?? 0, x.ayar['azaltma'] ?? 0)) sonra.ekle(k);
+  return once.lufs === null || sonra.lufs === null ? 1 : 10 ** (Math.max(0, Math.min(YANKI_EN_COK_EK, once.lufs - sonra.lufs)) / 20);
+}
 async function* dinle(a: Akis, t: TizOlcer): AsyncGenerator<Kanallar> { for await (const k of a) { t.ekle(k); yield k; } }
 
 export async function isle(e: Efektler, k: { kaynak: string; hedef: string; adimlar: IslemAdimi[]; ornek: string | null }, iptal: AbortSignal, ilerle: (oran: number) => void = () => {}, parca = 65536): Promise<IslenmisDosya> {
@@ -143,7 +148,7 @@ export async function isle(e: Efektler, k: { kaynak: string; hedef: string; adim
         const z = await patlamaZarflari(w, iptal), { kisma } = patlamaBul(z.alcak, z.orta, p('azaltma'));
         if (kisma) a = patlamaGider(a, o, kisma);
       } else if (x.efekt === 'tini-centik') { kapat(); a = tiniCentik(a, oran, kanal, x.tinilar ?? [], p('derinlik')); }
-      else if (x.efekt === 'yanki-azalt') { kapat(); a = yankiAzalt(a, o, p('sonum'), p('kat'), p('azaltma')); }
+      else if (x.efekt === 'yanki-azalt') { kapat(); const g = p('esitle') ? await yankiKaybi(w, x, iptal) : 1; a = yankiAzalt(a, o, p('sonum'), p('kat'), p('azaltma'), g); }
       else if (x.efekt === 'dengele') { const d = await dengeEgrisi(w, p('oran'), p('enCok'), iptal); if (d) { kapat(); a = egriUygula(a, d.egri, d.adim); } }
       else if (x.efekt === 's-yumusat') { kapat(); a = sYumusat(a, oran, kanal, p('azaltma'), p('esik')); }
       else if (e.tanim(x.efekt).yetenek.has('canli')) canli.push(dugumu(x));

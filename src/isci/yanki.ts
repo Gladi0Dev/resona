@@ -29,7 +29,7 @@ export function sonumler(zarf: Float32Array, kisa = false): number[] {
 }
 
 const ONCEKI_SN = 0.05, YUMUSAK_SN = 0.02, TOPLU = 32;
-export async function* yankiAzalt(a: Akis, o: { oran: number; kanal: number; kare: number }, sonum: number, kat: number, enCok: number): AsyncGenerator<Kanallar> {
+export async function* yankiAzalt(a: Akis, o: { oran: number; kanal: number; kare: number }, sonum: number, kat: number, enCok: number, kazanc = 1): AsyncGenerator<Kanallar> {
   const N = o.oran >= 160000 ? 4096 : o.oran >= 80000 ? 2048 : 1024, H = N / 4, f = new Fft(N), w = hann(N), T = Math.round(ONCEKI_SN * o.oran / H), R = N / 2 + 1, taban = 10 ** (-enCok / 20);
   const c = kat * Math.exp(-6 * Math.LN10 / sonum * T * H / o.oran), q = Math.exp(-H / o.oran / YUMUSAK_SN), gecmis = Array.from({ length: T + 1 }, () => new Float64Array(R)), re = new Float64Array(N), im = new Float64Array(N), g = new Float64Array(R), y = new Float64Array(R);
   const giris = Array.from({ length: o.kanal }, () => new Float64Array(N)), toplam = Array.from({ length: o.kanal }, () => new Float64Array(N));
@@ -47,7 +47,7 @@ export async function* yankiAzalt(a: Akis, o: { oran: number; kanal: number; kar
     simdi.set(y);
     for (let k = 0; k < R; k++) { const v = (g[Math.max(0, k - 1)]! * (k ? 1 : 0) + g[k]! + g[Math.min(R - 1, k + 1)]! * (k < R - 1 ? 1 : 0)) / (k && k < R - 1 ? 3 : 2), j = (N - k) % N; re[k] = re[k]! * v; im[k] = -im[k]! * v; if (j !== k) { re[j] = re[j]! * v; im[j] = -im[j]! * v; } }
     f.isle(re, im);
-    for (let i = 0; i < N; i++) { const v = w[i]! / (1.5 * N); toplam[0]![i] = toplam[0]![i]! + re[i]! * v; if (o.kanal > 1) toplam[1]![i] = toplam[1]![i]! - im[i]! * v; }
+    for (let i = 0; i < N; i++) { const v = w[i]! * kazanc / (1.5 * N); toplam[0]![i] = toplam[0]![i]! + re[i]! * v; if (o.kanal > 1) toplam[1]![i] = toplam[1]![i]! - im[i]! * v; }
     kareNo++;
     if (cikan >= 0) {
       const n = Math.min(H, o.kare - cikan);

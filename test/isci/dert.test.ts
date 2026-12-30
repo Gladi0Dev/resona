@@ -143,6 +143,16 @@ describe.skipIf(!fs.existsSync(URUN))('işleme', () => {
     for (const d of [...HAZIR_DERTLER.map(v => [v]), [...HAZIR_DERTLER]]) for (const g of [50, 100]) { const z = await yap(y, plan(c, d, g, true).adimlar), s = await cozum(z); expect(Math.abs(s.lufs! + 23), `${d} ${g}`).toBeLessThan(1); expect(s.tepeDb!).toBeLessThan(-2.5); }
     expect(ozet(fs.readFileSync(y))).toBe(once);
   });
+  test('yankı ve ses rengi düzeyi kaydırmaz: işlenen ses hedefte kalır, düzey kapalıyken yankı sesi yükseltmez', async () => {
+    for (const [x, d] of [[yankili, 'banyo'], [oda(temiz, 0.5), 'banyo'], [kotu, 'teneke'], [kotu, 'idare']] as const) { const y = yaz(x), c = await coz(y); for (const g of [50, 100]) expect(Math.abs((await cozum(await yap(y, plan(c, [d], g, true).adimlar))).lufs! + 23), `${d} ${g}`).toBeLessThan(1); }
+    const y = yaz(yankili), c = await coz(y), z = await yap(y, plan(c, ['banyo'], 100).adimlar.filter(a => a.efekt === 'yanki-azalt')); expect((await cozum(z)).lufs!).toBeLessThan(c.lufs!);
+  });
+  test('aynı oyuncunun alçak ve yüksek kaydı arasındaki fark korunur, güç 0 ile 1 arasında düzey sıçramaz', async () => {
+    const y = [temiz.map(v => v * 0.5), temiz].map(x => yaz(x)), c = await Promise.all(y.map(coz)), lufs = grupYuksekligi(c), ek = { lufs, duzeyDb: duzeyKazanci(lufs), ...grupOzeti(c) }, ham = c[1]!.lufs! - c[0]!.lufs!;
+    const olc = async (d: string[], g: number): Promise<number[]> => { const l: number[] = []; for (const [i, q] of y.entries()) l.push((await cozum(await yap(q, plan(c[i]!, d, g, true, ek).adimlar))).lufs!); return l; };
+    for (const d of ['banyo', 'ufleme', 'roket', 'vizilti', 'yilan', 'kirmizi']) { const z = await olc([d], 50); expect(Math.abs(z[1]! - z[0]! - ham), d).toBeLessThan(0.1); }
+    for (const d of [['teneke'], ['fisilti'], [...HAZIR_DERTLER]]) { const s = await olc(d, 0), b = await olc(d, 1); expect(Math.abs(s[1]! - s[0]! - ham)).toBeLessThan(0.1); s.forEach((v, i) => expect(Math.abs(b[i]! - v), d.join()).toBeLessThan(0.5)); }
+  });
   test('sıra yanlışsa söyler', async () => {
     await expect(yap(yaz(temiz), [...tek('dengele', { oran: 0.5, enCok: 5 }), ...tek('kirpik-onar', { buyume: 6 })])).rejects.toThrow('başta olmalı');
   });

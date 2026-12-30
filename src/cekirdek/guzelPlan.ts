@@ -50,6 +50,8 @@ export function renkEgrisi(renk: readonly number[], fark: readonly number[], tem
   return r && r.fark.map((v, i) => r.bant[i] ? yuvarla(Math.max(-sinir, Math.min(sinir, fark[i]! - RENK_FARK, Math.sign(v) * Math.max(0, Math.abs(v) - RENK_OLU) * guc))) + 0 : 0);
 }
 
+const DUYMA = [-1, -0.3, 0, 0.7, 3, 4, 4] as const;
+const duyulanFark = (renk: readonly number[], egri: readonly number[]): number => { const t = (ek: readonly number[]): number => 10 * Math.log10(renk.reduce((n, v, i) => n + 10 ** ((v + DUYMA[i]! + (ek[i] ?? 0)) / 10), 0)); return t(egri) - t([]); };
 export function guzelPlani(ayar: GuzelAyar, c: SesCozumu, grup: PlanGrubu): GuzelPlani {
   if (c.tepeDb === null) return { adimlar: [], ornek: null, notlar: ['Kayıt boş, içinde hiç ses yok.'] };
   const s: GuzelPlani = { adimlar: [], ornek: null, notlar: [] }, g = ayar.guc / 100, secili = new Set(ayar.dertler), l = g > 0 ? DERTLER.filter(d => secili.has(d.kimlik)).map(d => TARIFLER[d.kimlik]) : [];
@@ -83,7 +85,7 @@ export function guzelPlani(ayar: GuzelAyar, c: SesCozumu, grup: PlanGrubu): Guze
   }
   if (yanki) {
     const t60 = Math.min(1.5, sonum * SONUM_CARPAN);
-    adim('yanki-azalt', { azaltma: yanki, kat: enCok('yankiKat'), sonum: t60 });
+    adim('yanki-azalt', { azaltma: yanki, kat: enCok('yankiKat'), sonum: t60, esitle: ayar.duzey ? 1 : 0 });
     if (t60 >= YANKI_AGIR) s.notlar.push('Yankı çok ağır, yalnız azalır. Halı ve perdeli bir odada yeniden kaydet.');
   } else if (enCok('yanki')) s.notlar.push(sonumler.length ? 'Belirgin bir yankı bulunamadı, o adım atlandı.' : 'Yankı ölçülemedi, o adım atlandı. Daha uzun bir kayıt gerekiyor.');
   const kapi = Math.min(enCok('kapi'), KISMA_BUTCESI - gurultu);
@@ -101,7 +103,7 @@ export function guzelPlani(ayar: GuzelAyar, c: SesCozumu, grup: PlanGrubu): Guze
   let yumusat = enCok('s');
   if (egri && yumusat) { for (const i of [5, 6]) egri[i] = Math.max(-TIZ_EN_COK_KISMA, egri[i]!); yumusat = Math.max(S_EN_AZ, yumusat + Math.min(0, egri[6]!)); }
   if (egri?.some(v => v)) {
-    const nokta = [[OKTAV_HZ[0] / 2, 0], ...OKTAV_HZ.map((f, i) => [f, egri[i]!]), [2 * OKTAV_HZ[6], 0]].filter(x => x[0]! < c.oran / 2);
+    const kayma = duyulanFark(grup.renk ?? c.renk, egri), nokta = [[OKTAV_HZ[0] / 2, -kayma], ...OKTAV_HZ.map((f, i) => [f, egri[i]! - kayma]), [2 * OKTAV_HZ[6], -kayma]].filter(x => x[0]! < c.oran / 2);
     adim('egri-eq', { hazir: 0, dogrusal: 0, nokta: nokta.length, ...Object.fromEntries(nokta.flatMap(([f, d], i) => [[`f${i + 1}`, f!], [`d${i + 1}`, d!]])) });
   }
   if (secili.has('teneke') && g > 0 && c.bantHz > 0 && c.bantHz < DAR_BANT) s.notlar.push('Mikrofon ince sesleri hiç almamış, onlar geri gelmez.');
