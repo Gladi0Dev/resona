@@ -105,8 +105,8 @@ test('önceki repliğin kuyruğu eski kayıt sayılmaz; üst üste konuşma ve s
   let p = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir'), satir(2, 4.2, 6, 'iki')); const [r1, r2] = p.replikler.map(r => r.id) as [string, string];
   p = kaydet(kaydet(p, r1, 1.5, 3.3), r2, 4.2, 2); const [a, b] = p.klipler as [Klip, Klip];
   expect(I.ortulenler(p, b)).toEqual([a]); expect(I.altindakiEskiler(p, b)).toEqual([]);
-  let q = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir'), satir(2, 3.5, 6, 'iki')); q = kaydet(kaydet(q, q.replikler[0]!.id, 1.5, 3.3), q.replikler[1]!.id, 3.5, 2); expect(I.altindakiEskiler(q, q.klipler[1]!)).toEqual([q.klipler[0]]);
-  const s = kaydet(kaydet(bosProje('x', 48000), null, 1, 4), null, 3, 4); expect(I.altindakiEskiler(s, s.klipler[1]!)).toEqual([s.klipler[0]]);
+  let q = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir'), satir(2, 3.5, 6, 'iki')); q = kaydet(kaydet(q, q.replikler[0]!.id, 1.5, 3.3), q.replikler[1]!.id, 3.5, 2); expect(I.altindakiEskiler(q, q.klipler[1]!)).toEqual([q.klipler[0]]); expect(I.binenReplikler(q, q.klipler[1]!)).toEqual([q.replikler[0]]); expect(I.binenReplikler(p, b)).toEqual([]);
+  const s = kaydet(kaydet(bosProje('x', 48000), null, 1, 4), null, 3, 4); expect(I.altindakiEskiler(s, s.klipler[1]!)).toEqual([s.klipler[0]]); expect(I.binenReplikler(s, s.klipler[1]!)).toEqual([]);
 });
 test('B28, B38, B62: SRT geri alınınca tekrar sahipsiz görünür, yeri bilinir, yeni repliğe bağlanır', () => {
   const p0 = bosProje('x', 48000), l = [satir(1, 2, 3, 'bir'), satir(2, 10, 11, 'iki')], is = I.srtEkle(p0, l)!, p1 = I.uygula(p0, is, 'ileri'), ik = kayitI(p1, p1.replikler[0]!.id, 1.5, 2), p2 = I.uygula(p1, ik, 'ileri');
@@ -151,6 +151,17 @@ test('B22: programda düzeltilen metin, aynı dosya yeniden eklenince ezilmez; m
   const r = p.replikler.find(x => x.metin)!; p = uygula(p, I.replikDegistir(p, r.id, { metin: 'elle' })); p = uygula(p, I.replikDegistir(p, r.id, { metin: 'elle 2' }));
   expect(I.srtBirlestir(p, l)).toMatchObject({ islem: null, atlanan: 1 });
   const s = uygula(p, I.srtBirlestir(p, [satir(1, 1, 2, 'dosyada da değişti')]).islem); expect(s.replikler.map(x => x.metin).sort()).toEqual(['', 'dosyada da değişti']); expect(s.replikler.find(x => x.metin)).not.toHaveProperty('ekler');
+});
+test('SRT kayınca elle düzeltilen metin ve kişi durur; satır SRT’de gerçekten değişince ezilir ve söylenir', () => {
+  const l = [satir(1, 1, 2, 'Geldin demek.'), satir(2, 3, 4, 'Yol uzundu.', 'Ali'), satir(3, 5, 6, 'Otur, çay koyayım.'), satir(4, 7, 8, 'Olur.', 'Can')], kay = (ms: number, ...d: (Partial<SrtSatiri> | null)[]): SrtSatiri[] => l.map((x, i) => ({ ...x, basMs: x.basMs + ms, sonMs: x.sonMs + ms, ...d[i] }));
+  let p = srt(bosProje('x', 48000), ...l); const [r1, r2, r3, r4] = p.replikler.map(r => r.id) as [string, string, string, string], ad = (q: Proje): string[] => q.replikler.map(r => q.karakterler.find(k => k.id === r.karakter)!.ad), metin = (q: Proje): string[] => q.replikler.map(r => r.metin);
+  p = uygula(p, I.replikDegistir(p, r1, { metin: 'Demek sonunda geldin!' })); p = uygula(p, I.replikDegistir(p, r3, { metin: 'Otur şöyle.' })); p = uygula(p, I.replikKisi(p, r2, 'Ayşe')); p = uygula(p, I.replikKisi(p, r4, 'Cansu')); p = uygula(p, I.replikKisi(p, r3, 'Zeynep')); p = dosyadan(p);
+  const adlar = ['Ayşe', 'Ayşe', 'Zeynep', 'Cansu']; expect(ad(p)).toEqual(adlar);
+  let q = p; for (const ms of [400, 900, 0]) { const s = I.srtBirlestir(q, kay(ms)); expect(s).toMatchObject({ guncellenen: 4, ezilen: 0, ileti: 'Altyazı: 4 satır güncellendi.' }); q = uygula(q, s.islem); expect(metin(q)).toEqual(['Demek sonunda geldin!', 'Yol uzundu.', 'Otur şöyle.', 'Olur.']); expect(ad(q)).toEqual(adlar); expect(q.replikler[0]!.giris).toBe(SN + ms * 48); expect(q.karakterler).toHaveLength(p.karakterler.length); }
+  const s = I.srtBirlestir(q, kay(300, { metin: 'Geldin demek!' }, { konusan: 'Murat' }, null, { metin: 'Olur mu.' })), t = uygula(q, s.islem); expect(s).toMatchObject({ ezilen: 2, ileti: 'Altyazı: 4 satır güncellendi. Elle düzelttiğin 2 satırın yerine altyazıdaki yazıldı.' });
+  expect(metin(t)).toEqual(['Geldin demek!', 'Yol uzundu.', 'Otur şöyle.', 'Olur mu.']); expect(ad(t)).toEqual(['Ayşe', 'Murat', 'Zeynep', 'Cansu']);
+  expect(I.srtBirlestir(t, kay(100, { metin: 'Geldin demek ha!' }, { konusan: 'Ali' })).ezilen).toBe(0); expect(I.srtBirlestir(q, kay(300, { metin: 'Demek sonunda geldin!' }, { konusan: 'Ayşe' })).ezilen).toBe(0);
+  const kimsesiz = I.srtBirlestir(q, kay(200).map(x => ({ ...x, konusan: null }))); expect(kimsesiz.ezilen).toBe(0); expect(ad(uygula(q, kimsesiz.islem))).toEqual(adlar);
 });
 test('B22: 10.000 satırlık altyazı yeniden ve kayık eklenince de hızlı', () => {
   const l = Array.from({ length: 10_000 }, (_, i) => satir(i + 1, i, i + 0.9, `söz ${i % 50} ${i}`)), p = srt(bosProje('x', 48000), ...l), t = performance.now();

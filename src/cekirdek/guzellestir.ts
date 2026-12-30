@@ -61,8 +61,13 @@ export function notYazilari(notlar: readonly GuzelNotu[], kayitlar: readonly Omi
 }
 
 export function islenecekKlipler(once: Proje, simdi: Proje, istenen: ReadonlySet<Kimlik>): Kimlik[] {
-  const imza = (k: Klip): string => JSON.stringify([k.kaynak, k.ekler?.[GUZEL_EKI]]), parcaImzasi = (k: Klip): string => k.iz + imza(k), eski = new Map(once.klipler.map(k => [k.id, imza(k)])), parcalar = new Set(once.klipler.filter(k => istenen.has(k.id)).map(parcaImzasi));
-  return simdi.klipler.filter(k => eski.has(k.id) ? istenen.has(k.id) && eski.get(k.id) === imza(k) : parcalar.has(parcaImzasi(k))).map(k => k.id);
+  const imza = (k: Klip): string => JSON.stringify([k.kaynak, k.ekler?.[GUZEL_EKI]]), eski = new Map(once.klipler.map(k => [k.id, imza(k)])), soylar = new Map<string, Klip[]>();
+  for (const k of once.klipler) { const a = eski.get(k.id)!, l = soylar.get(a); if (l) l.push(k); else soylar.set(a, [k]); }
+  const parcasi = (k: Klip): boolean => {
+    const l = soylar.get(imza(k)) ?? [], ortak = l.filter(x => x.icerikBas < k.icerikBas + k.uzunluk && k.icerikBas < x.icerikBas + x.uzunluk), soy = ortak.length ? ortak : l;
+    return soy.length > 0 && (soy.every(x => istenen.has(x.id)) || soy.some(x => istenen.has(x.id) && x.iz === k.iz));
+  };
+  return simdi.klipler.filter(k => eski.has(k.id) ? istenen.has(k.id) && eski.get(k.id) === imza(k) : parcasi(k)).map(k => k.id);
 }
 
 export interface IslenmisSes { hamBelge: Kimlik; medya: Medya; belge: SesBelgesi }

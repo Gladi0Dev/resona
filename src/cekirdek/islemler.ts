@@ -1,4 +1,4 @@
-import type { Alim, Altyazi, Db, Fade, Iz, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
+import type { Alim, Altyazi, Db, Fade, Iz, Json, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
 import { bosIz, islemOku, istegeBagli, SemaHatasi, SINIR, type Tablo } from './sema.ts';
@@ -97,7 +97,11 @@ const ekle = <T extends Varlik>(tablo: Tablo, v: T, sira?: number): Degisiklik =
 const sil = (tablo: Tablo, l: readonly Varlik[], ids: ReadonlySet<Kimlik>): Degisiklik[] => l.filter(v => ids.has(v.id)).reverse().map(v => ({ tablo, id: v.id, deger: null }));
 const bul = <T extends Varlik>(l: readonly T[], id: Kimlik): T | undefined => l.find(v => v.id === id);
 const yeniKimlik = (): Kimlik => crypto.randomUUID();
-const renk = (n: number): string => RENKLER[n % RENKLER.length]!;
+function renkci(p: Proje): () => string {
+  const n = new Map<string, number>(RENKLER.map(r => [r, 0])), say = (r: string): void => { const x = n.get(r); if (x !== undefined) n.set(r, x + 1); };
+  for (const v of [...p.izler, ...p.karakterler]) say(v.renk);
+  return () => { const r = RENKLER.reduce<string>((a, b) => n.get(b)! < n.get(a)! ? b : a, RENKLER[0]); say(r); return r; };
+}
 const katla = (s: string): string => s.trim().toLocaleLowerCase('tr');
 function bosIzAdi(izler: readonly Iz[], taban: string, ilk: number): string { const v = new Set(izler.map(z => katla(z.ad))); let n = ilk; while (v.has(katla(`${taban} ${n}`))) n++; return `${taban} ${n}`; }
 
@@ -121,6 +125,16 @@ const secili = (p: Proje, ids: readonly Kimlik[]): Klip[] => { const s = new Set
 
 const AYRI = 'resona.ayri';
 export const ayriKlip = (k: Klip): boolean => k.ekler?.[AYRI] === true;
+function klipEki(k: Klip, ad: string, deger: Json | undefined): Degisiklik[] {
+  const { [ad]: eski, ...ekler } = k.ekler ?? {}, yeni = deger === undefined ? ekler : { ...ekler, [ad]: deger };
+  return ayni(eski, deger) ? [] : [{ tablo: 'klipler', id: k.id, alan: 'ekler', deger: Object.keys(yeni).length ? yeni : null }];
+}
+function ayrisiz(k: Klip): Klip {
+  if (!ayriKlip(k)) return k;
+  const { ekler: { [AYRI]: _ayri, ...ekler } = {}, ...govde } = k;
+  return Object.keys(ekler).length ? { ...govde, ekler } : govde;
+}
+const belgeKlipleri = (p: Proje, belge: Kimlik): Klip[] => p.klipler.filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === belge);
 export function replikKlipleri(p: Proje, replik: Kimlik): Klip[] {
   const b = new Set(p.alimlar.filter(a => a.replik === replik).map(a => a.belge));
   return p.klipler.filter(k => !ayriKlip(k) && (k.kaynak.tur === 'belge' ? b.has(k.kaynak.belge) : k.kaynak.replik === replik));
@@ -142,11 +156,11 @@ export function klipTasiYeniIze(p: Proje, ids: Kimlik[], fark: Ornek): Islem | n
   const l = secili(p, ids), ilk = l.find(k => k.id === ids[0]) ?? l[0];
   if (!ilk || !Number.isFinite(fark) || l.some(k => k.kilit === 'tam' || (k.kilit === 'zaman' && fark !== 0))) return null;
   fark = Math.max(Math.round(fark), -Math.min(...l.map(k => Math.max(0, k.bas))));
-  const yer = new Map(p.izler.map((z, i) => [z.id, i])), izFarki = p.izler.length - (yer.get(ilk.iz) ?? NaN), haric = new Set(l.map(k => k.id)), yeniler: Iz[] = [], hedefler = new Map<number, Kimlik>();
+  const yer = new Map(p.izler.map((z, i) => [z.id, i])), izFarki = p.izler.length - (yer.get(ilk.iz) ?? NaN), haric = new Set(l.map(k => k.id)), renk = renkci(p), yeniler: Iz[] = [], hedefler = new Map<number, Kimlik>();
   if (!Number.isFinite(izFarki)) return null;
   for (const n of [...new Set(l.map(k => (yer.get(k.iz) ?? NaN) + izFarki))].sort((a, b) => a - b)) {
     const z = p.izler[n];
-    if (!z) yeniler.push(bosIz(yeniKimlik(), bosIzAdi([...p.izler, ...yeniler], 'İz', p.izler.length + yeniler.length + 1), renk(p.izler.length + yeniler.length), 'diger', p.master.id));
+    if (!z) yeniler.push(bosIz(yeniKimlik(), bosIzAdi([...p.izler, ...yeniler], 'İz', p.izler.length + yeniler.length + 1), renk(), 'diger', p.master.id));
     hedefler.set(n, (z ?? yeniler[yeniler.length - 1]!).id);
   }
   const hedefi = (k: Klip): Kimlik => hedefler.get(yer.get(k.iz)! + izFarki)!;
@@ -192,9 +206,15 @@ export function klipSil(p: Proje, ids: Kimlik[]): Islem | null {
   return kur(p, l.length > 1 ? `${l.length} klibi sil` : 'Klibi sil', [...sil('klipler', p.klipler, s), ...repligiBosalt(p, s)]);
 }
 export function klipKazanc(p: Proje, ids: Kimlik[], db: Db): Islem | null {
-  const l = secili(p, ids), ust = enYuksekKazanc(l);
-  return kur(p, 'Klip düzeyi', l.flatMap(k => ust !== '-inf' && k.kazanc === '-inf' ? [] : alanlar('klipler', k, { kazanc: db === '-inf' || ust === '-inf' || k.kazanc === '-inf' || k.kazanc === ust ? db : Math.max(EN_AZ_DB, Math.round((k.kazanc + db - ust) * 10) / 10 + 0) })));
+  const l = secili(p, ids), acik = enYuksekKazanc(l), kisik = (k: Klip): Db => { const e = k.ekler?.[KISILMADAN]; return acik === '-inf' && typeof e === 'number' ? e : k.kazanc; }, ust = enYuksekKazanc(l.map(k => ({ ...k, kazanc: kisik(k) })));
+  return kur(p, 'Klip düzeyi', l.flatMap(k => {
+    const eski = kisik(k);
+    if (db === '-inf') return k.kazanc === '-inf' ? [] : [...alanlar('klipler', k, { kazanc: db }), ...klipEki(k, KISILMADAN, l.length > 1 ? k.kazanc : undefined)];
+    if (ust !== '-inf' && eski === '-inf') return [];
+    return [...alanlar('klipler', k, { kazanc: ust === '-inf' || eski === '-inf' || eski === ust ? db : Math.max(EN_AZ_DB, Math.round((eski + db - ust) * 10) / 10 + 0) }), ...klipEki(k, KISILMADAN, undefined)];
+  }));
 }
+const KISILMADAN = 'resona.kisilmadan';
 const EN_AZ_DB = -144;
 export const enYuksekKazanc = (l: readonly Klip[]): Db => l.reduce<Db>((a, k) => k.kazanc !== '-inf' && (a === '-inf' || k.kazanc > a) ? k.kazanc : a, '-inf');
 export function klipFade(p: Proje, id: Kimlik, kenar: 'giris' | 'cikis', uzunluk: Ornek): Islem | null {
@@ -211,7 +231,7 @@ export function izDegistir(p: Proje, id: Kimlik, yeni: Partial<Iz>, ad: string):
   return z ? kur(p, ad, alanlar('izler', z, yeni)) : null;
 }
 export function izEkle(p: Proje, ad: string, r?: string): Islem | null {
-  return kur(p, 'İz ekle', [ekle('izler', bosIz(yeniKimlik(), ad, r ?? renk(p.izler.length), 'diger', p.master.id))]);
+  return kur(p, 'İz ekle', [ekle('izler', bosIz(yeniKimlik(), ad, r ?? renkci(p)(), 'diger', p.master.id))]);
 }
 export function izSil(p: Proje, id: Kimlik): Islem | null {
   const z = bul(p.izler, id), l = p.klipler.filter(k => k.iz === id);
@@ -229,26 +249,26 @@ export function replikDegistir(p: Proje, id: Kimlik, yeni: Partial<Replik>): Isl
   const ilkMetin = r.altyazi && s.metin !== r.metin && r.ekler?.[SRT_METNI] === undefined ? { ekler: { ...s.ekler, [SRT_METNI]: r.metin } } : {};
   return kur(p, 'Repliği değiştir', alanlar('replikler', r, { ...yeni, ...surum, ...ilkMetin }));
 }
-const SRT_METNI = 'resona.srtMetni';
+const SRT_METNI = 'resona.srtMetni', SRT_KISISI = 'resona.srtKisisi';
 export const metinsizMi = (r: Replik): boolean => !r.metin.trim() && !r.altyazi;
 export const replikAdi = (p: Proje, r: Replik): string => metinsizMi(r) ? `Kayıt ${r.no}` : `${bul(p.karakterler, r.karakter)?.ad ?? BELIRSIZ} ${r.no}`;
 export function replikKisi(p: Proje, id: Kimlik, ad: string): Islem | null {
   const r = bul(p.replikler, id), eski = r && bul(p.karakterler, r.karakter);
   ad = ad.trim();
   if (!r || !ad || eski?.ad === ad) return null;
-  const var_ = p.karakterler.find(k => katla(k.ad) === katla(ad) && k.id !== eski?.id);
-  if (!var_ && eski && !p.replikler.some(x => x.id !== id && x.karakter === eski.id)) return kur(p, 'Kişiyi yaz', [...alanlar('karakterler', eski, { ad }), ...p.izler.filter(z => z.karakter === eski.id && z.ad === eski.ad).flatMap(z => alanlar('izler', z, { ad }))]);
+  const var_ = p.karakterler.find(k => katla(k.ad) === katla(ad) && k.id !== eski?.id), ilkKisi = r.altyazi && r.ekler?.[SRT_KISISI] === undefined ? { ekler: { ...r.ekler, [SRT_KISISI]: eski?.ad ?? BELIRSIZ } } : {};
+  if (!var_ && eski && !p.replikler.some(x => x.id !== id && x.karakter === eski.id)) return kur(p, 'Kişiyi yaz', [...alanlar('replikler', r, ilkKisi), ...alanlar('karakterler', eski, { ad }), ...p.izler.filter(z => z.karakter === eski.id && z.ad === eski.ad).flatMap(z => alanlar('izler', z, { ad }))]);
   const k = karakterci(p);
-  return kur(p, 'Kişiyi yaz', [...(var_ ? [] : (k.al(ad), k.ekler)), ...alanlar('replikler', r, { karakter: var_?.id ?? k.al(ad) })]);
+  return kur(p, 'Kişiyi yaz', [...(var_ ? [] : (k.al(ad), k.ekler)), ...alanlar('replikler', r, { karakter: var_?.id ?? k.al(ad), ...ilkKisi })]);
 }
 const replikYeri = (l: readonly { giris: Ornek }[], giris: Ornek): number => { let a = 0, b = l.length; while (a < b) { const o = (a + b) >> 1; if (l[o]!.giris <= giris) a = o + 1; else b = o; } return a; };
 const BELIRSIZ = 'Konuşan';
 function karakterci(p: Proje): { al(ad: string | null, r?: string): Kimlik; ekler: Degisiklik[] } {
-  const m = new Map(p.karakterler.map(k => [katla(k.ad), k.id])), ekler: Degisiklik[] = [];
+  const m = new Map(p.karakterler.map(k => [katla(k.ad), k.id])), renk = renkci(p), ekler: Degisiklik[] = [];
   return { ekler, al(ad, r) {
     const a = ad?.trim() || BELIRSIZ, k = m.get(katla(a));
     if (k !== undefined) return k;
-    const y = { id: yeniKimlik(), ad: a, renk: r ?? renk(p.karakterler.length + ekler.length), tarif: '', oyuncu: null };
+    const y = { id: yeniKimlik(), ad: a, renk: r ?? renk(), tarif: '', oyuncu: null };
     ekler.push(ekle('karakterler', y)); m.set(katla(a), y.id);
     return y.id;
   } };
@@ -269,7 +289,7 @@ export function replikSil(p: Proje, ids: Kimlik[]): Islem | null {
     ...p.alimlar.flatMap(a => a.replik !== null && giris.has(a.replik) ? alanlar('alimlar', a, { replik: null, ankraj: alimKonumu(p, a) }) : []),
     ...sil('replikler', p.replikler, s)]);
 }
-export interface SrtSonucu { islem: Islem | null; eklenen: number; guncellenen: number; atlanan: number; kalanKayit: number; ileti: string }
+export interface SrtSonucu { islem: Islem | null; eklenen: number; guncellenen: number; atlanan: number; kalanKayit: number; ezilen: number; ileti: string }
 const sozler = (s: string): string[] => katla(s).match(/[\p{L}\p{N}]+/gu) ?? [];
 function benzer(a: string, b: string): boolean {
   const x = new Set(sozler(a)), y = new Set(sozler(b));
@@ -281,7 +301,7 @@ export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): S
   interface Yeni { s: SrtSatiri; giris: Ornek; cikis: Ornek }
   const bosta = new Set(p.replikler), eslesen = new Map<Yeni, Replik>(), yeniler = satirlar.map((s): Yeni => { const giris = msOrnek(s.basMs, p.oran); return { s, giris, cikis: Math.max(giris + 1, msOrnek(s.sonMs, p.oran)) }; });
   let kalan = yeniler, atlanan = 0;
-  const srtMetni = (r: Replik): string => { const m = r.ekler?.[SRT_METNI]; return typeof m === 'string' ? m : r.metin; };
+  const srtMetni = (r: Replik): string => { const m = r.ekler?.[SRT_METNI]; return typeof m === 'string' ? m : r.metin; }, srtKisisi = (r: Replik): string | null => { const m = r.ekler?.[SRT_KISISI]; return typeof m === 'string' ? katla(m) : null; };
   const dizin = (anahtar: (r: Replik) => string | null): Map<string, Replik[]> => { const m = new Map<string, Replik[]>(); for (const r of bosta) { const a = anahtar(r); if (a !== null) { const l = m.get(a); if (l) l.push(r); else m.set(a, [r]); } } return m; };
   const gecir = (bul_: (y: Yeni) => Replik | undefined, yap: (y: Yeni, r: Replik) => void): void => { kalan = kalan.filter(y => { const r = bul_(y); if (r) { bosta.delete(r); yap(y, r); } return !r; }); };
   const esle = (y: Yeni, r: Replik): void => { if (r.kilitli) atlanan++; else eslesen.set(y, r); };
@@ -316,9 +336,15 @@ export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): S
   const alimlari = new Map<Kimlik, Alim[]>();
   for (const a of p.alimlar) if (a.replik !== null) { const e = alimlari.get(a.replik); if (e) e.push(a); else alimlari.set(a.replik, [a]); }
   const altyazisi = (s: SrtSatiri): Pick<Replik, 'altyazi'> => altyazi ? { altyazi: { belge: altyazi.id, satir: String(s.no), basMs: s.basMs, sonMs: s.sonMs } } : {};
+  const adlar = new Map(p.karakterler.map(x => [x.id, katla(x.ad)]));
+  let ezilen = 0;
   for (const [y, r] of eslesen) {
-    const { [SRT_METNI]: _eski, ...ekler } = r.ekler ?? {}, { ekler: _ekler, ...govde } = r;
-    const n: Replik = { ...govde, ...(Object.keys(ekler).length ? { ekler } : {}), giris: y.giris, cikis: y.cikis, metin: y.s.metin, surum: r.surum + 1, karakter: y.s.konusan === null ? r.karakter : k.al(y.s.konusan),
+    const ilkMetin = srtMetni(r), ilkKisi = srtKisisi(r), metinAyni = y.s.metin === ilkMetin, kisiAyni = y.s.konusan === null || ilkKisi === katla(y.s.konusan), karakter = kisiAyni ? r.karakter : k.al(y.s.konusan);
+    if ((!metinAyni && r.metin !== ilkMetin && r.metin !== y.s.metin) || (karakter !== r.karakter && ilkKisi !== null && ilkKisi !== adlar.get(r.karakter))) ezilen++;
+    const ekler = { ...r.ekler }, { ekler: _ekler, ...govde } = r;
+    if (!metinAyni) delete ekler[SRT_METNI];
+    if (!kisiAyni) delete ekler[SRT_KISISI];
+    const n: Replik = { ...govde, ...(Object.keys(ekler).length ? { ekler } : {}), giris: y.giris, cikis: y.cikis, metin: metinAyni ? r.metin : y.s.metin, surum: r.surum + 1, karakter,
       altyazi: { ...r.altyazi!, satir: String(y.s.no), basMs: y.s.basMs, sonMs: y.s.sonMs, ...altyazisi(y.s).altyazi } };
     const eskiYer = l.indexOf(r);
     if (y.giris === r.giris) { l[eskiYer] = n; d.push(ekle('replikler', n)); continue; }
@@ -337,10 +363,10 @@ export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): S
     l.splice(yer, 0, r); d.push(ekle('replikler', r, yer));
   });
   const eskiGiris = new Map(p.replikler.map(r => [r.id, r.giris])), yeniGiris = new Map(l.map(r => [r.id, r.giris])), calan = new Set(p.klipler.map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null));
-  const n = { eklenen: kalan.length, guncellenen: eslesen.size, atlanan, kalanKayit: p.alimlar.filter(a => a.replik !== null && calan.has(a.belge) && yeniGiris.get(a.replik) !== (kayitYeri(a).giris ?? eskiGiris.get(a.replik))).length };
+  const n = { eklenen: kalan.length, guncellenen: eslesen.size, atlanan, ezilen, kalanKayit: p.alimlar.filter(a => a.replik !== null && calan.has(a.belge) && yeniGiris.get(a.replik) !== (kayitYeri(a).giris ?? eskiGiris.get(a.replik))).length };
   const parca = [n.eklenen && `${n.eklenen} satır eklendi`, n.guncellenen && `${n.guncellenen} satır güncellendi`, n.atlanan && `${n.atlanan} satır zaten vardı, atlandı`].filter(Boolean).join(', ');
   const islem = d.length ? kur(p, n.eklenen ? 'Altyazı ekle' : 'Altyazıyı güncelle', [...(altyazi ? [ekle('medya', kaynak!), ekle('altyazilar', altyazi)] : []), ...k.ekler, ...d]) : null;
-  return d.length && !islem ? { islem, eklenen: 0, guncellenen: 0, atlanan, kalanKayit: 0, ileti: `Altyazı eklenemedi. Bir projede en çok ${SINIR.replik.toLocaleString('tr')} replik olabilir.` } : { ...n, islem, ileti: [parca && `Altyazı: ${parca}.`, n.kalanKayit && `${n.kalanKayit} kaydın sesi eski yerinde kaldı.`].filter(Boolean).join(' ') };
+  return d.length && !islem ? { islem, eklenen: 0, guncellenen: 0, atlanan, kalanKayit: 0, ezilen: 0, ileti: `Altyazı eklenemedi. Bir projede en çok ${SINIR.replik.toLocaleString('tr')} replik olabilir.` } : { ...n, islem, ileti: [parca && `Altyazı: ${parca}.`, ezilen && `Elle düzelttiğin ${ezilen} satırın yerine altyazıdaki yazıldı.`, n.kalanKayit && `${n.kalanKayit} kaydın sesi eski yerinde kaldı.`].filter(Boolean).join(' ') };
 }
 export function kayitlariTasi(p: Proje): Islem | null {
   const replikler = new Map(p.replikler.map(r => [r.id, r])), klipleri = new Map<Kimlik, Klip[]>(), comp = new Map<Kimlik, number>(), d: Degisiklik[] = [];
@@ -385,7 +411,7 @@ export function sesEkle(p: Proje, medya: Medya, belge: SesBelgesi, izAdi: string
     var_ = p.izler.find(z => z.rol === rol && katla(z.ad) === katla(ad));
     if (!var_ || (!yeniIz && (rol === 'kilavuz' || !dolu.has(var_.id)))) break;
   }
-  const z = var_ ?? bosIz(yeniKimlik(), ad, renk(p.izler.length), rol, p.master.id);
+  const z = var_ ?? bosIz(yeniKimlik(), ad, renkci(p)(), rol, p.master.id);
   return kur(p, 'Ses ekle', [ekle('medya', medya), ekle('belgeler', belge), ...(var_ ? [] : [ekle('izler', z)]),
     ekle('klipler', bosKlip({ iz: z.id, ad: medya.ad, kaynak: { tur: 'belge', belge: belge.id }, bas, uzunluk: u, icerikBas: 0, kat: ustKat(p, z.id, bas, bas + u) }))]);
 }
@@ -440,7 +466,7 @@ export function kayitIzi(p: Proje, replik: Kimlik | null, iz?: Kimlik | null): {
   if (!z && !r) for (let i = p.alimlar.length - 1; i >= 0 && !z; i--) { const a = p.alimlar[i]!; z = uygun(p.klipler.find(k => k.kaynak.tur === 'belge' && k.kaynak.belge === a.belge)?.iz) ?? uygun(kayitYeri(a).iz); }
   if (z) return { iz: z, yeni: false };
   const k = r && bul(p.karakterler, r.karakter);
-  return { yeni: true, iz: bosIz(yeniKimlik(), r ? k?.ad ?? BELIRSIZ : bosIzAdi(p.izler, 'Ses', 1), k?.renk ?? renk(p.izler.length), 'diyalog', p.master.id, r?.karakter ?? null) };
+  return { yeni: true, iz: bosIz(yeniKimlik(), r ? k?.ad ?? BELIRSIZ : bosIzAdi(p.izler, 'Ses', 1), k?.renk ?? renkci(p)(), 'diyalog', p.master.id, r?.karakter ?? null) };
 }
 
 function klipleriSakla(p: Proje, l: readonly Klip[]): Degisiklik[] {
@@ -463,7 +489,7 @@ const kisalt = (k: Klip, son: Ornek): Klip => {
   return { ...k, uzunluk, girisFade, cikisFade: fadeSigdir(k.cikisFade, uzunluk - (girisFade?.uzunluk ?? 0)) };
 };
 function repligeKoy(p: Proje, r: Replik, a: Alim, yeniler: Klip[], durum: Replik['durum'], yeniIz: Iz | null): Degisiklik[] {
-  const eski = replikKlipleri(p, r.id), bas = Math.min(...yeniler.map(k => k.bas)), son = Math.max(...yeniler.map(k => k.bas + k.uzunluk));
+  const eski = [...replikKlipleri(p, r.id), ...belgeKlipleri(p, a.belge).filter(ayriKlip)], bas = Math.min(...yeniler.map(k => k.bas)), son = Math.max(...yeniler.map(k => k.bas + k.uzunluk));
   return [...klipleriSakla(p, eski.filter(k => k.kaynak.tur !== 'belge' || k.kaynak.belge !== a.belge)), ...sil('klipler', p.klipler, new Set(eski.map(k => k.id))), ...(yeniIz ? [ekle('izler', yeniIz)] : []), ...yeniler.map(k => ekle('klipler', k)),
     ...alanlar('replikler', r, { durum, comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }], ...(metinsizMi(r) ? { cikis: Math.max(r.giris + 1, son) } : {}) })];
 }
@@ -509,13 +535,17 @@ export function altindakiEskiler(p: Proje, k: Klip): Klip[] {
   const r = klibinRepligi(p, k), kuyruk = (x: Klip): boolean => { const q = klibinRepligi(p, x); return !!q && !!r && q.id !== r.id && x.bas < q.cikis && q.cikis <= k.bas; };
   return ortulenler(p, k).filter(x => !kuyruk(x));
 }
+export function binenReplikler(p: Proje, k: Klip): Replik[] {
+  const r = klibinRepligi(p, k), l = altindakiEskiler(p, k).map(x => klibinRepligi(p, x)), baskasi = l.filter(q => q !== undefined && !metinsizMi(q) && q.id !== r?.id) as Replik[];
+  return r && !metinsizMi(r) && baskasi.length === l.length ? [...new Set(baskasi)].sort((a, b) => a.no - b.no) : [];
+}
 export function alimGorunumu(p: Proje, a: Alim): Klip | null {
   const b = bul(p.belgeler, a.belge), yer = b && alimYeri(p, a, b, alimKonumu(p, a));
   return yer ? bosKlip({ iz: '', ad: '', kaynak: { tur: 'belge', belge: b.id }, ...yer, kat: 0 }) : null;
 }
 export function alimiAyir(p: Proje, alim: Kimlik): Islem | null {
   const a = bul(p.alimlar, alim), ham = a && alimGorunumu(p, a), r = a?.replik ? bul(p.replikler, a.replik) : undefined;
-  if (!a || !ham) return null;
+  if (!a || !ham || belgeKlipleri(p, a.belge).length) return null;
   const sakli = (a.sonKlipler ?? []).filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === a.belge), l = sakli.length ? sakli : [{ ...ham, ad: r ? replikAdi(p, r) : 'Kayıt' }];
   const yani = bul(p.izler, l[0]!.iz) ?? bul(p.izler, kayitYeri(a).iz ?? '') ?? kayitIzi(p, r?.id ?? null).iz, sira = p.izler.findIndex(z => z.id === yani.id);
   const z = bosIz(yeniKimlik(), bosIzAdi(p.izler, yani.ad.replace(/\s+\d+$/, ''), 2), yani.renk, yani.rol === 'kilavuz' ? 'diyalog' : yani.rol, p.master.id);
@@ -526,11 +556,11 @@ export function alimSec(p: Proje, replik: Kimlik, alim: Kimlik): Islem | null {
   if (!r || !a || !b || a.replik !== replik) return null;
   const l = replikKlipleri(p, replik), ad = `${metinsizMi(r) ? replikAdi(p, r) : `Replik ${r.no}`}: tekrar seç`, hedef = kayitIzi(p, replik, kayitYeri(a).iz);
   if (l.length && l.every(k => k.kaynak.tur === 'belge' && k.kaynak.belge === b.id)) return null;
-  const sakli = (a.sonKlipler ?? []).filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === b.id);
+  const ayri = belgeKlipleri(p, b.id).filter(ayriKlip), son = (a.sonKlipler ?? []).filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === b.id), sakli = ayri.length ? ayri : son;
   if (!sakli.length) return kur(p, ad, alimKlibi(p, r, a, b, alimKonumu(p, a), 'secildi', hedef));
-  const izler = new Set(p.izler.map(z => z.id)), kalan = new Set(l.map(k => k.id)), var_ = new Set(p.klipler.filter(k => !kalan.has(k.id)).map(k => k.id));
-  const yeniler = sakli.map(k => { const iz = izler.has(k.iz) ? k.iz : hedef.iz.id; return kisalt({ ...k, iz, id: var_.has(k.id) ? yeniKimlik() : k.id }, sonSiniri(p, r, iz, k.bas, kalan)); });
-  return kur(p, ad, [...repligeKoy(p, r, a, yeniler, 'secildi', hedef.yeni && yeniler.some(k => k.iz === hedef.iz.id) ? hedef.iz : null), { tablo: 'alimlar', id: a.id, alan: 'sonKlipler', deger: null }]);
+  const izler = new Set(p.izler.map(z => z.id)), kalan = new Set([...l, ...ayri].map(k => k.id)), anaIz = son[0]?.iz ?? '', var_ = new Set(p.klipler.filter(k => !kalan.has(k.id)).map(k => k.id));
+  const yeniler = sakli.map(k => { const eskiIz = ayri.length ? anaIz : k.iz, iz = izler.has(eskiIz) ? eskiIz : hedef.iz.id, kat = ayri.length ? ustKat(p, iz, k.bas, k.bas + k.uzunluk, kalan) : k.kat; return kisalt({ ...ayrisiz(k), iz, kat, id: var_.has(k.id) ? yeniKimlik() : k.id }, sonSiniri(p, r, iz, k.bas, kalan)); });
+  return kur(p, ad, [...repligeKoy(p, r, a, yeniler, 'secildi', hedef.yeni && yeniler.some(k => k.iz === hedef.iz.id) ? hedef.iz : null), ...(a.sonKlipler ? [{ tablo: 'alimlar' as const, id: a.id, alan: 'sonKlipler', deger: null }] : [])]);
 }
 export function alimDinleme(p: Proje, alim: Kimlik): { proje: Proje; bas: Ornek; son: Ornek } | null {
   const a = bul(p.alimlar, alim), b = a && bul(p.belgeler, a.belge), yer = b && alimYeri(p, a, b, alimKonumu(p, a));
@@ -549,7 +579,7 @@ export function alimBagla(p: Proje, alim: Kimlik, replik: Kimlik): Islem | null 
   const y: Alim = { ...a, replik: r.id, replikSurum: r.surum, ankraj, ...yerEki(a, r.giris, hedef.iz.id) }, bagla = alanlar('alimlar', a, { replik: y.replik, replikSurum: y.replikSurum, ankraj, ekler: y.ekler! });
   const bas = Math.min(...kendi.map(k => k.bas)), son = Math.max(...kendi.map(k => k.bas + k.uzunluk));
   return kur(p, `Tekrarı ${metinsizMi(r) ? replikAdi(p, r) : `replik ${r.no}`} için kullan`, [...bagla, ...(kendi.length
-    ? dolu ? [...klipleriSakla(p, kendi), ...sil('klipler', p.klipler, new Set(kendi.map(k => k.id)))] : alanlar('replikler', r, { durum: 'secildi', comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }] })
+    ? dolu ? [...klipleriSakla(p, kendi), ...sil('klipler', p.klipler, new Set(kendi.map(k => k.id)))] : [...kendi.flatMap(k => klipEki(k, AYRI, undefined)), ...alanlar('replikler', r, { durum: 'secildi', comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }] })]
     : dolu ? [] : alimKlibi(p, r, y, b, r.giris + ankraj, 'secildi', hedef))]);
 }
 
