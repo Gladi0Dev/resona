@@ -265,7 +265,7 @@ export class Kayit {
       if (saglam && s.kopya && !b.yedegeGecti && o.depo.diskte) yedekSil(this.yedek, s.id);
       for (const ileti of yan) this.yay({ t: 'uyari', duzey: 'uyari', ileti, konu: 'kayit' });
       bitti(iletiler.length && b.neden !== 'istek' ? 'hata' : 'bitti', kare, iletiler.join(' ') || undefined);
-      if (b.neden === 'koptu' && this.ses.durum.girisKip !== 'asio' && this.ses.durum.girisKoptu) this.yay({ t: 'uyari', duzey: 'hata', ileti: `${this.kopma}. Takınca kendiliğinden bağlanır.`, konu: 'giris' });
+      if (b.neden === 'koptu' && this.ses.durum.girisKip !== 'asio' && this.ses.durum.girisKoptu) this.yay({ t: 'uyari', duzey: 'hata', ileti: this.ses.girisHizmetHatasi ?? `${this.kopma}. Takınca kendiliğinden bağlanır.`, konu: 'giris' });
     } catch (e) {
       console.error('Kayıt bitirilemedi:', e);
       bitti('hata', 0, `Kayıt projeye eklenemedi. Ses dosyası ${s.kopya ? 've yedek kopyası' : 'projenin klasöründe'} duruyor; projeyi kapatıp açınca yeniden denenir.`);

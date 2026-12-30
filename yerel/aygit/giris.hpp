@@ -150,7 +150,7 @@ private:
     const int donem = oran / 100, k = (int)kanallar.size(); double hiz = oran; aygitOrani = oran; arabellek = donem; ad = "Sahte giriş";
     std::vector<float> t((size_t)donem * (size_t)k);
     auto ayar = [&](const char* ad) -> std::string { const std::string a = std::string(";") + ad, i = ";" + id_ + ";"; size_t n = i.find(a); if (n == std::string::npos) return {}; n += a.size(); return i.substr(n, i.find(';', n) - n) + (a.back() == '=' ? "" : "1"); };
-    const std::string ppm = ayar("ppm="), bs = ayar("bosluk="), kop = ayar("kop="), degisti = ayar("degisti="); const bool dongu = !ayar("dongu").empty();
+    const std::string ppm = ayar("ppm="), bs = ayar("bosluk="), kop = ayar("kop="), degisti = ayar("degisti="), hk = ayar("hata="); if (!hk.empty()) { wasapiHata((HRESULT)strtoul(hk.c_str(), nullptr, 16), kod, ileti); acilis = 2; return; } const bool dongu = !ayar("dongu").empty();
     std::vector<std::pair<int64_t, int64_t>> dusen; for (const char* p = bs.c_str(); *p;) { char* e; int64_t a = strtoll(p, &e, 10); if (*e != ':') break; int64_t b = strtoll(e + 1, &e, 10); if (a < 0 || b < 1 || b > oran || dusen.size() >= 1000) break; dusen.push_back({a, b}); p = *e == ',' ? e + 1 : e; }
     size_t dus = 0; int64_t kayma = 0; bool bagli = false; auto& so = sahteOrtam(); const int64_t kopMs = kop.empty() ? 0 : atoll(kop.c_str()), basMs = simdiMs(); int64_t degisMs = degisti.empty() ? 0 : atoll(degisti.c_str());
     ProAudio pa; Bekleyici b; const int64_t q0 = simdi100ns(); int64_t n = 0;

@@ -120,14 +120,19 @@ function komut(o) {
   const [takilan, ms] = process.env.SAHTE_TAKIL && fs.existsSync(process.env.SAHTE_TAKIL) ? fs.readFileSync(process.env.SAHTE_TAKIL, 'utf8').trim().split(' ') : [];
   if (takilan === o.k) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms ? Number(ms) : Infinity);
   const y = (ek = {}) => yolla({ t: 'yanit', no: o.no, tamam: true, ...ek }), ret = (kod, ileti) => yolla({ t: 'yanit', no: o.no, tamam: false, kod, ileti });
+  const hizmet = process.env.SAHTE_HIZMET && fs.existsSync(process.env.SAHTE_HIZMET) ? fs.readFileSync(process.env.SAHTE_HIZMET, 'utf8') || 'ac' : null, HIZMET = "Windows'un ses sistemi yanıt vermiyor, mikrofon ve kulaklık açılamıyor. Bilgisayarı yeniden başlat.";
+  if (hizmet?.startsWith('kop') && giris && o.k === 'listele') { giris = false; for (const yon of ['cikis', 'giris']) yolla({ t: 'koptu', yon, kod: 'aygitKoptu', ileti: 'Ses aygıtının bağlantısı koptu ya da ayarı değişti.' }); }
+  if (hizmet?.endsWith('liste') && o.k === 'listele') return y({ aygitlar: [], listeHatasi: HIZMET });
+  if (hizmet === 'baska' && (o.k === 'girisAc' || o.k === 'cikisAc')) return ret('aygitKoptu', 'Ses aygıtının bağlantısı koptu ya da ayarı değişti.');
+  if (hizmet && (o.k === 'girisAc' || (o.k === 'cikisAc' && hizmet !== 'giris'))) return ret('sesHizmeti', HIZMET);
   switch (o.k) {
-    case 'listele': return y({ aygitlar: ['giris', 'cikis'].map(yon => ({ id: `sahte-${yon}`, ad: yon === 'giris' ? 'Sahte mikrofon' : 'Sahte kulaklık', yon, varsayilan: true, kip: 'sahte', oran: 48000, kanal: yon === 'giris' ? 1 : 2, bluetooth: false })) });
+    case 'listele': return y({ aygitlar: ['giris', 'cikis'].map(yon => ({ id: `sahte-${yon}`, ad: yon === 'giris' ? 'Sahte mikrofon' : 'Sahte kulaklık', yon, varsayilan: true, kip: 'sahte', oran: 48000, kanal: yon === 'giris' ? 1 : 2, bluetooth: false })).concat(process.env.SAHTE_IKINCI ? [{ id: 'sahte-ikinci', ad: 'Sahte ikinci mikrofon', yon: 'giris', varsayilan: false, kip: 'sahte', oran: 48000, kanal: 2, bluetooth: false }] : []) });
     case 'cikisAc':
       if (o.kip !== 'sahte') return ret('kip', 'Yalnız sahte kip.');
       sunucu?.close(); soket?.destroy(); sunucu = net.createServer(borula); oran = o.oran; sir = o.sir;
       return void sunucu.listen(`\\\\.\\pipe\\resona-${o.boru}`, () => y({ oran, aygitOrani: oran, kanal: 2, arabellek: 480, gecikmeKare: GECIKME }));
     case 'cikisKapat': sunucu?.close(); soket?.destroy(); soket = null; c = null; return y();
-    case 'girisAc': if (o.kip !== 'sahte') return ret('kip', 'Yalnız sahte kip.'); giris = true; oran = o.oran; return y({ oran, aygitOrani: oran, kanal: 1, arabellek: 480 });
+    case 'girisAc': if (o.kip !== 'sahte') return ret('kip', 'Yalnız sahte kip.'); giris = true; oran = o.oran; return void setTimeout(y, Number(process.env.SAHTE_ACILIS ?? 0), { oran, aygitOrani: oran, kanal: 1, arabellek: 480 });
     case 'girisKapat': giris = false; return y();
     case 'kayitHazirla': return giris ? y() : ret('girisYok', 'Mikrofon hazır değil.');
     case 'cal': c = { nesil: o.nesil, konum: o.konum, t0: null, tuketilen: o.konum, son: o.konum, aclik: 0, gec: 0 }; hKon.fill(NaN); for (const b of bekleyen.get(o.nesil) ?? []) blok(b); bekleyen.clear(); return y();

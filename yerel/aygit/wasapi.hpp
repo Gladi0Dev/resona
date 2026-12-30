@@ -33,13 +33,17 @@ struct Bicim { WAVEFORMATEX* p = nullptr; ~Bicim() { if (p) CoTaskMemFree(p); } 
 
 static const PROPERTYKEY ANAHTAR_AYGIT_YOLU = {{0xb3f8fa53, 0x0004, 0x438e, {0x90, 0x03, 0x51, 0xa4, 0x6e, 0x13, 0x9b, 0xfc}}, 2};
 
+inline bool sesHizmetiHatasi(HRESULT h) {
+  const DWORD k = HRESULT_CODE(h);
+  return h == REGDB_E_CLASSNOTREG || h == AUDCLNT_E_SERVICE_NOT_RUNNING || h == RPC_E_DISCONNECTED || h == RPC_E_SERVERFAULT || (FAILED(h) && HRESULT_FACILITY(h) == FACILITY_WIN32 && (k == ERROR_SERVICE_DISABLED || k == ERROR_SERVICE_NOT_ACTIVE || (k >= RPC_S_INVALID_STRING_BINDING && k <= RPC_X_BAD_STUB_DATA)));
+}
 inline void wasapiHata(HRESULT h, std::string& kod, std::string& ileti) {
+  if (sesHizmetiHatasi(h)) { kod = "sesHizmeti"; ileti = "Windows'un ses sistemi yanıt vermiyor, mikrofon ve kulaklık açılamıyor. Bilgisayarı yeniden başlat."; return; }
   switch (h) {
     case AUDCLNT_E_DEVICE_INVALIDATED: case AUDCLNT_E_RESOURCES_INVALIDATED: kod = "aygitKoptu"; ileti = "Ses aygıtının bağlantısı koptu ya da ayarı değişti."; break;
     case AUDCLNT_E_DEVICE_IN_USE: case AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED: kod = "aygitMesgul"; ileti = "Ses aygıtını başka bir program tek başına kullanıyor ya da özel kullanıma izin verilmiyor."; break;
     case AUDCLNT_E_UNSUPPORTED_FORMAT: kod = "oranYok"; ileti = "Ses aygıtı bu örnekleme hızını desteklemiyor."; break;
     case E_ACCESSDENIED: kod = "izinYok"; ileti = "Windows mikrofona izin vermiyor. Ayarlar > Gizlilik ve güvenlik > Mikrofon bölümüne bakın."; break;
-    case AUDCLNT_E_SERVICE_NOT_RUNNING: kod = "sesHizmetiYok"; ileti = "Windows ses hizmeti çalışmıyor."; break;
     case (HRESULT)0x80070490: kod = "aygitYok"; ileti = "Ses aygıtı bulunamadı."; break;
     default: kod = "aygitHatasi"; ileti = "Ses aygıtı açılamadı: " + hataMetni((DWORD)h);
   }
@@ -48,8 +52,8 @@ inline HRESULT aygitBul(const std::string& id, EDataFlow yon, Com<IMMDevice>& a)
   Com<IMMDeviceEnumerator> s; HRESULT h = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), s.alV());
   if (FAILED(h)) return h;
   if (id.empty()) return s->GetDefaultAudioEndpoint(yon, eConsole, a.al());
-  h = s->GetDevice(genis(id).c_str(), a.al()); if (FAILED(h)) return (HRESULT)0x80070490;
-  Com<IMMEndpoint> u; EDataFlow f; if (FAILED(a->QueryInterface(__uuidof(IMMEndpoint), u.alV())) || FAILED(u->GetDataFlow(&f)) || f != yon) return (HRESULT)0x80070490;
+  Com<IMMEndpoint> u; EDataFlow f = yon;
+  if (FAILED(h = s->GetDevice(genis(id).c_str(), a.al())) || FAILED(h = a->QueryInterface(__uuidof(IMMEndpoint), u.alV())) || FAILED(h = u->GetDataFlow(&f)) || f != yon) return sesHizmetiHatasi(h) ? h : (HRESULT)0x80070490;
   return S_OK;
 }
 class AygitIzleyici final : public IMMNotificationClient {
@@ -83,11 +87,13 @@ inline AygitIzleyici& izleyici() { static AygitIzleyici i; return i; }
 inline std::string aygitlariListele(std::string& hata) {
   ComOturum co; std::string o = "[";
   Com<IMMDeviceEnumerator> s; HRESULT h = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), s.alV());
-  if (FAILED(h)) { hata = hataMetni((DWORD)h); return "[]"; }
+  auto hataKoy = [&](HRESULT x) { std::string kod; wasapiHata(x, kod, hata); if (kod != "sesHizmeti") hata = "Ses aygıtları listelenemedi: " + hataMetni((DWORD)x); };
+  if (FAILED(h)) { hataKoy(h); return "[]"; }
+  int bozuk = 0;
   for (EDataFlow yon : {eCapture, eRender}) {
-    std::wstring vars; { Com<IMMDevice> v; LPWSTR i = nullptr; if (SUCCEEDED(s->GetDefaultAudioEndpoint(yon, eConsole, v.al())) && SUCCEEDED(v->GetId(&i))) { vars = i; CoTaskMemFree(i); } }
+    std::wstring vars; { Com<IMMDevice> v; LPWSTR i = nullptr; if (SUCCEEDED(h = s->GetDefaultAudioEndpoint(yon, eConsole, v.al())) && SUCCEEDED(h = v->GetId(&i))) { vars = i; CoTaskMemFree(i); } else if (sesHizmetiHatasi(h)) hataKoy(h); }
     Com<IMMDeviceCollection> c; UINT n = 0;
-    if (FAILED(s->EnumAudioEndpoints(yon, DEVICE_STATE_ACTIVE, c.al())) || FAILED(c->GetCount(&n))) continue;
+    if (FAILED(h = s->EnumAudioEndpoints(yon, DEVICE_STATE_ACTIVE, c.al())) || FAILED(h = c->GetCount(&n))) { if (++bozuk == 2 || sesHizmetiHatasi(h)) hataKoy(h); continue; }
     for (UINT i = 0; i < std::min(n, 64u); i++) {
       Com<IMMDevice> a; LPWSTR idp = nullptr; if (FAILED(c->Item(i, a.al())) || FAILED(a->GetId(&idp))) continue;
       const std::wstring id = idp; CoTaskMemFree(idp);

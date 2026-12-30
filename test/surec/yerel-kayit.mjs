@@ -39,6 +39,11 @@ const isler = [
   ['aygıt boşlukları birebir bildirilir', async k => {
     const { a, b } = await kaydet(k, 3000, { giris: { id: 'bosluk=40000:1,60000:77,90000:4800,100000:5000' } }); say(b.bosluklar.map(x => x.boy).join() === '1,77,4800,5000', JSON.stringify(b.bosluklar)); denetle(b); say(a.olaylar.some(o => o.t === 'uyari' && o.kod === 'bosluk'), 'uyarı yok'); return JSON.stringify(b.bosluklar);
   }],
+  ['açılış hatası doğru sınıfa konur', async () => {
+    const a = new Aygit(), beklenen = { 80040154: 'sesHizmeti', '800706cc': 'sesHizmeti', '800706ba': 'sesHizmeti', '800706be': 'sesHizmeti', 88890010: 'sesHizmeti', 80010108: 'sesHizmeti', 80070005: 'izinYok', '8889000a': 'aygitMesgul', 88890004: 'aygitKoptu', 80070490: 'aygitYok', 80004005: 'aygitHatasi', '8889000f': 'aygitHatasi', 80070057: 'aygitHatasi' };
+    for (const [h, kod] of Object.entries(beklenen)) { const r = await a.komut({ k: 'girisAc', id: `hata=${h}`, kip: 'sahte', oran: ORAN, kanallar: [0] }); say(!r.tamam && r.kod === kod && (kod !== 'sesHizmeti' || /yeniden başlat/.test(r.ileti)), `${h}: ${JSON.stringify(r)}`); }
+    await a.kapat(); return `${Object.keys(beklenen).length} hata`;
+  }],
   ['aygıt kopması', async k => { const { a, b } = await kaydet(k, 3000, { giris: { id: 'kop=2500' } }); denetle(b); say(b.neden === 'koptu', b.neden); await a.bekle(o => o.t === 'koptu' && o.yon === 'giris'); return `${b.kare} kare mühürlendi`; }],
 ];
 for (const [tur, neden] of [['dolu', 'disk dolu'], ['kilitli', 'dosya kilitli'], ['kaybolan', 'disk kayboldu']]) {

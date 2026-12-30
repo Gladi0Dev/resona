@@ -26,7 +26,7 @@ export type AygitKomut = { no: number } & (
 
 export type AygitOlay =
   | { t: 'yanit'; no: number; tamam: boolean; kod?: string; ileti?: string;
-      aygitlar?: AygitBilgisi[]; izleniyor?: boolean;
+      aygitlar?: AygitBilgisi[]; listeHatasi?: string | null; izleniyor?: boolean;
       oran?: number; aygitOrani?: number; kanal?: number; arabellek?: number; gecikmeKare?: number; asio?: AsioBilgisi | null }
   | { t: 'girisBilgi'; asio: AsioBilgisi }
   | { t: 'olcer'; tepe: number[]; rms: number[]; kirpma: boolean }

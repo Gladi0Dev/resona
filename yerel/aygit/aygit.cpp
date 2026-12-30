@@ -242,7 +242,7 @@ class Program {
     int64_t no; if (!j.tam("no", 0, 1LL << 53, no) || !j.yaziMi("k")) return false;
     const std::string k = j.yazi("k");
     if (k == "listele") {
-      std::thread([no] { std::string hata; const std::string l = asioEkle(aygitlariListele(hata)); if (!hata.empty()) yanit(no, false, "listelenemedi", "Ses aygıtları listelenemedi: " + hata); else cikti->yaz(Yaz().s("t", "yanit").n("no", no).b("tamam", true).b("izleniyor", izleyici().kayitli()).ham("aygitlar", l).bitir()); }).detach();
+      std::thread([no] { std::string hata; const std::string l = asioEkle(aygitlariListele(hata)); cikti->yaz(Yaz().s("t", "yanit").n("no", no).b("tamam", true).b("izleniyor", izleyici().kayitli()).sBos("listeHatasi", hata).ham("aygitlar", l).bitir()); }).detach();
     } else if (k == "cikisAc") cikisAc(no, j);
     else if (k == "cikisKapat") { cikisBirak(); yanit(no, true); }
     else if (k == "girisAc") girisAc(no, j);

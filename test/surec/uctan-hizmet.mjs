@@ -1,0 +1,44 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { bekle, bitir, denet, klasorAc } from './ana-ortak.mjs';
+import { Kullanici } from './kullanici.mjs';
+
+const k = klasorAc('uctan-hizmet'), bozuk = path.join(k, 'hizmet');
+fs.writeFileSync(bozuk, '');
+const u = await Kullanici.ac(k, { en: 1366, boy: 768, ortam: { SAHTE_HIZMET: bozuk } });
+const resim = ad => process.env.RESIM ? u.resim(path.join(process.env.RESIM, `hizmet-${ad}.png`)) : null;
+const panel = () => u.js('document.querySelector(".giris .uyN")?.textContent ?? ""'), uyarilar = () => u.js('[...document.querySelectorAll(".uyari,.uyariS,[role=alert]")].filter(e => /ses sistemi/.test(e.textContent)).length');
+const metin = () => u.js('document.body.innerText.split("Windows\'un ses sistemi yanıt vermiyor").length - 1'), ses = () => u.js('(() => { const l = __o.filter(o => o.t === "ses"); return l.at(-1)?.ses; })()');
+try {
+  await u.cagir('yeniProje', 'Hizmet'); await u.kadar('/ses sistemi yanıt vermiyor/.test(document.body.innerText)', 9000);
+  denet('ne olduğu ve ne yapılacağı yazar', /Bilgisayarı yeniden başlat/.test(await panel()), await panel());
+  await u.tikla('.kayitD'); await bekle(500); await u.tikla('.kayitD'); await bekle(500); await resim('kayit');
+  denet('kayda basınca tek uyarı çıkar', await metin() === 2, String(await metin()));
+  await u.js('__o = __o.filter(o => o.t !== "ses"); true'); await bekle(12500);
+  const ol = await u.olaylar('ses');
+  denet('arkada denerken ekran oynamaz', ol.every(o => !o.ses.girisAciliyor && !o.ses.cikisAciliyor && o.ses.hata) && /ses sistemi/.test(await panel()), `${ol.length} olay`);
+  denet('arkada gerçekten yeniden dener', ol.length >= 2, `${ol.length} olay`);
+  fs.unlinkSync(bozuk);
+  await u.kadar('(() => { const l = __o.filter(o => o.t === "ses"); return l.length && l.at(-1).ses.hazir && !l.at(-1).ses.hata; })()', 14000); await bekle(300); await resim('duzeldi');
+  denet('düzelince kendiliğinden bağlanır, uyarılar kalkar', (await ses()).hazir && !(await ses()).hata && await metin() === 0, JSON.stringify([(await ses()).hazir, (await ses()).hata, await metin()]));
+  await u.tikla('.kayitD'); await u.kadar('__o.some(o => o.t === "kayit" && o.durum === "kayitta" && o.kare > 48000)', 15000); await u.tikla('.kayitD'); await u.projede(p => p.alimlar.length === 1, 'kayıt');
+  denet('sonra kayıt alınır', true);
+  await u.cagir('projeKapat').catch(() => {}); fs.writeFileSync(bozuk, 'liste'); await bekle(5000);
+  await u.cagir('yeniProje', 'Hizmet 2'); await u.kadar('/ses sistemi yanıt vermiyor/.test(document.querySelector(".giris .uyN")?.textContent ?? "")', 9000);
+  denet('aygıt listesi de alınamazsa "bulunamadı" demez', !/bulunamadı\. Takınca/.test(await panel()), await panel()); await resim('liste');
+  fs.unlinkSync(bozuk); await u.kadar('(() => { const l = __o.filter(o => o.t === "ses"); return l.length && l.at(-1).ses.hazir && !l.at(-1).ses.hata; })()', 14000); denet('liste gelince yine bağlanır', !(await ses()).hata);
+  const acik = '(() => { const l = __o.filter(o => o.t === "ses"); return l.length && l.at(-1).ses.hazir && !l.at(-1).ses.hata; })()', satir = () => u.js('document.body.innerText'), panelde = (s, ms) => u.kadar(`new RegExp(${JSON.stringify(s)}).test(document.querySelector(".giris .uyN")?.textContent ?? "")`, ms);
+  fs.writeFileSync(bozuk, 'kopliste'); await panelde('ses sistemi yanıt vermiyor', 9000); await bekle(2500); await resim('kopunca');
+  denet('kullanırken çökerse "takınca bağlanır" kalmaz, tek uyarı durur', !/Takınca/.test(await satir()) && await metin() === 2, String(await metin()));
+  fs.unlinkSync(bozuk); await u.kadar(acik, 9000); await bekle(300);
+  denet('hizmet dönünce yine bağlanır', await metin() === 0 && !/Takınca|yeniden başlat/.test(await satir()));
+  fs.writeFileSync(bozuk, 'kop'); await panelde('ses sistemi yanıt vermiyor', 9000); await bekle(400);
+  denet('liste gelse de açılamıyorsa eski kopma uyarısı kalmaz', !/Takınca/.test(await satir()) && await metin() === 2, String(await metin()));
+  fs.writeFileSync(bozuk, 'baska'); await panelde('bağlantısı koptu ya da ayarı', 14000); await bekle(9000);
+  fs.unlinkSync(bozuk); await u.kadar(acik, 14000); denet('arada başka hata gelse de denemeyi bırakmaz', true);
+  fs.writeFileSync(bozuk, 'giris'); await u.k_('girisSec', 'sahte-giris', 'sahte'); await panelde('Bu mikrofon açılamadı', 5000);
+  denet('yalnız mikrofon açılmıyorsa kulaklık da bozuk demez', await metin() === 0 && /Başka bir mikrofon seç/.test(await panel()), await panel()); await resim('tek');
+  fs.unlinkSync(bozuk); await u.kadar(acik, 14000);
+  denet('konsol temiz', !u.konsol.length, u.konsol.join(' | '));
+} catch (e) { denet('akış', false, `${e.stack}\n${u.cikti.slice(-800)}`); await resim('hata'); } finally { await u.kapat(); }
+bitir();

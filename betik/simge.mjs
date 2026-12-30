@@ -6,18 +6,17 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), BOYLAR = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-const svg = fs.readFileSync(path.join(kok, 'paket/resona.svg'), 'utf8');
+const [svg, kucuk] = ['resona', 'resona-kucuk'].map(a => fs.readFileSync(path.join(kok, `paket/${a}.svg`), 'utf8')), KUCUK_SINIR = 32;
 const gecici = fs.mkdtempSync(path.join(os.tmpdir(), 'resona-simge-'));
 const YAN = { en: 164, boy: 314, simge: 96 };
 
-const CIZ = `(async ({ svg, BOYLAR, YAN }) => {
-  const resim = new Image();
-  resim.src = 'data:image/svg+xml;base64,' + btoa(svg);
-  await resim.decode();
+const CIZ = `(async ({ svg, kucuk, KUCUK_SINIR, BOYLAR, YAN }) => {
+  const ac = async s => { const r = new Image(); r.src = 'data:image/svg+xml;base64,' + btoa(s); await r.decode(); return r; };
+  const resim = await ac(svg), kucukResim = await ac(kucuk);
   const ciz = (en, boy, f) => { const t = new OffscreenCanvas(en, boy), c = t.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; f(c); return t; };
   const nokta = (t, en, boy) => Array.from(t.getContext('2d').getImageData(0, 0, en, boy).data);
   const simgeler = [];
-  for (const n of BOYLAR) { const t = ciz(n, n, c => c.drawImage(resim, 0, 0, n, n)); simgeler.push({ n, rgba: nokta(t, n, n), png: Array.from(new Uint8Array(await (await t.convertToBlob({ type: 'image/png' })).arrayBuffer())) }); }
+  for (const n of BOYLAR) { const t = ciz(n, n, c => c.drawImage(n <= KUCUK_SINIR ? kucukResim : resim, 0, 0, n, n)); simgeler.push({ n, rgba: nokta(t, n, n), png: Array.from(new Uint8Array(await (await t.convertToBlob({ type: 'image/png' })).arrayBuffer())) }); }
   const yan = ciz(YAN.en, YAN.boy, c => { c.fillStyle = '#17181A'; c.fillRect(0, 0, YAN.en, YAN.boy); c.drawImage(resim, (YAN.en - YAN.simge) / 2, 60, YAN.simge, YAN.simge); });
   return { simgeler, yan: nokta(yan, YAN.en, YAN.boy) };
 })`;
@@ -28,7 +27,7 @@ app.setPath('userData', ${JSON.stringify(path.join(gecici, 'veri'))});
 app.whenReady().then(async () => {
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   await w.loadURL('data:text/html,<meta charset=utf-8>');
-  fs.writeFileSync(${JSON.stringify(path.join(gecici, 'sonuc.json'))}, JSON.stringify(await w.webContents.executeJavaScript(${JSON.stringify(`${CIZ}(${JSON.stringify({ svg, BOYLAR, YAN })})`)})));
+  fs.writeFileSync(${JSON.stringify(path.join(gecici, 'sonuc.json'))}, JSON.stringify(await w.webContents.executeJavaScript(${JSON.stringify(`${CIZ}(${JSON.stringify({ svg, kucuk, KUCUK_SINIR, BOYLAR, YAN })})`)})));
   app.quit();
 });`);
 

@@ -22,7 +22,7 @@ const bekle = (ms: number): Promise<void> => new Promise(c => setTimeout(c, ms))
 type Yon = 'giris' | 'cikis';
 interface YonDurumu { acik: string | null; hata: string | null; aciliyor: boolean; koptu: boolean; deneme: number }
 const TARAMA_BOS_MS = 1500;
-const YOKLA_MS = 2000, EN_COK_DENEME = 5, ASIO_AC_MS = 12000, KAPAT_BEKLE_MS = 1500, SURUCU_DONDU = 5, COKME_KODU = 0x80000000, EFEKT_OLUM_MS = 60_000;
+const YOKLA_MS = 2000, HIZMET_ARA_MS = 10_000, EN_COK_DENEME = 5, ASIO_AC_MS = 12000, KAPAT_BEKLE_MS = 1500, SURUCU_DONDU = 5, COKME_KODU = 0x80000000, EFEKT_OLUM_MS = 60_000;
 const KAPANIYOR: Yanit = { t: 'yanit', no: 0, tamam: false, kod: 'kapaniyor', ileti: 'Ses aygıtı kapatılıyor.' };
 const GIRIS_YOK = { girisOran: null, aygitOrani: null, girisKanalSayisi: null, asio: null, windowsOner: false };
 const SUPHELI = 'ASIO sürücüsü sesi durdurdu, bu yüzden kendiliğinden açılmadı.';
@@ -45,6 +45,7 @@ export class Ses {
   private sira: Promise<unknown> = Promise.resolve();
   private yon: Record<Yon, YonDurumu> = { giris: bosYon(), cikis: bosYon() };
   private secim: Record<Yon, number> = { giris: 0, cikis: 0 };
+  private hizmetYok: Record<Yon, number> = { giris: 0, cikis: 0 }; private listeHatasi: string | null = null; private bozukMetinler = new Set<string>();
   private aygitlar: Record<string, AygitAyari>; private supheli: string | null; private yuklenen: string | null = null; private kurulan: AygitSureci | null = null;
   private izleyici: NodeJS.Timeout | null = null; private taramaBitis: NodeJS.Timeout | null = null; private taranan = { konum: 0, hazir: false }; private yoklaniyor = false; private tur = 0; private haber = false;
   private efektKapali = false; private zincirliOlum = -Infinity;
@@ -64,9 +65,14 @@ export class Ses {
   private get asioBekler(): boolean { return this.asioSecili && this.supheli === this.durum.giris; }
 
   private sirala<T>(f: () => Promise<T>): Promise<T> { const p = this.sira.then(f); this.sira = p.catch(() => {}); return p; }
+  private hataMetni(y: Yon): string | null {
+    const h = this.yon[y].hata;
+    if (h === null || !this.bozukMetinler.has(h) || this.yon[y === 'giris' ? 'cikis' : 'giris'].acik === null) return h;
+    return y === 'giris' ? 'Bu mikrofon açılamadı. Başka bir mikrofon seç; olmazsa bilgisayarı yeniden başlat.' : 'Bu kulaklık açılamadı. Başka bir kulaklık seç; olmazsa bilgisayarı yeniden başlat.';
+  }
   private duyur(): void {
     const { giris: g, cikis: c } = this.yon;
-    this.durum = { ...this.durum, hazir: g.acik !== null, hata: g.hata ?? c.hata, girisAciliyor: g.aciliyor, cikisAciliyor: c.aciliyor, girisKoptu: g.koptu, cikisKoptu: c.koptu };
+    this.durum = { ...this.durum, hazir: g.acik !== null, hata: this.hataMetni('giris') ?? this.hataMetni('cikis'), girisAciliyor: g.aciliyor && !g.hata, cikisAciliyor: c.aciliyor && !c.hata, girisKoptu: g.koptu, cikisKoptu: c.koptu };
     this.a.yay({ t: 'ses', ses: this.durum });
   }
   get caliyor(): boolean { return this.c !== null; }
@@ -78,7 +84,7 @@ export class Ses {
       if (this.kapaniyor) return;
       this.oran = oran; this.acikMi = true; this.efektKapali = false; this.zincirliOlum = -Infinity;
       this.durum = { ...this.durum, projeOrani: oran };
-      this.yon = { giris: bosYon(null, true), cikis: bosYon(null, true) };
+      this.yon = { giris: bosYon(null, true), cikis: bosYon(null, true) }; this.hizmetYok = { giris: 0, cikis: 0 };
       this.duyur();
       this.izleyici ??= setInterval(() => void this.yokla(), YOKLA_MS);
       this.motorBaslat();
@@ -127,6 +133,8 @@ export class Ses {
 
   async listele(): Promise<boolean> {
     const y = await this.komut({ k: 'listele' }), once = JSON.stringify([this.durum.girisler, this.durum.cikislar]);
+    this.listeHatasi = y.listeHatasi ?? null;
+    if (this.listeHatasi) this.bozukMetinler.add(this.listeHatasi);
     if (!y.tamam || !y.aygitlar) { this.durum = { ...this.durum, girisler: [], cikislar: [] }; return once !== '[[],[]]'; }
     const w = this.a.sahte && !y.aygitlar.some(x => x.kip === 'sahte') ? SAHTE_AYGITLAR : y.aygitlar.filter(x => (x.kip === 'sahte') === this.a.sahte && x.kip !== 'asio');
     const l = [...w, ...y.aygitlar.filter(x => x.kip === 'asio' && x.id.startsWith('sahte:') === this.a.sahte)];
@@ -153,25 +161,35 @@ export class Ses {
 
   get girisAdi(): string | null { return this.secilen('giris')?.ad ?? null; }
 
-  private async yonAc(y: Yon, ac: (b: AygitBilgisi) => Promise<string | null>, yok: string): Promise<string | null> {
-    const no = this.secim[y], b = this.secilen(y), once = this.yon[y];
-    this.yon[y] = { ...bosYon(null, true), koptu: once.koptu, deneme: once.deneme };
-    this.duyur();
-    const h = b ? await ac(b) : yok;
+  private yokMetni(y: Yon): string {
+    if (y === 'cikis') return this.durum.cikislar.length ? 'Seçili kulaklık bulunamadı. Takınca kendiliğinden bağlanır.' : 'Kulaklık ya da hoparlör bulunamadı. Takınca kendiliğinden bağlanır.';
+    return this.durum.girisler.length ? 'Seçili mikrofon bulunamadı. Takınca kendiliğinden bağlanır.' : 'Mikrofon bulunamadı. Takınca kendiliğinden bağlanır.';
+  }
+  private async yonAc(y: Yon, ac: (b: AygitBilgisi) => Promise<string | null>): Promise<string | null> {
+    const no = this.secim[y], b = this.secilen(y), once = this.yon[y], sessiz = this.hizmetYok[y] > 0 && !once.aciliyor && once.hata !== null;
+    this.yon[y] = { ...bosYon(sessiz ? once.hata : null, true), koptu: once.koptu, deneme: once.deneme };
+    if (!sessiz) this.duyur();
+    const h = b ? await ac(b) : this.listeHatasi ?? this.yokMetni(y);
     if (no !== this.secim[y]) return h;
+    if (h === null) this.hizmetYok[y] = 0;
     this.yon[y] = h === null ? { ...bosYon(), acik: b!.id } : { ...bosYon(h), koptu: this.yon[y].koptu, deneme: this.yon[y].deneme };
     this.duyur();
-    return h;
+    return this.hataMetni(y);
   }
+  private hizmetKoy(y: Yon, q: { kod?: string | undefined; ileti?: string | undefined }): void {
+    if (q.kod === 'sesHizmeti' && q.ileti) this.bozukMetinler.add(q.ileti);
+    this.hizmetYok[y] = q.kod === 'sesHizmeti' || (this.hizmetYok[y] > 0 && q.kod !== 'izinYok') ? Date.now() : 0;
+  }
+  get girisHizmetHatasi(): string | null { const h = this.yon.giris.hata; return h !== null && this.bozukMetinler.has(h) ? this.hataMetni('giris') : null; }
   private cikisiAc(): Promise<string | null> {
     return this.yonAc('cikis', async b => {
       const boru = randomBytes(16).toString('hex'), sir = randomBytes(32).toString('hex');
       const y = await this.komut({ k: 'cikisAc', id: this.durum.cikis === null ? null : b.id, kip: this.a.sahte ? 'sahte' : 'paylasimli', oran: this.oran, boru, sir });
-      if (!y.tamam) return y.ileti ?? 'Kulaklık açılamadı.';
+      if (!y.tamam) { this.hizmetKoy('cikis', y); return y.ileti ?? 'Kulaklık açılamadı.'; }
       await this.motorHazir;
       this.motorKomut({ t: 'baglan', boru, sir });
       return null;
-    }, this.durum.cikislar.length ? 'Seçili kulaklık bulunamadı. Takınca kendiliğinden bağlanır.' : 'Kulaklık ya da hoparlör bulunamadı. Takınca kendiliğinden bağlanır.');
+    });
   }
   private girisiAc(): Promise<string | null> {
     const anahtar = (b: AygitBilgisi): string => ayarAnahtari(b.kip, this.durum.giris === null ? null : b.id), hedef = this.secilen('giris');
@@ -188,10 +206,11 @@ export class Ses {
         if (y.tamam) { this.aygitlar = ayarKoy(this.aygitlar, anahtar(b), { kanallar }); this.a.yay({ t: 'uyari', duzey: 'uyari', ileti: 'Seçtiğin mikrofon kanalı artık yok. 1. kanal açıldı.' }); }
       }
       if (asio && y.kod !== 'surecOldu' && y.kod !== 'surucuDondu' && y.kod !== 'zamanAsimi') this.supheliKoy(null);
+      if (!y.tamam && no === this.secim.giris) this.hizmetKoy('giris', y);
       if (!y.tamam) return oner(y.kod === 'surecOldu' && asio ? SUPHELI : y.ileti ?? 'Mikrofon açılamadı.');
       if (no === this.secim.giris) { this.durum = { ...this.durum, girisKip: b.kip, girisOran: y.oran ?? this.oran, aygitOrani: y.aygitOrani ?? null, girisKanallar: kanallar, girisKanalSayisi: y.asio?.kanalSayisi ?? (b.kanal || 1), asio: y.asio ?? null }; if (y.asio) this.boyuHatirla(y.asio); }
       return null;
-    }, this.durum.girisler.length ? 'Seçili mikrofon bulunamadı. Takınca kendiliğinden bağlanır.' : 'Mikrofon bulunamadı. Takınca kendiliğinden bağlanır.');
+    });
   }
   private boyuHatirla(b: AsioBilgisi): void {
     const anahtar = ayarAnahtari('asio', this.durum.giris), a = this.aygitlar[anahtar];
@@ -204,6 +223,10 @@ export class Ses {
     return y === 'giris' ? this.girisiAc() : this.cikisiAc();
   }
 
+  private bozukUyar(y: Yon): void {
+    const ileti = this.hataMetni(y);
+    if (this.yon[y].koptu && ileti) this.a.yay({ t: 'uyari', duzey: 'hata', ileti, konu: y });
+  }
   private async yokla(): Promise<void> {
     if (this.yoklaniyor || !this.acikMi || this.kapaniyor || this.c || this.aygitOlayi) return;
     if (!this.haber && this.yon.giris.acik !== null && this.yon.cikis.acik !== null && ++this.tur % 2) return;
@@ -218,10 +241,12 @@ export class Ses {
           const d = this.yon[y], b = this.secilen(y);
           if (this.c || this.aygitOlayi || d.aciliyor) return;
           if (degisti) d.deneme = EN_COK_DENEME;
-          const geldi = d.acik === null && b !== null && d.deneme > 0, degisen = d.acik !== null && (y === 'giris' ? this.durum.giris : this.durum.cikis) === null && b !== null && b.id !== d.acik;
+          if (d.acik === null && b === null && (this.listeHatasi !== null ? d.hata !== this.listeHatasi : d.hata !== null && this.bozukMetinler.has(d.hata))) { d.hata = this.listeHatasi ?? this.yokMetni(y); this.duyur(); this.bozukUyar(y); }
+          const geldi = d.acik === null && b !== null && (d.deneme > 0 || (this.hizmetYok[y] > 0 && Date.now() - this.hizmetYok[y] >= HIZMET_ARA_MS)), degisen = d.acik !== null && (y === 'giris' ? this.durum.giris : this.durum.cikis) === null && b !== null && b.id !== d.acik;
           if ((!geldi && !degisen) || (y === 'giris' && this.asioBekler)) continue;
           d.deneme = Math.max(0, d.deneme - 1);
-          if (await this.yenidenAc(y) === null) this.a.yay({ t: 'uyari', duzey: 'bilgi', ileti: `${y === 'giris' ? 'Mikrofon' : 'Kulaklık'} bağlandı: ${b!.ad}` });
+          const hata = d.hata;
+          if (await this.yenidenAc(y) !== null) { if (this.yon[y].hata !== hata) this.bozukUyar(y); } else this.a.yay({ t: 'uyari', duzey: 'bilgi', ileti: `${y === 'giris' ? 'Mikrofon' : 'Kulaklık'} bağlandı: ${b!.ad}` });
         }
       });
     } catch (e) { console.error('Aygıtlar yoklanamadı:', e); } finally { this.yoklaniyor = false; }
@@ -277,6 +302,7 @@ export class Ses {
       if (y === 'giris') this.supheli = null;
       this.tercihYolla();
       if (!this.acikMi) return this.duyur();
+      this.hizmetYok[y] = 0;
       const h = await this.yenidenAc(y);
       if (h && no === this.secim[y]) throw new KullaniciHatasi(kod, h);
     });
@@ -360,7 +386,7 @@ export class Ses {
     const s = this.aygit;
     if (!s || !this.motor) throw new KullaniciHatasi('sesYok', this.durum.hata ?? 'Ses aygıtı hazır değil.');
     const ck = this.yon.cikis;
-    if (ck.acik === null) throw new KullaniciHatasi(ck.aciliyor ? 'aciliyor' : 'cikisYok', ck.aciliyor ? 'Kulaklık açılıyor, birazdan yeniden dene.' : ck.hata ?? 'Ses çıkışı açık değil.');
+    if (ck.acik === null) throw ck.aciliyor && !ck.hata ? new KullaniciHatasi('aciliyor', 'Kulaklık açılıyor, birazdan yeniden dene.') : new KullaniciHatasi('cikisYok', this.hataMetni('cikis') ?? 'Ses çıkışı açık değil.');
     const nesil = ++this.nesil;
     this.c = { nesil, dongu: null, sonu: null, duyulan: ek.konum, basladi: false, kayit: false, aclik: 0, hiz: 1, tarama: false, ...ek };
     this.motorKomut({ t: 'dur' });
@@ -420,9 +446,10 @@ export class Ses {
         break;
       }
       case 'koptu': {
-        const asio = o.yon === 'giris' && this.asioSecili, ileti = asio ? o.ileti || 'ASIO sürücüsünden ses gelmiyor.' : o.yon === 'cikis' ? 'Kulaklık bağlantısı koptu. Takınca kendiliğinden bağlanır.' : 'Mikrofon bağlantısı koptu. Takınca kendiliğinden bağlanır.';
+        const asio = o.yon === 'giris' && this.asioSecili, hizmet = o.kod === 'sesHizmeti', ileti = hizmet ? o.ileti : asio ? o.ileti || 'ASIO sürücüsünden ses gelmiyor.' : o.yon === 'cikis' ? 'Kulaklık bağlantısı koptu. Takınca kendiliğinden bağlanır.' : 'Mikrofon bağlantısı koptu. Takınca kendiliğinden bağlanır.';
         if (o.yon === 'cikis') this.dur(); else this.durum = { ...this.durum, ...GIRIS_YOK, windowsOner: asio };
         if (!this.yon[o.yon].aciliyor) this.yon[o.yon] = { ...bosYon(ileti), koptu: true, deneme: EN_COK_DENEME };
+        this.hizmetYok[o.yon] = 0; this.hizmetKoy(o.yon, o);
         this.duyur();
         this.a.yay({ t: 'uyari', duzey: 'hata', ileti, konu: o.yon });
         void this.sirala(async () => { if (await this.listele()) this.duyur(); });
