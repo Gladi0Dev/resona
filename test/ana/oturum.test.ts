@@ -24,3 +24,8 @@ test('boş proje silinir; içinde kayıt, medya ya da yabancı dosya varsa dokun
     expect(bosProjeyiSil(b.klasor), y).toBe(false); expect(fs.existsSync(d)).toBe(true);
   }
 });
+test('MP4 olmayan video eklenince önce dönüştürmek gerektiği söylenir', async () => {
+  const o = kur('a'), y = (ad: string): string => { const d = path.join(kok, ad); fs.writeFileSync(d, Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 5, 6, 7, 8])); return d; };
+  for (const [ad, tur] of [['f.mkv', null], ['f.AVI', null], ['f.webm', 'video'], ['f.wmv', 'ses']] as const) await expect(o.ekle(y(ad), tur), ad).rejects.toThrow(`“${ad}” bu hâliyle açılmaz. Önce MP4’e (H.264) dönüştür`);
+  await expect(o.ekle(y('f.mov'), null)).rejects.toThrow(/Adı \.mov/); await expect(o.ekle(y('f.txt'), null)).rejects.toThrow(/dosya türü/); expect(o.proje.medya).toHaveLength(0); await o.kapat();
+});

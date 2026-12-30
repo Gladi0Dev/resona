@@ -17,7 +17,7 @@ export function tekDosyaIletisi(dosya: string): string | null {
 
 export function projeYeri(dosya: unknown): { klasor: string; ad: string } | { ileti: string } {
   if (typeof dosya !== 'string' || dosya.length > EN_UZUN) return { ileti: 'Bu dosya açılamıyor.' };
-  if (/^\\\\[^?.\\]/.test(dosya)) return { ileti: 'Ağdaki proje çift tıklayınca açılmaz. Klasörünü bu bilgisayara kopyalayıp oradan aç.' };
+  if (/^\\\\[^?.\\]/.test(dosya)) return { ileti: 'Ağdaki proje doğrudan açılmaz. Klasörünü bu bilgisayara kopyalayıp oradan aç.' };
   if (!YEREL.test(dosya)) return { ileti: 'Bu dosya açılamıyor.' };
   const ad = path.basename(dosya), klasor = path.dirname(dosya), kisa = kisaAd(dosya);
   if (!projeDosyasiMi(ad)) return { ileti: `“${kisa}” bir Resona projesi değil.` };

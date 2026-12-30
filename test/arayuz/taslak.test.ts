@@ -37,3 +37,16 @@ it('dosya penceresi açıkken başka proje istenirse yazılan metin önce kayded
   kopru['istenenProje'] = async () => { gordu = p.replikler[0]!.metin; return T; }; kopru['dosyaEkle'] = () => new Promise(c => { birak = () => c({ tamam: false, kod: 'vazgecildi', ileti: '' }); });
   D.duzenlemeAc(r(0)); D.taslakKoy({ metin: 'Yazdığım' }); const ek = D.dosyaEkle('ses'); D.olayIsle({ t: 'projeIstendi' }); await bekle(); birak(); await ek; expect(gordu).toBe('Yazdığım');
 });
+it('kapanırken süren işlem bitmeden hazır denmez', async () => {
+  const sira: string[] = [], asil = kopru['uygula'] as (i: Islem) => Promise<unknown>; let birak = (): void => {};
+  kopru['uygula'] = async (i: Islem) => { await new Promise<void>(c => { birak = c; }); sira.push('uygulandı'); return asil(i); }; kopru['kapanisHazir'] = async () => { sira.push('hazır'); return T; };
+  try { const is = D.islemUygula(srt('Başka')); D.olayIsle({ t: 'kapaniyor' }); await bekle(); expect(sira).toEqual([]); birak(); await is; await bekle(); expect(sira).toEqual(['uygulandı', 'hazır']); } finally { kopru['uygula'] = asil; }
+});
+it('dosya hatası bir sonraki eklemede kalkar, aynı bıraktaki ötekinin hatası ve başka uyarılar kalır', async () => {
+  const dosya = (...l: string[]): File[] => l.map(name => ({ name }) as File), iletiler = (): string[] => D.useArayuz.getState().uyarilar.map(u => u.ileti);
+  kopru['birakilan'] = async (d: File) => /kötü/.test(d.name) ? { tamam: false, kod: 'tur', ileti: d.name } : T; kopru['dosyaEkle'] = async () => T;
+  D.uyar('uyari', 'başka'); await D.dosyalariBirak(dosya('kötü 1', 'iyi', 'kötü 2')); expect(iletiler()).toEqual(['başka', 'kötü 1', 'kötü 2']);
+  await D.dosyalariBirak(dosya('iyi')); expect(iletiler()).toEqual(['başka']);
+  await D.dosyalariBirak(dosya('kötü 3')); await D.dosyaEkle('srt'); expect(iletiler()).toEqual(['başka']);
+  const ilk = D.dosyalariBirak(dosya('kötü 4', 'iyi')); await new Promise<void>(c => { const b = D.useArayuz.subscribe(() => { if (iletiler().includes('kötü 4')) { b(); c(); } }); }); await Promise.all([ilk, D.dosyalariBirak(dosya('iyi'))]); expect(iletiler()).toEqual(['başka', 'kötü 4']);
+});

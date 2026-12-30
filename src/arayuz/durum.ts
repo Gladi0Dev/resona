@@ -17,7 +17,7 @@ export type Ekran = 'kayit' | 'duzelt' | 'guzel';
 export type PanelAdi = 'replikler' | 'giris' | 'alimlar' | 'ozellikler';
 export type PanelHali = 'acik' | 'ince' | 'gizli';
 export interface Eylem { ad: string; ipucu?: string; yap: () => void }
-export interface Uyari { no: number; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; eylemler: Eylem[]; konu?: 'giris' | 'cikis' | 'aygit' | 'alim' | 'kayit' | 'tasima' | undefined }
+export interface Uyari { no: number; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; eylemler: Eylem[]; konu?: 'giris' | 'cikis' | 'aygit' | 'alim' | 'kayit' | 'tasima' | 'dosya' | undefined }
 export type KayitDurumu = 'yok' | 'geriSayim' | 'kayitta' | 'bitiyor';
 export interface SurenKayit { durum: KayitDurumu; kalanSn: number; replik: Kimlik | null; iz: Kimlik | null; izAdi: string; bas: number }
 const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null, izAdi: '', bas: 0 };
@@ -151,10 +151,11 @@ export async function yeniDublaj(ad: string, sonra: File | 'sec' | null, kalan: 
   if (proje()) await dosyalariBirak(kalan);
 }
 export const projeAc = (kimlik: string | null): Promise<void> => mesgulken('Proje açılıyor', async () => { koy({ uyarilar: [] }); await cagir(kopru().projeAc(kimlik)); });
+export const projeBirak = (dosya: File): Promise<void> => mesgulken('Proje açılıyor', async () => { koy({ uyarilar: [] }); await cagir(kopru().birakilanProje(dosya)); });
 async function istenenProjeyiAc(): Promise<void> {
   const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };
   if (kayitta()) return ac();
-  if (!(await taslagiYaz())) return;
+  if (!(await yaziyiBitir())) return;
   if (al().mesgul) return ac();
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
@@ -167,10 +168,12 @@ export async function projeKapat(): Promise<void> {
   await cagir(kopru().projeKapat());
 }
 const EKLENIYOR = { video: 'Video ekleniyor', ses: 'Ses ekleniyor', srt: 'Replikler okunuyor' };
-export const dosyaEkle = (tur: 'video' | 'ses' | 'srt'): Promise<void> => mesgulken(EKLENIYOR[tur], async () => { await cagir(kopru().dosyaEkle(tur)); });
+const dosyaUyarisiSil = (): void => { if (al().mesgul === null && al().uyarilar.some(u => u.konu === 'dosya')) koy(s => ({ uyarilar: s.uyarilar.filter(u => u.konu !== 'dosya') })); };
+export const dosyaEkle = (tur: 'video' | 'ses' | 'srt'): Promise<void> => { dosyaUyarisiSil(); return mesgulken(EKLENIYOR[tur], async () => { await cagir(kopru().dosyaEkle(tur), 'dosya'); }); };
 export async function dosyalariBirak(dosyalar: File[], yeniIz = false): Promise<void> {
   if (kayitta()) return void uyar('bilgi', 'Kayıt sürerken dosya eklenmez. Önce kaydı durdur.');
-  for (const d of dosyalar) await mesgulken(`${d.name} ekleniyor`, () => cagir(kopru().birakilan(d, yeniIz)));
+  dosyaUyarisiSil();
+  for (const d of dosyalar) await mesgulken(`${d.name} ekleniyor`, () => cagir(kopru().birakilan(d, yeniIz), 'dosya'));
 }
 export const noktaKoy = async (): Promise<void> => {
   if (!(await taslagiYaz())) return;
@@ -186,7 +189,8 @@ export async function noktayaDon(kimlik: string, ad: string): Promise<boolean> {
   return true;
 }
 
-let bekleyen = 0, temizle = false;
+let bekleyen = 0, temizle = false, sonIslem: Promise<unknown> = Promise.resolve();
+export const islemBekliyor = (): boolean => bekleyen > 0 || temizle;
 const soruKapat = (): void => { if (al().uyarilar.some(u => u.konu === 'alim')) koy(s => ({ uyarilar: s.uyarilar.filter(u => u.konu !== 'alim') })); };
 export async function islemUygula(islem: Islem | null): Promise<boolean> {
   const p = proje();
@@ -197,7 +201,9 @@ export async function islemUygula(islem: Islem | null): Promise<boolean> {
   const surum = al().durum?.surum;
   bekleyen++;
   koy({ onizleme: uygula(p, islem, 'ileri') });
-  const oldu = await basardi(kopru().uygula(islem));
+  const is = basardi(kopru().uygula(islem));
+  sonIslem = Promise.all([sonIslem, is]);
+  const oldu = await is;
   if (--bekleyen === 0) { if (!oldu || al().durum?.surum !== surum) koy({ onizleme: null }); else temizle = true; }
   return oldu;
 }
@@ -217,6 +223,12 @@ export async function taslagiYaz(): Promise<boolean> {
   if (!i || await islemUygula(i)) return true;
   if (al().duzenlenen === null && proje()?.replikler.some(x => x.id === t.replik) && !kayitta()) koy({ ekran: 'kayit', replik: t.replik, duzenlenen: t });
   return false;
+}
+async function yaziyiBitir(): Promise<boolean> {
+  (globalThis.document?.activeElement as HTMLElement | null | undefined)?.blur();
+  const oldu = await taslagiYaz();
+  await sonIslem;
+  return oldu;
 }
 export const geriAl = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.geriAd) await cagir(kopru().geriAl()); };
 export const yinele = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.yineleAd) await cagir(kopru().yinele()); };
@@ -470,7 +482,7 @@ export function olayIsle(o: KopruOlay): void {
       return;
     }
     case 'projeIstendi': return void istenenProjeyiAc();
-    case 'kapaniyor': return void taslagiYaz().then(() => kopru().kapanisHazir()).catch(h => console.error(h));
+    case 'kapaniyor': return void yaziyiBitir().then(() => kopru().kapanisHazir()).catch(h => console.error(h));
     case 'uyari':
       if (kayitta() && o.ileti.startsWith('Mikrofon bağlantısı koptu')) return;
       return uyar(o.duzey, o.ileti, o.oneri === 'kayitlariTasi' ? { ad: 'Kayıtları da taşı', ipucu: 'Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir', yap: () => {
@@ -561,7 +573,7 @@ function kayitIsle(o: Extract<KopruOlay, { t: 'kayit' }>): void {
       kayitKapandi(serbest && alim ? r?.cikis ?? konumSimdi() : s.kayit.bas);
       const klip = p && alim ? p.klipler.find(k => k.kaynak.tur === 'belge' && k.kaynak.belge === alim.belge) : undefined, iz = p?.izler.find(z => z.id === klip?.iz);
       if (alim) koy({ sonKayit: r?.id ?? null });
-      if (o.durum === 'hata') uyar('hata', o.ileti ?? 'Kayıt yarıda kaldı. O ana kadarki ses saklandı.');
+      if (o.durum === 'hata') uyar('hata', o.ileti ?? 'Kayıt yarıda kaldı. O ana kadarki ses saklandı.', undefined, alim ? 'kayit' : undefined);
       else if (o.ileti) uyar('uyari', o.ileti, undefined, 'kayit');
       if (r && p && alim) kaydedildi(p, r, alim.id, klip, iz?.ad);
     }

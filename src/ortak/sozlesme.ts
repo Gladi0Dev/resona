@@ -156,7 +156,7 @@ export interface KopruApi {
   sonProjeler(): Promise<ProjeOzeti[]>;
   yeniProje(ad: string, video?: File | 'sec' | null): Promise<Sonuc>;
   projeAc(kimlik: string | null): Promise<Sonuc>;
-  istenenProje(): Promise<Sonuc>;
+  istenenProje(): Promise<Sonuc>; birakilanProje(dosya: File): Promise<Sonuc>;
   projeKapat(): Promise<Sonuc>; kapanisHazir(): Promise<Sonuc>;
   surum(): Promise<string>;
   kaynakAc(ne: 'kod' | 'lisans'): Promise<Sonuc>;

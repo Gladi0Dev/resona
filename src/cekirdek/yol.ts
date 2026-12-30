@@ -15,6 +15,9 @@ export function dosyaAdi(ad: string): string {
   return !t || AYGIT.test(t.split('.')[0]!.trim()) ? 'Proje' : t;
 }
 
+export const donusecekVideo = (ad: string): boolean => /\.(mkv|avi|webm|wmv|flv|mpe?g|m2?ts|mts|ogv|vob|divx)$/i.test(ad);
+export const donusturIletisi = (ad: string): string => `“${ad.length > 80 ? `${ad.slice(0, 80)}…` : ad}” bu hâliyle açılmaz. Önce MP4’e (H.264) dönüştür, sonra ekle.`;
+
 export const ESKI_KILIT = 'dublor.kilit';
 export const projeDosyasiMi = (ad: string): boolean => /\.(resona|dublor)$/i.test(ad);
 export const eskiAdlar = (metin: string): string => metin.replace(/(?<!\\)"dublor(-proje|\.(?:kayit|srtMetni|ayri))"/g, '"resona$1"');
