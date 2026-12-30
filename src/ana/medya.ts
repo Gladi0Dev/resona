@@ -142,7 +142,7 @@ function mp4Codec(iz: Mp4Izi): { codec: string; tanim: Uint8Array | null } | nul
   if ((iz.kod === 'mp4a' && (iz.nesneTuru === 0x6b || iz.nesneTuru === 0x69)) || iz.kod === '.mp3') return { codec: 'mp3', tanim: null };
   if (iz.kod === 'Opus' && iz.tanim && iz.tanim.length >= 11) {
     const s = iz.tanim, d = new DataView(s.buffer, s.byteOffset, s.byteLength), h = new Uint8Array(8 + s.length), y = new DataView(h.buffer);
-    h.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, s[1]!]); y.setUint16(10, d.getUint16(2), true); y.setUint32(12, d.getUint32(4), true); y.setUint16(16, d.getUint16(8), true); h.set(s.subarray(10), 18);
+    h.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, s[1]!]); y.setUint32(12, d.getUint32(4), true); y.setUint16(16, d.getUint16(8), true); h.set(s.subarray(10), 18);
     return { codec: 'opus', tanim: h };
   }
   if (iz.kod === 'fLaC' && iz.tanim) { const h = new Uint8Array(4 + iz.tanim.length - 4); h.set([0x66, 0x4c, 0x61, 0x43]); h.set(iz.tanim.subarray(4), 4); return { codec: 'flac', tanim: h }; }

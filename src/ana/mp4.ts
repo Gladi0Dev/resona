@@ -6,6 +6,7 @@ export interface Mp4Izi {
   no: number; tur: 'video' | 'ses' | 'diger'; kod: string;
   zaman: number;
   sure: number;
+  gorunenSon: number;
   sunumBas: number;
   sunumSure: number | null;
   cokParca: boolean;
@@ -19,8 +20,9 @@ export interface Pcm { bit: 16 | 24 | 32 | 64; kayan: boolean; kucuk: boolean }
 export interface Mp4 { izler: Mp4Izi[]; zaman: number; sureSn: number; parcali: boolean; yarim: boolean }
 export class Mp4Hatasi extends Error {}
 
+const gorunenBoy = (iz: Mp4Izi): number => iz.tur === 'video' ? iz.gorunenSon > iz.sunumBas ? iz.gorunenSon - iz.sunumBas : iz.sure : Math.max(0, iz.sure - iz.sunumBas);
 export function sunumSn(iz: Mp4Izi): number {
-  const tam = iz.tur === 'ses' ? Math.max(0, iz.sure - iz.sunumBas) : iz.sure;
+  const tam = gorunenBoy(iz);
   return iz.gecikmeSn + (iz.sunumSure === null ? tam : Math.min(tam, iz.sunumSure)) / iz.zaman;
 }
 
@@ -134,7 +136,7 @@ export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
     if (!tkhd || !mdhd || !hdlr || !stbl) continue;
     const iz: Mp4Izi = {
       no: m.u32(tkhd.bas + (m.b[tkhd.bas] === 1 ? 20 : 12)), tur: 'diger', kod: '', zaman: m.u32(mdhd.bas + (m.b[mdhd.bas] === 1 ? 20 : 12)),
-      sure: 0, sunumBas: 0, sunumSure: null, cokParca: false, gecikmeSn: 0, en: 0, boy: 0, kareSayisi: 0, hiz: null, oran: 0, kanal: 0, tanim: null, nesneTuru: 0, pcm: null, paketler: [],
+      sure: 0, gorunenSon: 0, sunumBas: 0, sunumSure: null, cokParca: false, gecikmeSn: 0, en: 0, boy: 0, kareSayisi: 0, hiz: null, oran: 0, kanal: 0, tanim: null, nesneTuru: 0, pcm: null, paketler: [],
     };
     if (!iz.zaman) continue;
     const isleyici = ad4(m.b, hdlr.bas + 8);
@@ -177,6 +179,7 @@ export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
       sayac.ekle(iz.pcm ? 1 : adet + 1);
       sureler.set(s, (sureler.get(s) ?? 0) + adet); sureListe.push([adet, s]); iz.kareSayisi += adet; iz.sure += adet * s;
     }
+    if (iz.tur === 'video') iz.gorunenSon = sonAn(m, m.bul(stbl, 'ctts'), sureListe, sayac);
     const stsz = m.bul(stbl, 'stsz'), stsc = m.bul(stbl, 'stsc'), stco = m.bul(stbl, 'stco'), co64 = m.bul(stbl, 'co64'), yerK = stco ?? co64;
     const trex = trexler.find(k => m.u32(k.bas + 4) === iz.no), v0 = trex ? [m.u32(trex.bas + 12), m.u32(trex.bas + 16)] as const : [0, 0] as const;
     if (iz.pcm?.bit === 32 && !iz.pcm.kayan) {
@@ -209,13 +212,25 @@ export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
       }
     }
     for (const t of parca.get(iz.no) ?? []) if (!parcaEkle(v0, t, iz, blok, sureler, dosyaBoyu, sayac)) { yarim = true; break; }
-    if (iz.sunumSure !== null && Math.abs(iz.sure - iz.sunumBas - iz.sunumSure) <= 2 * iz.zaman / (zaman || 1000)) iz.sunumSure = null;
+    if (iz.sunumSure !== null && Math.abs(gorunenBoy(iz) - iz.sunumSure) <= 2 * iz.zaman / (zaman || 1000)) iz.sunumSure = null;
     if (iz.tur === 'video') iz.hiz = kareHizi(sureler, iz.zaman, iz.kareSayisi);
     izler.push(iz);
   }
   return { izler, zaman, sureSn: Math.max(0, ...izler.filter(i => i.tur !== 'diger').map(sunumSn)), parcali: moof.length > 0, yarim };
 }
 
+function sonAn(m: Dilim, ctts: Kutu | null, sureler: readonly [number, number][], sayac: Sayac): number {
+  const n = ctts ? Math.min(m.u32(ctts.bas + 4), Math.floor((ctts.son - ctts.bas - 8) / 8)) : 0;
+  let son = 0, an = 0, i = -1, kalan = 0, kay = 0;
+  sayac.ekle(n);
+  for (const [adet, sure] of sureler) for (let k = 0; k < adet;) {
+    while (!kalan && i + 1 < n) { kalan = m.u32(ctts!.bas + 8 + ++i * 8); kay = m.d.getInt32(ctts!.bas + 12 + i * 8); }
+    const x = kalan ? Math.min(kalan, adet - k) : adet - k;
+    if (kalan) kalan -= x; else kay = 0;
+    k += x; an += x * sure; son = Math.max(son, an + kay);
+  }
+  return son;
+}
 function pcmBul(m: Dilim, g: Kutu, qt: number, ic: Kutu[], wave: Kutu | undefined): Pcm | null {
   const ad = g.ad, bit = (n: number): 16 | 24 | 32 | 64 | null => n === 16 || n === 24 || n === 32 || n === 64 ? n : null;
   if (ad === 'lpcm' && qt === 2 && g.bas + 64 <= g.son) { const b = bit(m.u32(g.bas + 48)), f = m.u32(g.bas + 52), kayan = (f & 1) !== 0; return b && (kayan || b !== 64) && (!kayan || b >= 32) ? { bit: b, kayan, kucuk: !(f & 2) } : null; }
@@ -273,13 +288,13 @@ function parcaEkle(v: readonly [number, number], traf: Traf, iz: Mp4Izi, blok: n
     }
     sayac.ekle(n + 1);
     for (let i = 0; i < n; i++) {
-      let sure = sure0, boy = boy0;
+      let sure = sure0, boy = boy0, kay = 0;
       if (b & 0x100) { sure = d.u32(q); q += 4; }
       if (b & 0x200) { boy = d.u32(q); q += 4; }
       if (b & 0x400) q += 4;
-      if (b & 0x800) q += 4;
+      if (b & 0x800) { kay = d.d.getInt32(q); q += 4; }
       if (yer + boy > dosyaBoyu) return false;
-      sureler.set(sure, (sureler.get(sure) ?? 0) + 1); iz.kareSayisi++; iz.sure += sure;
+      sureler.set(sure, (sureler.get(sure) ?? 0) + 1); iz.kareSayisi++; iz.sure += sure; iz.gorunenSon = Math.max(iz.gorunenSon, iz.sure + kay);
       if (iz.tur === 'ses') iz.paketler.push({ konum: yer, boy, sure });
       yer += boy;
     }
