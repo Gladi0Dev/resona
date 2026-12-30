@@ -492,13 +492,19 @@ export function kayitUyarilari(p: Proje, i: Islem): string[] {
   const c: string[] = [], s = uygula(p, i, 'ileri');
   for (const d of i.ileri) if (d.tablo === 'klipler' && d.alan === undefined && d.deger !== null) {
     const k = d.deger as Klip, belge = k.kaynak.tur === 'belge' ? k.kaynak.belge : null, a = s.alimlar.find(x => x.belge === belge), b = belge && bul(s.belgeler, belge), yer = a && b && alimYeri(s, a, b, alimKonumu(s, a));
-    if (yer && yer.icerikBas === k.icerikBas && yer.uzunluk > k.uzunluk) c.push(`Klip, aynı izdeki sonraki kaydı örtmesin diye ${((yer.uzunluk - k.uzunluk) / p.oran).toFixed(1).replace('.', ',')} sn erken bitirildi. Kaydın tamamı duruyor; klibin sonunu çekince açılır.`);
+    const r = a && bul(s.replikler, a.replik ?? ''), ad = !r ? 'Kayıt' : metinsizMi(r) ? replikAdi(s, r) : `${r.no} · ${bul(s.karakterler, r.karakter)?.ad ?? BELIRSIZ}`;
+    if (yer && yer.icerikBas === k.icerikBas && yer.uzunluk > k.uzunluk) c.push(`${ad}, aynı izdeki sonraki kaydı örtmesin diye ${((yer.uzunluk - k.uzunluk) / p.oran).toFixed(1).replace('.', ',')} sn erken bitirildi. Kaydın tamamı duruyor; klibin sonunu çekince açılır.`);
   }
   return c;
 }
+const klibinRepligi = (p: Proje, k: Klip): Replik | undefined => { const { kaynak } = k; return bul(p.replikler, (kaynak.tur === 'comp' ? kaynak.replik : p.alimlar.find(a => a.belge === kaynak.belge)?.replik) ?? ''); };
 export function ortulenler(p: Proje, k: Klip): Klip[] {
-  const sira = p.klipler.findIndex(x => x.id === k.id), son = k.bas + k.uzunluk, girisi = (x: Klip): Ornek => bul(p.replikler, (x.kaynak.tur === 'comp' ? x.kaynak.replik : p.alimlar.find(a => a.belge === (x.kaynak as { belge: Kimlik }).belge)?.replik) ?? '')?.giris ?? -Infinity;
-  return k.sustur ? [] : p.klipler.filter((x, i) => x.iz === k.iz && x.id !== k.id && !x.sustur && (x.kat < k.kat || (x.kat === k.kat && i < sira)) && x.bas < son && x.bas + x.uzunluk > k.bas && !(x.bas > k.bas && son <= girisi(x)));
+  const sira = p.klipler.findIndex(x => x.id === k.id), son = k.bas + k.uzunluk;
+  return k.sustur ? [] : p.klipler.filter((x, i) => x.iz === k.iz && x.id !== k.id && !x.sustur && (x.kat < k.kat || (x.kat === k.kat && i < sira)) && x.bas < son && x.bas + x.uzunluk > k.bas && !(x.bas > k.bas && son <= (klibinRepligi(p, x)?.giris ?? -Infinity)));
+}
+export function altindakiEskiler(p: Proje, k: Klip): Klip[] {
+  const r = klibinRepligi(p, k), kuyruk = (x: Klip): boolean => { const q = klibinRepligi(p, x); return !!q && !!r && q.id !== r.id && x.bas < q.cikis && q.cikis <= k.bas; };
+  return ortulenler(p, k).filter(x => !kuyruk(x));
 }
 export function alimGorunumu(p: Proje, a: Alim): Klip | null {
   const b = bul(p.belgeler, a.belge), yer = b && alimYeri(p, a, b, alimKonumu(p, a));

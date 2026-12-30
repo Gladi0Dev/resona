@@ -91,11 +91,18 @@ test('B04, B09: yeniden kayıt sonraki repliğin klibini örtmez, söylenir, son
   p = kaydet(kaydet(p, r1, 2, 1), r2, 3.356, 2); const sonraki = p.klipler[1]!;
   const i = kayitI(p, r1, 1.5, 2.616), s = uygula(p, i), k = klibi(s, s.alimlar[2]!);
   expect(k.bas + k.uzunluk).toBe(sonraki.bas); expect(s.klipler).toContainEqual(sonraki); expect(s.alimlar[2]!.dosyaBoy).toBe(Math.round(2.616 * SN));
-  expect(I.kayitUyarilari(p, i)).toEqual([expect.stringContaining('0,8 sn erken bitirildi')]);
+  expect(I.kayitUyarilari(p, i)).toEqual([expect.stringMatching(/^1 · Ayşe, .*0,8 sn erken bitirildi/)]);
   expect(uygula(s, I.klipKirp(s, k.id, 'son', 1e9)).klipler.find(x => x.id === k.id)!.uzunluk).toBe(Math.round(2.616 * SN));
   const t = kaydet(s, r1, 2, 1), u = uygula(t, I.alimSec(t, r1, t.alimlar[2]!.id)); expect(klibi(u, u.alimlar[2]!)).toEqual(k);
   const b = uygula(p, I.izEkle(p, 'b')), c = uygula(b, I.klipTasi(b, [sonraki.id], 0, b.izler.at(-1)!.id)); expect(kaydet(c, r1, 1.5, 2.616).klipler.at(-1)!.uzunluk).toBe(Math.round(2.616 * SN));
   let q = srt(bosProje('x', 48000), satir(1, 2, 3, 'bir'), satir(2, 3.2, 5, 'iki')); q = kaydet(q, q.replikler[1]!.id, 2.7, 3); const j = kayitI(q, q.replikler[0]!.id, 2, 3), w = uygula(q, j).klipler.at(-1)!; expect(w.bas + w.uzunluk).toBe(3 * SN); expect(I.kayitUyarilari(q, j)).toHaveLength(1);
+});
+test('önceki repliğin kuyruğu eski kayıt sayılmaz; üst üste konuşma ve serbest kayıt sayılır', () => {
+  let p = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir'), satir(2, 4.2, 6, 'iki')); const [r1, r2] = p.replikler.map(r => r.id) as [string, string];
+  p = kaydet(kaydet(p, r1, 1.5, 3.3), r2, 4.2, 2); const [a, b] = p.klipler as [Klip, Klip];
+  expect(I.ortulenler(p, b)).toEqual([a]); expect(I.altindakiEskiler(p, b)).toEqual([]);
+  let q = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir'), satir(2, 3.5, 6, 'iki')); q = kaydet(kaydet(q, q.replikler[0]!.id, 1.5, 3.3), q.replikler[1]!.id, 3.5, 2); expect(I.altindakiEskiler(q, q.klipler[1]!)).toEqual([q.klipler[0]]);
+  const s = kaydet(kaydet(bosProje('x', 48000), null, 1, 4), null, 3, 4); expect(I.altindakiEskiler(s, s.klipler[1]!)).toEqual([s.klipler[0]]);
 });
 test('B28, B38, B62: SRT geri alınınca tekrar sahipsiz görünür, yeri bilinir, yeni repliğe bağlanır', () => {
   const p0 = bosProje('x', 48000), l = [satir(1, 2, 3, 'bir'), satir(2, 10, 11, 'iki')], is = I.srtEkle(p0, l)!, p1 = I.uygula(p0, is, 'ileri'), ik = kayitI(p1, p1.replikler[0]!.id, 1.5, 2), p2 = I.uygula(p1, ik, 'ileri');

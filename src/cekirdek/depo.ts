@@ -174,10 +174,10 @@ export class Depo {
     try {
       for (const k of ICERIK) fs.mkdirSync(d.yol(k), { recursive: true });
       d.kilitle();
-      if (d.salt !== null) throw new Error('klasöre yazma izni yok');
+      if (d.salt !== null) throw Object.assign(new Error('klasöre yazma izni yok'), { code: 'EACCES' });
       d.proje = d.acilis = bosProje(ad, oran);
       d.nesilYaz();
-    } catch (h) { d.birak(); throw h instanceof DepoHatasi ? h : new DepoHatasi('yazilamadi', `Proje oluşturulamadı: ${ileti(h)}`); }
+    } catch (h) { d.birak(); throw h instanceof DepoHatasi || (h as NodeJS.ErrnoException).code ? h : new DepoHatasi('yazilamadi', `Proje oluşturulamadı: ${ileti(h)}`); }
     return d;
   }
 
@@ -427,9 +427,11 @@ export class Depo {
     this.noktaN = this.n;
     return true;
   }
-  nokta(ad: string): void {
+  nokta(ad: string): boolean {
     this.yazilabilir();
+    if (this.n === this.nesilN && noktaOku(this.klasor).noktalar.some(x => x.dosya === this.kok)) return false;
     try { if (this.n !== this.nesilN) this.nesilYaz(); this.noktaYaz(ad.trim().slice(0, 200) || 'Nokta', this.kok!); this.noktaMs = Date.now(); this.noktaN = this.n; } catch (h) { throw new DepoHatasi('yazilamadi', `Dönüş noktası yazılamadı: ${ileti(h)}`); }
+    return true;
   }
   noktayaDon(dosya: string): boolean {
     this.yazilabilir();

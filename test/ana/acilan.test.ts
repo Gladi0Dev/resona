@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { istenenDosya, projeYeri } from '../../src/ana/acilan.ts';
+import { istenenDosya, projeYeri, tekDosyaIletisi } from '../../src/ana/acilan.ts';
 
 let k = '';
 beforeEach(() => {
@@ -34,4 +34,8 @@ test('yabancı yollar reddedilir', () => {
   expect(ileti(path.join(k, 'yok.resona'))).toMatch(/bulunamadı/);
   expect(ileti(path.join(k, 'klasor.resona'))).toMatch(/proje dosyası değil/);
   expect(ileti(path.join(k, 'yalniz', 'a.resona'))).toMatch(/tek başına açılmaz/);
+});
+test('tek başına duran proje dosyası ayırt edilir, ağdaki klasör engellenmez', () => {
+  expect(tekDosyaIletisi(path.join(k, 'yalniz', 'a.resona'))).toBe(ileti(path.join(k, 'yalniz', 'a.resona')));
+  expect(tekDosyaIletisi(path.join(k, 'yalniz', 'a.exe'))).toBeNull(); expect(tekDosyaIletisi(path.join(k, 'Ağaç & şemsiye', 'eski.DUBLOR'))).toBeNull();
 });

@@ -139,6 +139,16 @@ test('B33: hazır bırakılmış sabit bağlar üzerinden proje dışındaki dos
   expect(['a', 'b', 'c'].map(a => fs.readFileSync(kurban(a), 'utf8'))).toEqual(once);
   d = Depo.ac(k); expect(d.proje.izler).toHaveLength(2); expect(d.noktalar().map(x => x.ad)).toEqual(['bir', 'iki']); d.kapat();
 });
+test('değişiklik yokken yeni dönüş noktası konmaz, değişince konur; kapatıp açmak değişiklik sayılmaz', () => {
+  const k = yer('noktaTek'); let d = Depo.olustur(k, 'x', 48000);
+  expect(d.nokta('bir')).toBe(true); expect(d.nokta('bir')).toBe(false); expect(d.noktalar()).toHaveLength(1); d.kapat();
+  d = Depo.ac(k); expect(d.nokta('bir')).toBe(false); d.uygula(I.izEkle(d.proje, 'z')!); expect(d.nokta('iki')).toBe(true); expect(d.nokta('iki')).toBe(false);
+  d.geriAl(); expect(d.nokta('üç')).toBe(true); expect(d.noktalar().map(x => x.ad)).toEqual(['bir', 'iki', 'üç']); d.kapat();
+});
+test('proje kurulamayınca sistemin hata kodu kaybolmaz', () => {
+  const kur = vi.spyOn(fs, 'mkdirSync').mockImplementationOnce(() => { throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }); });
+  try { let h: unknown; try { Depo.olustur(yer('kurulmaz'), 'x', 48000); } catch (e) { h = e; } expect(h).toMatchObject({ code: 'EPERM' }); expect(h).not.toBeInstanceOf(DepoHatasi); } finally { kur.mockRestore(); }
+});
 test('B70: yazma izni olmayan klasör salt okunur açılır', () => {
   const k = yer('izinsiz'); Depo.olustur(k, 'x', 48000).kapat();
   const ac_ = vi.spyOn(fs, 'openSync');
