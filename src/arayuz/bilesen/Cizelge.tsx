@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import type { Islem } from '../../ortak/sozlesme.ts';
 import type { Alim, Iz, Kimlik, Klip, Proje } from '../../ortak/proje.ts';
 import { bolunebilir, izDegistir, izEkle, klipBol, klipKirp, klipTasi, klipTasiYeniIze, alimGorunumu, alimSec, ortulenler, replikKlipleri, uygula } from '../../cekirdek/islemler.ts';
-import { alimDinle, boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunenUzunluk, gorunumKoy, imleceGit, imlecKoy, imlecSuruk, imleciGoster, islemUygula, izBoyKoy, izinKaydi, kayitta, klibeOdaklan, konumSimdi, odak, proje, projesi, secimiKaldir, suruk, tepeAdimi, tercihKoy, useArayuz, uyar } from '../durum.ts';
+import { alimDinle, boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunenUzunluk, gorunumKoy, imleceGit, imlecKoy, imlecSuruk, imleciGoster, islemBekliyor, islemUygula, izBoyKoy, izinKaydi, kayitta, klibeOdaklan, konumSimdi, odak, proje, projesi, secimiKaldir, suruk, tepeAdimi, tercihKoy, useArayuz, uyar } from '../durum.ts';
 import { kaydir, kis, ornekte, pikselde, sigdir, yakinlastir } from '../mantik/gorunum.ts';
 import { alimlari, karakteri, kullanilan, replikAdi, repligiCalan, videoKaymasi } from '../mantik/replik.ts';
 import { AkanImlec, CanliDalga, kayitIlki } from '../mantik/serit.ts';
@@ -32,7 +32,7 @@ const IzBasligi = memo(function IzBasligi({ p, z, ust, boy }: { p: Proje; z: Iz;
   return <div className={`izB ${kayitli ? 'kayitli' : ''} ${secili ? 'secili' : ''} ${boy < 74 ? 'alcak' : ''}`} onPointerDown={sec} style={degisken({ '--ust': `${ust}px`, '--boy': `${boy}px`, '--renk': z.renk })}>
     <span className="renkSerit" />
     <div className="ust">
-      {yaz && !kapali ? <input type="text" autoFocus defaultValue={z.ad} maxLength={80} aria-label="İz adı" onFocus={e => e.target.select()} onBlur={e => bitir(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') bitir(e.currentTarget.value); if (e.key === 'Escape') { e.stopPropagation(); yazKoy(false); } }} />
+      {yaz && !kapali ? <input type="text" autoFocus defaultValue={z.ad} maxLength={80} aria-label="İz adı" onFocus={e => e.target.select()} onBlur={e => bitir(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') bitir(e.currentTarget.value); if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); bitir(e.currentTarget.value); } if (e.key === 'Escape') { e.stopPropagation(); yazKoy(false); } }} />
         : <button className="ad kirp" disabled={kapali} title={kapali ? z.ad : `${z.ad}. Çift tık: adını değiştir`} onDoubleClick={() => yazKoy(true)} onKeyDown={e => { if (e.key === 'F2' || e.key === 'Enter') { e.preventDefault(); yazKoy(true); } }}>{z.ad}</button>}
       <button className="harf m" aria-pressed={z.sustur} disabled={kapali} title="Bu izi sustur" aria-label={`${z.ad}: sustur`} onClick={() => degis({ sustur: !z.sustur }, z.sustur ? 'İzin sesini aç' : 'İzi sustur')}><span className="uzunY">Sustur</span><span className="kisaY">M</span></button>
       <button className="harf s" aria-pressed={z.solo} disabled={kapali} title="Yalnız bunu dinle" aria-label={`${z.ad}: solo`} onClick={() => degis({ solo: !z.solo }, 'Solo')}><span className="uzunY">Solo</span><span className="kisaY">S</span></button>
@@ -171,17 +171,18 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   const kesYeri = (x: number, k: Klip): number => { const s = al(), i = Math.round(konumSimdi()); return !s.caliyor && Math.abs(pikselde(s.gorunum, i) - x) < 6 && bolunebilir(k, i) === 'evet' ? i : ornekte(s.gorunum, x); };
 
   const surukle = (): void => {
-    const d = tut.current, { x, y, ctrl } = son.current, s = al();
+    const d = tut.current, { x, y, ctrl } = son.current, s = al(), taze = s.durum?.proje;
     if (!d) return;
     if (d.tur === 'imlec') { d.oynadi ||= Math.abs(x - d.x) >= 4; return imlecSuruk(ornekte(s.gorunum, x)); }
     if (d.tur === 'bolge') { d.oynadi ||= Math.abs(x - d.x) >= 4; if (d.oynadi) donguCiz(d.t0, ornekte(s.gorunum, x), false); return; }
     if (d.tur === 'kay') { gorunumKoy({ sik: s.gorunum.sik, bas: s.gorunum.bas - (x - d.x) * s.gorunum.sik }); dikeyKoy(s.dikey - (y - d.y)); d.x = x; d.y = y; elleKaydi(); return; }
     if (d.tur !== 'klip') return;
+    if (taze && !islemBekliyor()) d.p0 = taze;
     const dy = d.yer === 'govde' ? y - d.y : 0;
     if (!d.basladi && Math.abs(x - d.x) < 4 && Math.abs(dy) < 6) return;
     if (!d.basladi) { d.basladi = true; if (d.yer === 'govde') tasiniyorKoy(true); }
     const k = d.p0.klipler.find(q => q.id === d.id);
-    if (!k) return;
+    if (!k) { d.islem = null; return; }
     const ham = Math.round(s.gorunum.bas + x * s.gorunum.sik - d.t0), haric = new Set(d.ids);
     const noktalar = ctrl ? [] : [0, Math.round(konumSimdi()), ...d.p0.klipler.filter(q => !haric.has(q.id)).flatMap(q => [q.bas, q.bas + q.uzunluk]), ...d.p0.replikler.map(r => r.giris)];
     let islem: Islem | null;
@@ -202,6 +203,7 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   };
   const birak = (iptal: boolean): void => {
     const d = tut.current;
+    if (!iptal && d?.tur === 'klip' && d.basladi && d.p0 !== al().durum?.proje) surukle();
     tut.current = null; cizgi.current = null; kirli.current = true;
     if (!d) return;
     if (d.tur === 'imlec' && d.caliyordu) void cal();
@@ -209,7 +211,7 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     else if (d.tur === 'bosluk' && !iptal && Math.abs(son.current.x - d.x) < 4 && !al().caliyor) imlecKoy(ornekte(al().gorunum, son.current.x));
     else if (d.tur === 'klip') {
       tasiniyorKoy(false);
-      koy({ onizleme: d.p0 === al().durum?.proje ? null : d.p0 });
+      koy({ onizleme: islemBekliyor() && d.p0 !== al().durum?.proje ? d.p0 : null });
       if (iptal) return;
       if (d.islem) void islemUygula(d.islem);
       else if (!d.basladi && d.tekSec && d.yer === 'govde') koy({ secili: new Set([d.id]) });

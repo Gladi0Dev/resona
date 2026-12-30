@@ -11,7 +11,7 @@ import { srtOku } from '../cekirdek/srt.ts';
 import { tepeOku, tepeSorgu, tepeYaz, type TepePiramidi } from '../cekirdek/tepe.ts';
 import { Sirali } from '../cekirdek/sirali.ts';
 import { WavDosya } from '../cekirdek/wavDosya.ts';
-import { dosyaAdi, projeDosyasiMi } from '../cekirdek/yol.ts';
+import { donusecekVideo, donusturIletisi, dosyaAdi, projeDosyasiMi } from '../cekirdek/yol.ts';
 import { KullaniciHatasi } from './ipc.ts';
 import { bekleyenKayit, kurtar } from './kayit.ts';
 import { bayrakla, kopyala, mp4Ac, muhurle, sesBoyu, sesiAc, turBul, wavBilgisi } from './medya.ts';
@@ -135,6 +135,7 @@ export class Oturum {
       if (tur !== 'ses' && v && !(resim && tur === null)) return this.video(yol, m);
       if (tur === 'video') throw new KullaniciHatasi('goruntuYok', 'Bu dosyada görüntü yok.');
     } else if (VIDEO_ADI.test(yol) && (t === 'baska' || tur === 'video')) throw new KullaniciHatasi('tur', `Adı ${path.extname(yol).toLowerCase()} ama içi başka türde. Videoyu MP4’e (H.264) dönüştürüp ekle.`);
+    else if (donusecekVideo(yol) && (t === 'baska' || tur === 'video')) throw new KullaniciHatasi('tur', donusturIletisi(path.basename(yol)));
     else if (tur === 'video') throw new KullaniciHatasi('tur', 'Şimdilik yalnız MP4 ve MOV videolar açılıyor.');
     return this.sesDosyasi(yol, t, yeniIz);
   }
@@ -185,6 +186,7 @@ export class Oturum {
     if (eskiVar) this.uyar('bilgi', 'Yeni video öncekinin yerine geçti. Geri al ile eskisine dönersin.');
     if (sesHatasi) this.uyar('uyari', `Video eklendi ama sesi yok: ${sesHatasi}`);
     else if (!ses) this.uyar('bilgi', 'Bu videoda ses yok.');
+    else this.izleriSoyle(medya.ad, m);
     if (m.yarim) this.uyar('uyari', 'Bu video yarım kalmış görünüyor (yarım inmiş ya da kopyalanmış). Eksik yerine gelince görüntü durur; dosyanın tamamını bulup yeniden ekle.');
     else if (v.cokParca || iz?.cokParca) this.uyar('uyari', 'Bu video birden çok parçadan kurgulanmış. Yalnız ilk parçanın zamanı kesin; dosyayı yeniden dışa aktarıp ekle.');
     else if (!v.hiz) this.uyar('uyari', 'Videonun kare hızı değişken. Dudak eşlemesinde kayma görürsen sabit kare hızlı bir kopya kullan.');
@@ -197,6 +199,10 @@ export class Oturum {
     if (d.bavail * d.bsize < gereken + 200e6) throw new KullaniciHatasi('yerYok', `Bu dosyayı eklemek için diskte yaklaşık ${(gereken / 1e9 + 0.2).toFixed(1).replace('.', ',')} GB boş yer gerekiyor. Önce yer aç.`);
   }
 
+  private izleriSoyle(ad: string, m: Mp4): void {
+    const n = m.izler.filter(i => i.tur === 'ses' && i.paketler.length).length;
+    if (n > 1) this.uyar('uyari', `“${ad}” içinde ${n} ses izi var, yalnız ilki alındı. Başkası gerekirse onu WAV yapıp ekle.`);
+  }
   private async sesiCoz(kaynak: string, kaynakId: Kimlik, ad: string, soyle = true): Promise<{ m: Medya; bas: number } | null> {
     const id = randomUUID(), goreli = `medya/islenmis/${id}.wav`, s = await sesiAc(kaynak, path.join(this.klasor, goreli), this.proje.oran, this.a.mainKlasor, this.iptal.signal);
     if (s?.eksik && soyle) this.uyar('uyari', `“${ad}” yarım kalmış görünüyor: ${s.eksik}`);
@@ -210,8 +216,8 @@ export class Oturum {
     const uz = { wav: 'wav', mp4: 'm4a', mp3: 'mp3', flac: 'flac', ogg: 'ogg' }[t], id = randomUUID(), goreli = `medya/ice-alinan/${id}.${uz}`, hedef = path.join(this.klasor, goreli), ad = tabanAd(yol);
     let b: Awaited<ReturnType<typeof wavBilgisi>> | null = null;
     if (t === 'wav') { try { b = await wavBilgisi(yol); } catch (e) { throw new KullaniciHatasi('wav', e instanceof Error && e.name === 'WavHatasi' ? e.message : 'Bu WAV açılamadı.'); } if (!b.kare) throw new KullaniciHatasi('bos', 'Bu WAV dosyasında ses yok.'); }
-    const boy = (await fs.promises.stat(yol)).size;
-    await this.yerDenetle(boy + (t === 'wav' ? 0 : t === 'mp4' ? await bayrakla(yol, mp4Ac).then(m => { const z = m.izler.find(i => i.tur === 'ses' && i.paketler.length); return z ? sesBoyu(sunumSn(z), z.kanal, this.proje.oran) : 0; }) : 0));
+    const boy = (await fs.promises.stat(yol)).size, mp4 = t === 'mp4' ? await bayrakla(yol, mp4Ac) : null, z = mp4?.izler.find(i => i.tur === 'ses' && i.paketler.length);
+    await this.yerDenetle(boy + (z ? sesBoyu(sunumSn(z), z.kanal, this.proje.oran) : 0));
     const k = await kopyala(yol, hedef, this.iptal.signal);
     const ikiz = this.proje.medya.find(m => m.sha256 === k.sha256 && m.tur === 'iceAlinan');
     if (ikiz && this.a.sor && !await this.sor(this.a.sor('Bu ses zaten ekli.', `“${ikiz.ad}” ile aynı dosya. Bir kopyası daha eklensin mi?`, 'Yine de ekle'))) { await this.sil(hedef); throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); }
@@ -224,6 +230,7 @@ export class Oturum {
     if (!i) throw new KullaniciHatasi('eklenemedi', 'Ses projeye eklenemedi.');
     await this.islemUygula(b ? i : islemKur(this.proje, i.ad, [{ tablo: 'medya', id, deger: asil }, ...i.ileri]));
     if (b?.uyarilar.length) this.uyar('uyari', b.uyarilar.join(' '));
+    if (mp4) this.izleriSoyle(ad, mp4);
   }
 
   videoAdresi(id: Kimlik): VideoBilgisi {

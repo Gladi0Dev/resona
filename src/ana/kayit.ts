@@ -253,7 +253,7 @@ export class Kayit {
       const kare = medya.ses!.ornekSayisi, sure = sureYaz(Math.max(0, kare - s.gecKare) / b.oran), tepe = await tepeUret(o, medya);
       const bosluklar = medya.kayit!.bosluklar, kayip = bosluklar.reduce((n, x) => n + x.boy, 0);
       if (kayip) iletiler.push(`Bu kayıtta ${bosluklar.length} yerde toplam ${Math.round(kayip * 1000 / b.oran)} ms ses eksik. Yeniden kaydetmek iyi olur.`);
-      if (b.neden === 'koptu') iletiler.unshift(`${this.kopma}. O ana kadarki ses kaydedildi (${sure}).${this.ses.durum.girisKip === 'asio' ? '' : ' Takınca kendiliğinden bağlanır.'}`);
+      if (b.neden === 'koptu') iletiler.unshift(`${this.ses.durum.girisKip === 'asio' ? this.kopma : 'Kayıt yarıda kesildi'}. O ana kadarki ses kaydedildi (${sure}).`);
       if (b.neden === 'disk') iletiler.unshift(`${b.sha256 ? 'Diske yazılamadı' : 'Kayıt yazıcısı çalıştırılamadı'}, kayıt durdu. O ana kadarki ses güvende (${sure}).`);
       if (tepe === 0) iletiler.push(`${this.ses.girisAdi === null ? 'Mikrofondan' : `“${this.ses.girisAdi}” mikrofonundan`} hiç ses gelmedi, bu kayıt boş. Mikrofonu sessizden çıkar ya da başkasını seç.`);
       else if (tepe >= 0.999) iletiler.push('Ses tepede kırpılmış olabilir. Mikrofon kazancını düşürüp yeniden kaydet.');
@@ -265,6 +265,7 @@ export class Kayit {
       if (saglam && s.kopya && !b.yedegeGecti && o.depo.diskte) yedekSil(this.yedek, s.id);
       for (const ileti of yan) this.yay({ t: 'uyari', duzey: 'uyari', ileti, konu: 'kayit' });
       bitti(iletiler.length && b.neden !== 'istek' ? 'hata' : 'bitti', kare, iletiler.join(' ') || undefined);
+      if (b.neden === 'koptu' && this.ses.durum.girisKip !== 'asio' && this.ses.durum.girisKoptu) this.yay({ t: 'uyari', duzey: 'hata', ileti: `${this.kopma}. Takınca kendiliğinden bağlanır.`, konu: 'giris' });
     } catch (e) {
       console.error('Kayıt bitirilemedi:', e);
       bitti('hata', 0, `Kayıt projeye eklenemedi. Ses dosyası ${s.kopya ? 've yedek kopyası' : 'projenin klasöründe'} duruyor; projeyi kapatıp açınca yeniden denenir.`);

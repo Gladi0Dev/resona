@@ -15,6 +15,7 @@ const api: KopruApi = {
   },
   projeAc: (kimlik: string | null) => c('projeAc', kimlik),
   istenenProje: () => c('istenenProje'),
+  birakilanProje: (dosya: File) => { const yol = yolu(dosya); return yol ? c('birakilanProje', yol) : DOSYA_DEGIL; },
   projeKapat: () => c('projeKapat'),
   kapanisHazir: () => c('kapanisHazir'),
   surum: () => c('surum'),

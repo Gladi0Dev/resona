@@ -355,6 +355,7 @@ function ipcKur(): void {
     return projeyiAc(() => projeyiOku(klasor, path.basename(d ?? klasor)));
   });
   k('istenenProje', [], istenenProjeyiAc);
+  k('birakilanProje', [dizge(32767, 3)], yol => { istenen = yol; return istenenProjeyiAc(); });
   k('projeKapat', [], sessiz(() => projeyiKapat()));
   k('kapanisHazir', [], sessiz(() => kapanisHazir?.()));
   k('uygula', [islem], async i => { await kayitsiz().islemUygula(i); return tamam; });

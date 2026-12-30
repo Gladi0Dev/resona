@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { donusecekVideo, donusturIletisi, projeDosyasiMi } from '../../cekirdek/yol.ts';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
-import { projeAc, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
 import { dosyadanAd, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
 
-const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
+const VIDEO = /\.(mp4|m4v|mov)$/i;
 
 export function Acilis({ ustu }: { ustu: boolean }) {
   const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
@@ -13,9 +14,11 @@ export function Acilis({ ustu }: { ustu: boolean }) {
   const ayniAdli = (a: string): boolean => (son?.filter(p => p.ad === a).length ?? 0) > 1;
   const adi = (): string => ad.trim() || varsayilanAd();
   const birak = (e: DragEvent): void => {
-    const l = [...e.dataTransfer?.files ?? []], d = l.find(f => VIDEO.test(f.name));
+    const l = [...e.dataTransfer?.files ?? []], proje = l.find(f => projeDosyasiMi(f.name)), d = l.find(f => VIDEO.test(f.name)), oteki = l.find(f => donusecekVideo(f.name));
     if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
-    if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
+    if (proje) void projeBirak(proje);
+    else if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
+    else if (oteki) uyar('uyari', donusturIletisi(oteki.name));
     else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.');
   };
   const birakR = useRef(birak);
