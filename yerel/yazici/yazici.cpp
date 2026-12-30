@@ -253,7 +253,7 @@ bool dosyaKopyala(Kayit& k, const std::wstring& kaynak, Hedef& t, int64_t kare, 
 
 void bitirSatiri(Hedef& t, int64_t kare, const std::string& sha, const std::string& neden, const std::string& birlesik) {
   DWORD hata = 0; Yaz y; y.s("tur", "bitti").n("kare", kare).s("sha256", sha).s("neden", neden);
-  if (!birlesik.empty()) y.s("birlesik", birlesik);
+  if (!birlesik.empty()) y.s("birlesik", birlesik.substr(birlesik.find_last_of("\\/") + 1));
   t.g.yaz(disk, y.bitir(), hata); t.g.bosalt(disk, hata); t.g.kapat();
 }
 void parcalariKapat(Hedef& t, int64_t kare, const std::string& neden, const std::string& birlesik, const std::vector<std::wstring>& haric = {}) {

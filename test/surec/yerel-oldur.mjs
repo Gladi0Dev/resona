@@ -37,7 +37,7 @@ const yaziciOldur = async i => {
   const b = await a.bekle(o => o.t === 'kayitBitti', 'kayitBitti', 10000); say(sha(b.yol) === b.sha256 && b.yol !== y.yol, 'SHA'); const s = sayacDenetle(wavOku(b.yol).f); say(s.hata === 0 && s.kare === b.kare && !b.bosluklar.length, `birleşik: ${s.hata} hata`);
   say(Math.abs(b.kare / ORAN * 1000 - (dur - bas)) < 150, `süre farkı ${b.kare / ORAN * 1000 - (dur - bas)}`); if (y.kopyaYol) say(b.kopyaSha256 === b.sha256 && sha(b.kopyaYol) === b.sha256, 'kopya');
   say(a.olaylar.some(o => o.t === 'uyari' && o.kod === 'yaziciYeniden'), 'uyarı'); const tp = a.olaylar.filter(o => o.t === 'kayitIlerledi').flatMap(o => o.tepeler).length; say(tp === Math.floor(b.kare / 256) * 2, `özet ${tp}`);
-  say(gunlukOku(y.gunlukYol).at(-1).birlesik === b.yol, 'ilk parça kapanmadı');
+  say(gunlukOku(y.gunlukYol).at(-1).birlesik === path.basename(b.yol), 'ilk parça kapanmadı');
   const yeni = gunlukOku(path.join(k, 'ana', `${y.kayit}.p2.gunluk.jsonl`))[0].surec; await a.kapat(); if (await kapanana(yeni, 3000) === Infinity) { artik.push(yeni); oldur(yeni); } return { eksik: kes.eksikMs, sure: 0 };
 };
 const anaOldur = async i => {
