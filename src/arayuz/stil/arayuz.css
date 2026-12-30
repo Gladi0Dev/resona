@@ -157,6 +157,8 @@ body[data-cekilen=x] *{cursor:col-resize!important}body[data-cekilen=y] *{cursor
 .videoBos b{color:var(--metin1);font:600 20px/28px var(--yaziBuyuk)}.videoBos .buyukIk{width:64px;height:64px}.videoBos .buyukIk .ik{width:30px;height:30px}
 p.videoBos{background:#000}
 .altyazi{position:absolute;left:8%;right:8%;bottom:5%;text-align:center;color:#fff;font:600 clamp(15px,2.1cqw,34px)/1.3 var(--yazi);text-shadow:0 0 4px #000,0 1px 2px #000,0 0 8px #000;pointer-events:none;white-space:pre-line;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:max(1,round(down,82cqh/1lh));overflow:hidden}
+.video.kucuk div.videoBos{overflow:auto}
+@container (max-height:200px){.video.kucuk div.videoBos{justify-content:safe center;gap:4px;padding:8px 12px}.video.kucuk .videoBos b{font-size:16px;line-height:22px}.video.kucuk .videoBos span{font-size:13px;line-height:17px}}
 .video.kucuk .altyazi{font-size:14px;bottom:4%}
 .geriSayim{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgb(0 0 0/.3);pointer-events:none}
 .geriSayim b{font:600 clamp(96px,20cqw,220px)/1 var(--yaziBuyuk);text-shadow:0 2px 24px #000}
