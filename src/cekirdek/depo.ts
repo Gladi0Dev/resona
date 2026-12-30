@@ -5,6 +5,7 @@ import type { ResonaDosyasi, Medya, Proje } from '../ortak/proje.ts';
 import type { BasvuruVerisi, Islem } from '../ortak/sozlesme.ts';
 import { Basvurular, islenmisYolu } from './basvuru.ts';
 import { bosProje } from './bosProje.ts';
+import { OTO_ARA, seyrelt, type OtoNokta } from './otoNokta.ts';
 import { farkIslemi, IslemHatasi, islemKur, uygula as islemUygula } from './islemler.ts';
 import { EN_COK_DOSYA, islemOku, projeOku, projeYaz, SemaHatasi, SURUM, type Artik, type OkunanProje } from './sema.ts';
 import { crcSatiri, crcSatiriOku, satirlar } from './wavDosya.ts';
@@ -21,7 +22,7 @@ export interface AcilisRaporu {
   disaridanDegismis: boolean;
   uyarilar: string[];
 }
-export interface Nokta { ad: string; zaman: string; dosya: string }
+export interface Nokta { ad: string; zaman: string; dosya: string; oto?: true }
 
 const EN_COK_GECMIS = 500, NESIL_ISLEM = 500, NESIL_BAYT = 8 * 1024 * 1024, SAKLA = 20, SAKLA_GUN = 7;
 export const COP = /^islenmis-(\d{4})(\d{2})(\d{2})$/;
@@ -80,6 +81,7 @@ function gunlukOku(yol: string, kok: string, sureBak = (): void => {}): Gunluk {
   return g;
 }
 
+const noktaSaati = (iso: string): string => { const t = new Date(iso), i = (n: number): string => String(n).padStart(2, '0'); return `${i(t.getDate())}.${i(t.getMonth() + 1)}.${t.getFullYear()} ${i(t.getHours())}.${i(t.getMinutes())}`; };
 function kokListesi(proje: string, klasor: 'nesil' | 'islem', uzanti: string): string[] {
   let l: string[];
   try { l = fs.readdirSync(path.join(proje, klasor)); } catch { return []; }
@@ -100,6 +102,14 @@ function noktaOku(proje: string): { noktalar: Nokta[]; bozuk: boolean } {
     if (x && typeof x['ad'] === 'string' && typeof x['zaman'] === 'string' && typeof x['dosya'] === 'string' && KOK.test(x['dosya'])) c.push({ ad: x['ad'].slice(0, 200), zaman: x['zaman'], dosya: x['dosya'] }); else bozuk = true;
   }
   return { noktalar: c, bozuk };
+}
+function otoOku(proje: string): OtoNokta[] {
+  let b: Uint8Array;
+  try { b = fs.readFileSync(path.join(proje, 'nesil', 'otomatik.jsonl')); } catch { return []; }
+  return [...satirlar(b)].flatMap(s => {
+    const x = s.satir.length ? crcSatiriOku(s.satir) as Record<string, unknown> | null | undefined : null;
+    return x && typeof x['neden'] === 'string' && typeof x['zaman'] === 'string' && Number.isFinite(Date.parse(x['zaman'])) && typeof x['dosya'] === 'string' && KOK.test(x['dosya']) ? [{ neden: x['neden'].slice(0, 200), zaman: x['zaman'], dosya: x['dosya'] }] : [];
+  });
 }
 export async function diskBasvurulari(proje: string, dinlen: () => Promise<void>): Promise<BasvuruVerisi | null> {
   const { noktalar, bozuk } = noktaOku(proje), nesiller = kokListesi(proje, 'nesil', '.json'), ilk = nesiller.slice(0, SAKLA).at(-1), nesilde = new Set(nesiller), b = new Basvurular();
@@ -152,6 +162,8 @@ export class Depo {
   private kapandi = false;
   private acilis!: Proje;
   private bitis = Infinity;
+  private noktaMs = Date.now();
+  private noktaN = 0;
 
   private constructor(klasor: string) { this.klasor = path.resolve(klasor); }
   private yol(...p: string[]): string { return path.join(this.klasor, ...p); }
@@ -179,6 +191,8 @@ export class Depo {
       if (d.salt === null) try { for (const k of ICERIK) fs.mkdirSync(d.yol(k), { recursive: true }); } catch { d.salt = SALT_YAZILAMIYOR; }
     }
     try { d.oku(); } catch (h) { d.birak(); throw h; }
+    d.noktaN = d.n;
+    if (d.salt === null && d.n > 0) d.acilisNoktasi();
     return d;
   }
 
@@ -319,7 +333,7 @@ export class Depo {
   private buda(): void {
     const { noktalar, bozuk } = noktaOku(this.klasor);
     if (bozuk) return;
-    const adli = new Set(noktalar.map(x => x.dosya)), gunler = new Set<string>(), simdi = Date.now();
+    const simdi = Date.now(), adli = new Set([...noktalar, ...seyrelt(otoOku(this.klasor), simdi)].map(x => x.dosya)), gunler = new Set<string>();
     for (const k of kokListesi(this.klasor, 'nesil', '.json').slice(SAKLA)) {
       const y = this.yol('nesil', `${k}.json`);
       try {
@@ -334,6 +348,7 @@ export class Depo {
     this.bekleyen.push(Buffer.from(crcSatiri(x)));
     this.surum++;
     if (this.bosalt() && (this.n - this.nesilN >= NESIL_ISLEM || this.konum > NESIL_BAYT)) try { this.nesilYaz(); } catch { }
+    if (this.n !== this.noktaN && Math.abs(Date.now() - this.noktaMs) >= OTO_ARA) this.otoNokta('Çalışırken');
   }
   bosalt(): boolean {
     if (!this.bekleyen.length) return this.diskte;
@@ -394,10 +409,27 @@ export class Depo {
       fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
   }
-  noktalar(): Nokta[] { return noktaOku(this.klasor).noktalar; }
+  noktalar(): Nokta[] {
+    const elle = noktaOku(this.klasor).noktalar, nesiller = new Set(kokListesi(this.klasor, 'nesil', '.json')), adli = new Set(elle.map(x => x.dosya));
+    return [...elle, ...otoOku(this.klasor).filter(x => nesiller.has(x.dosya) && !adli.has(x.dosya)).map(x => ({ ad: x.neden, zaman: x.zaman, dosya: x.dosya, oto: true as const }))].sort((a, b) => (Date.parse(a.zaman) || 0) - (Date.parse(b.zaman) || 0));
+  }
+  private otoYaz(neden: string, zaman: string): void {
+    const l = otoOku(this.klasor).filter(x => x.dosya !== this.kok), kalan = seyrelt([...l, { neden, zaman, dosya: this.kok! }], Date.now());
+    yerineYaz(this.yol('nesil', 'otomatik.jsonl'), Buffer.concat(kalan.map(x => Buffer.from(crcSatiri(x)))));
+  }
+  private acilisNoktasi(): void {
+    try { if (this.n === this.nesilN && !this.noktalar().some(x => x.dosya === this.kok)) this.otoYaz('Son açılıştan kalan', fs.statSync(this.yol('nesil', `${this.kok}.json`)).mtime.toISOString()); } catch { }
+  }
+  otoNokta(neden: string): boolean {
+    if (this.kapandi || this.salt !== null || !this.diskte || this.n === this.noktaN) return false;
+    this.noktaMs = Date.now();
+    try { if (this.n !== this.nesilN) this.nesilYaz(); this.otoYaz(neden, new Date().toISOString()); } catch { return false; }
+    this.noktaN = this.n;
+    return true;
+  }
   nokta(ad: string): void {
     this.yazilabilir();
-    try { if (this.n !== this.nesilN) this.nesilYaz(); this.noktaYaz(ad.trim().slice(0, 200) || 'Nokta', this.kok!); } catch (h) { throw new DepoHatasi('yazilamadi', `Dönüş noktası yazılamadı: ${ileti(h)}`); }
+    try { if (this.n !== this.nesilN) this.nesilYaz(); this.noktaYaz(ad.trim().slice(0, 200) || 'Nokta', this.kok!); this.noktaMs = Date.now(); this.noktaN = this.n; } catch (h) { throw new DepoHatasi('yazilamadi', `Dönüş noktası yazılamadı: ${ileti(h)}`); }
   }
   noktayaDon(dosya: string): boolean {
     this.yazilabilir();
@@ -405,7 +437,8 @@ export class Depo {
     let o: OkunanProje | null = null;
     try { o = n ? nesilOku(this.klasor, dosya) : null; } catch { }
     if (!o) throw new DepoHatasi('bozuk', 'Bu dönüş noktası okunamadı.');
-    return this.farkUygula(o.dosya.proje, `“${n!.ad.slice(0, 100)}” noktasına dön`);
+    this.otoNokta('Eski hâline dönmeden önce');
+    return this.farkUygula(o.dosya.proje, n!.oto ? `${noktaSaati(n!.zaman)} hâline dön` : `“${n!.ad.slice(0, 100)}” noktasına dön`);
   }
   get taranabilir(): boolean { const r = this.rapor; return !this.kapandi && this.salt === null && this.diskte && !r.bozukNesiller.length && r.bozukGunluk === null && !r.disaridanDegismis && this.klasorBagi() === null; }
   canliBasvurular(b: Basvurular): void {
@@ -459,6 +492,7 @@ export class Depo {
       this.bosalt();
       if (this.n !== this.nesilN) try { this.nesilYaz(); } catch (h) { this.yazmaHatasi ??= ileti(h); }
       if (!this.diskte) throw new DepoHatasi('yazilamadi', `Son değişiklikler diske yazılamadı (${this.yazmaHatasi ?? 'bilinmiyor'}). Proje açık kaldı.`);
+      if (this.n === this.nesilN) this.otoNokta('Projeyi kapatırken');
     }
     this.birak();
   }

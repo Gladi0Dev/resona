@@ -92,7 +92,8 @@ export class Oturum {
   geriAl(): void { if (this.depo.geriAl()) this.degisti(); }
   yinele(): void { if (this.depo.yinele()) this.degisti(); }
   nokta(ad: string): void { this.depo.nokta(ad); this.degisti(); }
-  noktalar(): DonusNoktasi[] { return this.depo.noktalar().map(n => ({ ad: n.ad, zaman: n.zaman, kimlik: n.dosya })).reverse().slice(0, 500); }
+  otoNokta(neden: string): void { this.depo.otoNokta(neden); }
+  noktalar(): DonusNoktasi[] { return this.depo.noktalar().map(n => ({ ad: n.ad, zaman: n.zaman, kimlik: n.dosya, oto: n.oto ?? false })).reverse().slice(0, 500); }
   noktayaDon(kimlik: string): void {
     if (!this.depo.noktalar().some(n => n.dosya === kimlik)) throw new KullaniciHatasi('noktaYok', 'Bu dönüş noktası artık yok.');
     if (!this.depo.noktayaDon(kimlik)) throw new KullaniciHatasi('ayni', 'Proje zaten bu noktadaki hâlinde.');
@@ -140,6 +141,7 @@ export class Oturum {
     const id = randomUUID(), goreli = `medya/altyazi/${id}.srt`, k = await kopyala(yol, path.join(this.klasor, goreli));
     await muhurle(path.join(this.klasor, goreli));
     const { islem: i, atlanan, eklenen, kalanKayit, ileti } = srtBirlestir(this.proje, satirlar, { id, ad: tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'altyazi' });
+    if (i && this.proje.replikler.length) this.otoNokta('Altyazı eklemeden önce');
     const soyle = (): void => kalanKayit ? this.uyar('uyari', ileti, 'kayitlariTasi') : this.uyar('bilgi', ileti);
     if (!i) {
       await this.sil(path.join(this.klasor, goreli));

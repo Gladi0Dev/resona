@@ -144,7 +144,7 @@ export type KopruOlay =
   | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit'; oneri?: 'kayitlariTasi' };
 
 export type Sonuc<T = null> = { tamam: true; deger: T } | { tamam: false; kod: string; ileti: string };
-export interface DonusNoktasi { ad: string; zaman: string; kimlik: string }
+export interface DonusNoktasi { ad: string; zaman: string; kimlik: string; oto: boolean }
 export interface VideoBilgisi { adres: string; en: number; boy: number; hiz: Kesir | null; sureSn: number }
 
 export interface KopruApi {

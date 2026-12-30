@@ -41,5 +41,11 @@ export function tarihYaz(iso: string, simdi = new Date()): string {
   if (fark === 1) return `Dün ${saat}`;
   return `${t.getDate()} ${AYLAR[t.getMonth()]}${t.getFullYear() === simdi.getFullYear() ? '' : ' ' + t.getFullYear()}`;
 }
+export interface NoktaGunu<T> { gun: string; noktalar: T[] }
+export function gunlereBol<T extends { zaman: string }>(l: readonly T[], simdi = new Date()): NoktaGunu<T>[] {
+  const c: NoktaGunu<T>[] = [];
+  for (const x of l) { const gun = tarihYaz(x.zaman, simdi).replace(/ \d\d\.\d\d$/, '') || 'Tarihi bilinmiyor'; if (c.at(-1)?.gun === gun) c.at(-1)!.noktalar.push(x); else c.push({ gun, noktalar: [x] }); }
+  return c;
+}
 export const varsayilanAd = (simdi = new Date()): string => `Dublaj ${simdi.getDate()} ${AYLAR[simdi.getMonth()]} ${iki(simdi.getHours())}.${iki(simdi.getMinutes())}`;
 export const dosyadanAd = (ad: string): string => ad.replace(/\.[^.]{1,5}$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || varsayilanAd();

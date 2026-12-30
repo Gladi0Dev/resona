@@ -366,7 +366,7 @@ function ipcKur(): void {
   });
   k('videoAktar', [bosOlur(mantik)], y => videoAktar(y ?? false));
   k('efektler', [], () => ses.efektler);
-  k('guzellestir', [klipListesi, guzelAyari], async (klipler, a) => { const o = kayitsiz(); o.yazilabilir(); return { tamam: true, deger: await guzel.basla(o, klipler, a) }; });
+  k('guzellestir', [klipListesi, guzelAyari], async (klipler, a) => { const o = kayitsiz(); o.yazilabilir(); o.otoNokta('Sesi güzelleştirmeden önce'); return { tamam: true, deger: await guzel.basla(o, klipler, a) }; });
   k('guzelVazgec', [kimlik], async is => { await guzel.vazgec(is); return tamam; });
   k('sesimiDinle', [klipListesi], async klipler => ({ tamam: true, deger: await guzel.dinle(kayitsiz(), klipler) }));
   k('karsilastir', [bosOlur(karsilastirma)], async x => { await guzel.karsilastir(kayitsiz(), x); return tamam; });
