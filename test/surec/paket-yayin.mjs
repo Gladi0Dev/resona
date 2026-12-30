@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { anaKod, dosyalar, ozet, paketDenetle } from '../../betik/paket-denet.mjs';
+import { anaKod, dosyalar, ozet, paketDenetle, yerelIzler } from '../../betik/paket-denet.mjs';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI, UYGULAMA_KIMLIGI } from '../../src/ortak/sozlesme.ts';
 import { bitir, denet, klasorAc, KOK } from './ana-ortak.mjs';
 
@@ -21,6 +21,7 @@ for (const [ad, dosya] of [['kurulum', kurulum], ['taşınabilir paket', zip]]) 
   const b = dosyalar(h);
   denet(`${ad} içindeki dosyalar denetlenenle birebir aynı`, b.join() === a.join() && b.every(d => ozet(path.join(h, d)) === ozetler.get(d)), `${b.length} dosya`);
 }
+{ const ev = ['D:\\Kod\\resona'], var_ = [Buffer.from('?d:\\kod\\RESONA\\a.cpp'), Buffer.from('?D:/Kod/resona/a.ts'), Buffer.from('"D:\\\\Kod\\\\resona"'), utf16('D:\\Kod\\resona')]; denet('yerel yol denetimi her yazılışı yakalar', var_.every(b => yerelIzler(b, ev).length === 1) && !yerelIzler(Buffer.from('D:\\Kod\\baska'), ev).length); }
 denet('commit edilmiş koddan yapıldı', !fs.readFileSync(c('win-unpacked/lisanslar/KAYNAK.txt'), 'utf8').includes('commit edilmemiş'));
 denet('SHA256.txt doğru', fs.readFileSync(c('SHA256.txt'), 'utf8') === [kurulum, zip].map(d => `${ozet(c(d))}  ${d}\n`).join(''));
 
