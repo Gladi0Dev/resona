@@ -338,6 +338,8 @@ textarea{background:var(--kuyu);border:1px solid var(--cizgi);border-radius:6px;
 .secenek label:has(:focus-visible){outline:2px solid #F2F4F4;outline-offset:1px}
 .secenek b{font-weight:600}.secenek span{color:var(--metin2);font-size:13px}.secenek input{accent-color:var(--vurgu);width:16px;height:16px;margin:0}
 .denetim{display:flex;flex-direction:column;gap:6px}.denetim li{display:flex;align-items:center;gap:8px;min-height:30px}.denetim li.uyari{color:var(--uyari)}
+.bagD{color:var(--vurgu);text-decoration:underline;padding:0 4px}.bagD:hover{color:var(--metin1)}
+.hkAdres{color:var(--metin1);user-select:text;-webkit-user-select:text}.hakkinda>footer{justify-content:flex-end}
 .noktalar li{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--cizgi)}.noktalar li>.ik{color:var(--vurgu)}.noktalar span{flex:1}.noktalar b{font-weight:600}.noktalar small{display:block;color:var(--metin2);font-size:13px;line-height:18px}
 .denetim li>span{flex:1}
 .satirS{display:flex;align-items:center;gap:10px}.satirS>span:first-child{font-weight:600;white-space:nowrap}

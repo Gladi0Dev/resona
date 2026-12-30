@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
+import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
 import { projeAc, uyar, useArayuz, yeniDublaj } from '../durum.ts';
 import { dosyadanAd, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
@@ -50,6 +50,6 @@ export function Acilis() {
         <button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Bilgisayardan</small></span></button>
       </div>
     </div>
-    <p className="acAlt">{UCRETSIZ_METNI}</p>
+    <p className="acAlt">{UCRETSIZ_METNI} {KAYNAK_ADRESI} <button className="bagD" onClick={() => useArayuz.setState({ hakkindaAcik: true })}>Hakkında</button></p>
   </main>;
 }

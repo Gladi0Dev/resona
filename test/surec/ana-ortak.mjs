@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 export const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UYG = process.env.RESONA_UYG ?? KOK;
 const electron = createRequire(import.meta.url)('electron');
+export const PAKET = process.env.RESONA_PAKET ? path.resolve(process.env.RESONA_PAKET) : null;
 export const GECICI = process.env.RESONA_GECICI ?? path.join(os.tmpdir(), 'resona-sinama');
 export const bekle = ms => new Promise(c => setTimeout(c, ms));
 export const YEREL = path.join(process.env.RESONA_UYG ?? KOK, 'dist/yerel/resona-aygit.exe');
@@ -20,14 +21,16 @@ export function denet(ad, kosul, ayrinti = '') { if (kosul) { gecen++; console.l
 export function bitir() { console.log(`${gecen} geçti, ${kalan} kaldı`); process.exitCode = kalan ? 1 : 0; }
 
 export class Uygulama {
-  static async ac(k, { aygit = JS_AYGIT, ortam = {} } = {}) {
+  static async ac(k, { aygit = JS_AYGIT, ortam = {}, arg = [] } = {}) {
     const u = new Uygulama();
     u.k = k; u.cikti = '';
     fs.mkdirSync(path.join(k, 'veri'), { recursive: true });
     u.dosyaKancasi = path.join(k, 'sec.txt'); u.kaydetKancasi = path.join(k, 'kaydet.txt'); u.soruKancasi = path.join(k, 'soru.txt');
     const env = { ...process.env, RESONA_KLASOR: path.join(k, 'projeler'), RESONA_VERI: path.join(k, 'veri'), RESONA_SAHTE: '1', RESONA_GIZLI: '1', RESONA_CDP: '1', RESONA_AYGIT: aygit, RESONA_NODE: process.execPath, RESONA_SINAMA_DOSYA: u.dosyaKancasi, RESONA_SINAMA_KAYDET: u.kaydetKancasi, RESONA_SINAMA_SORU: u.soruKancasi, ...ortam };
     delete env.ELECTRON_RUN_AS_NODE;
-    u.s = spawn(electron, [UYG], { cwd: UYG, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (PAKET && aygit === YEREL) delete env.RESONA_AYGIT;
+    u.env = env;
+    u.s = spawn(PAKET ?? electron, PAKET ? arg : [UYG, ...arg], { cwd: PAKET ? path.dirname(PAKET) : UYG, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const temizle = () => u.s.kill(); process.on('exit', temizle);
     u.cikis = new Promise(c => u.s.on('exit', kod => { u.oldu = true; process.off('exit', temizle); c(kod); }));
     const ws = await new Promise((c, r) => {

@@ -1,6 +1,8 @@
 import type { Proje, Kimlik, KOrnek, Ornek, Kesir } from './proje.ts';
 
 export const URUN_ADI = 'Resona';
+export const UYGULAMA_KIMLIGI = 'io.github.gladi0dev.resona';
+export const KAYNAK_ADRESI = 'https://github.com/Gladi0Dev/resona';
 export const UCRETSIZ_METNI = 'Bu program ücretsizdir. Para ödediyseniz dolandırıldınız.';
 
 export type SesKipi = 'paylasimli' | 'ozel' | 'asio' | 'sahte';
@@ -137,6 +139,7 @@ export type KopruOlay =
   | ({ t: 'aktar'; oran: number; bitti: boolean; dosya?: number } & AktarSonu)
   | ({ t: 'efektler' } & EfektListesi)
   | { t: 'guzel'; is: Kimlik; klipler: Kimlik[]; oran: number; bitti: boolean; vazgecildi?: true; ileti?: string; notlar?: string[] }
+  | { t: 'projeIstendi' }
   | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit'; oneri?: 'kayitlariTasi' };
 
 export type Sonuc<T = null> = { tamam: true; deger: T } | { tamam: false; kod: string; ileti: string };
@@ -147,7 +150,10 @@ export interface KopruApi {
   sonProjeler(): Promise<ProjeOzeti[]>;
   yeniProje(ad: string, video?: File | 'sec' | null): Promise<Sonuc>;
   projeAc(kimlik: string | null): Promise<Sonuc>;
+  istenenProje(): Promise<Sonuc>;
   projeKapat(): Promise<Sonuc>;
+  surum(): Promise<string>;
+  kaynakAc(ne: 'kod' | 'lisans'): Promise<Sonuc>;
   uygula(islem: Islem): Promise<Sonuc>; geriAl(): Promise<Sonuc>; yinele(): Promise<Sonuc>;
   noktaKoy(ad: string): Promise<Sonuc>;
   noktalar(): Promise<DonusNoktasi[]>;

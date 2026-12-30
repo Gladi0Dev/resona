@@ -8,6 +8,7 @@ import { Aktar } from './Aktar.tsx';
 import { izlerinAltinda, yakinlastirDugme } from './Cizelge.tsx';
 import { DuzeltEkrani, secileniSil } from './DuzeltEkrani.tsx';
 import { GuzelEkrani } from './GuzelEkrani.tsx';
+import { Hakkinda } from './Hakkinda.tsx';
 import { KayitEkrani } from './KayitEkrani.tsx';
 import { Noktalar } from './Noktalar.tsx';
 import { Menu, odagiFareyle, odakIzle, PANELLER, Simge } from './ortak.tsx';
@@ -17,7 +18,7 @@ const { getState: al, setState: koy } = useArayuz;
 
 function tusIsle(e: KeyboardEvent): void {
   const h = e.target as HTMLElement, s = al();
-  if (!proje() || s.aktarAcik || s.noktaAcik) return;
+  if (!proje() || s.aktarAcik || s.noktaAcik || s.hakkindaAcik) return;
   const yazi = h.closest('input:not([type=range]),textarea,[contenteditable]'), ayar = h.closest('input[type=range],select'), surgu = ayar && !(odagiFareyle(ayar) && !ayar.matches(':open'));
   const ctrl = e.ctrlKey || e.metaKey, t = e.key.toLocaleLowerCase('tr');
   if (yazi) return;
@@ -68,7 +69,7 @@ function Baslik() {
       <Menu ad="Dosya" ogeler={[
         { ad: 'Video ekle…', simge: 'video', kapali: k || !!mesgul, yap: () => void dosyaEkle('video') }, { ad: 'Altyazı ekle (SRT)…', simge: 'replikler', kapali: k || !!mesgul, yap: () => void dosyaEkle('srt') }, { ad: 'Ses ekle…', simge: 'ses', kapali: k || !!mesgul, yap: () => void dosyaEkle('ses') }, '-',
         { ad: 'Dönüş noktası koy', simge: 'gecmis', tus: 'Ctrl+S', yap: () => void noktaKoy() }, { ad: 'Dönüş noktasına dön…', simge: 'geriAl', kapali: k, yap: () => koy({ noktaAcik: true }) }, '-',
-        { ad: 'İzleri ayır…', simge: 'disa', kapali: k || !sesVar, yap: () => aktarAc('izler') }, { ad: 'Sürüklerken ses', isaret: tarar, yap: () => tercihKoy({ suruklerkenSes: !tarar }) }, '-', { ad: 'Projeyi kapat', simge: 'kapat', kapali: k, yap: () => void projeKapat() }]} />
+        { ad: 'İzleri ayır…', simge: 'disa', kapali: k || !sesVar, yap: () => aktarAc('izler') }, { ad: 'Sürüklerken ses', isaret: tarar, yap: () => tercihKoy({ suruklerkenSes: !tarar }) }, '-', { ad: 'Projeyi kapat', simge: 'kapat', kapali: k, yap: () => void projeKapat() }, '-', { ad: 'Hakkında', simge: 'bilgi', kapali: k, yap: () => koy({ hakkindaAcik: true }) }]} />
       <span className="projeAd kirp" title={ad}>{ad}</span>
       <nav className="yol" aria-label="Sırayla yapılacaklar">{ADIMLAR.map(([a, b], i) => <span key={a}>{i > 0 && <i />}<button aria-current={(a === 'aktar' ? aktarAcik : !aktarAcik && ekran === a) ? 'step' : undefined} disabled={k} onClick={() => git(a)}><b>{i + 1}</b>{b}</button></span>)}</nav>
       <Menu ad="Paneller" sag ogeler={[...buEkran.map(a => ({ ad: `${PANELLER[a][0]}${pn[a] === 'ince' ? ' (küçük)' : ''}`, isaret: pn[a] !== 'gizli', yap: () => panelKoy(a, pn[a] === 'acik' ? 'gizli' : 'acik') })), ...(buEkran.length ? ['-' as const] : []), { ad: 'Yerleşimi sıfırla', yap: yerlesimiSifirla }]} />
@@ -90,7 +91,7 @@ function DurumCubugu() {
 
 export function Uygulama() {
   const acik = useArayuz(s => !!s.durum?.proje), ekran = useArayuz(s => s.ekran), aktarAcik = useArayuz(s => s.aktarAcik), mesgul = useArayuz(s => s.mesgul), [ustu, ustuKoy] = useState(false);
-  const noktaAcik = useArayuz(s => s.noktaAcik);
+  const noktaAcik = useArayuz(s => s.noktaAcik), hakkindaAcik = useArayuz(s => s.hakkindaAcik);
   useEffect(odakIzle, []);
   useEffect(() => { addEventListener('keydown', tusIsle); return () => removeEventListener('keydown', tusIsle); }, []);
   useEffect(() => {
@@ -111,5 +112,6 @@ export function Uygulama() {
     {acik && ustu && <div className="birak"><b>Bırak, eklensin</b><span>MP4 video, SRT altyazı ya da WAV ses</span></div>}
     {aktarAcik && acik && <Aktar />}
     {noktaAcik && acik && <Noktalar />}
+    {hakkindaAcik && <Hakkinda />}
   </div>;
 }

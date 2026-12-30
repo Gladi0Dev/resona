@@ -2,12 +2,14 @@ import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell, type We
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
+import { KAYNAK_ADRESI, URUN_ADI, UYGULAMA_KIMLIGI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
 import { alimDinleme } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
+import { istenenDosya, projeYeri } from './acilan.ts';
 import { Ayirici } from './ayir.ts';
 import { Guzellestirici } from './guzellestir.ts';
+import { SINAMA_DERLEMESI } from './derleme.ts';
 import { bitmisVideo, hedefDenetle } from './bitmis-video.ts';
 import { cozucuyuKur } from './cozucu.ts';
 import { kaydet, kisaIleti, KullaniciHatasi } from './ipc.ts';
@@ -20,21 +22,25 @@ import { ayirAyari, bosOlur, dilim, dizge, guzelAyari, islem, kanallar, karsilas
 import { Ses } from './ses.ts';
 import { BOS_TERCIH, sesTercihiOku, type SesTercihi } from './ses-tercihi.ts';
 
-const TASLAK = !app.isPackaged;
+const TASLAK = !app.isPackaged || SINAMA_DERLEMESI;
 const ortam = (ad: string): string | undefined => TASLAK ? process.env[ad] : undefined;
 
 const UZAKTAN = ['remote-debugging-port', 'remote-debugging-pipe'];
-if (!TASLAK && [...UZAKTAN, 'no-sandbox', 'disable-web-security', 'load-extension', 'inspect', 'inspect-brk'].some(a => app.commandLine.hasSwitch(a))) app.exit(1);
+if (!TASLAK && [...UZAKTAN, 'no-sandbox', 'disable-web-security', 'load-extension', 'inspect', 'inspect-brk', 'gpu-launcher', 'renderer-cmd-prefix', 'utility-cmd-prefix', 'browser-subprocess-path', 'js-flags'].some(a => app.commandLine.hasSwitch(a))) app.exit(1);
 if (UZAKTAN.some(a => app.commandLine.hasSwitch(a))) app.exit(1);
 if (ortam('RESONA_CDP') === '1') app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 if (ortam('RESONA_GIZLI')) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.enableSandbox();
 semayiTanit();
-const veri = ortam('RESONA_VERI');
+const GECICI = path.join(app.getPath('temp'), 'resona-sinama-derlemesi'), SAHTE = SINAMA_DERLEMESI || !!ortam('RESONA_SAHTE');
+const veri = ortam('RESONA_VERI') ?? (SINAMA_DERLEMESI ? path.join(GECICI, 'veri') : undefined);
 if (veri) app.setPath('userData', path.resolve(veri));
 app.setName(URUN_ADI);
-if (!app.requestSingleInstanceLock()) app.exit(0);
+app.setAppUserModelId(UYGULAMA_KIMLIGI);
+const ILK = app.isPackaged ? 1 : 2;
+let istenen = istenenDosya(process.argv.slice(ILK), process.cwd());
+if (!app.requestSingleInstanceLock({ dosya: istenen })) app.exit(0);
 
 const MAIN = __dirname;
 let pencere: BrowserWindow | null = null, oturum: Oturum | null = null, kapaniyor = false, hazirlaniyor = false;
@@ -60,7 +66,7 @@ function ayarYaz(): void {
 }
 
 let ses: Ses, kayit: Kayit, ayirici: Ayirici, prova: Prova, guzel: Guzellestirici;
-const kok = (): string => path.resolve(process.env['RESONA_KLASOR'] ?? path.join(app.getPath('documents'), 'Resona'));
+const kok = (): string => path.resolve(ortam('RESONA_KLASOR') ?? (SINAMA_DERLEMESI ? path.join(GECICI, 'projeler') : path.join(app.getPath('documents'), 'Resona')));
 const yedekKlasoru = (): string => path.join(app.getPath('userData'), 'yedek');
 let dinlenen: Kimlik | null = null;
 const oturumAyari: OturumAyari = {
@@ -97,6 +103,18 @@ async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
     void ses.ac(o.proje.oran).catch(e => console.error('Ses açılamadı:', e));
     return { tamam: true, deger: null };
   } finally { hazirlaniyor = false; }
+}
+async function istenenProjeyiAc(): Promise<Sonuc> {
+  const dosya = istenen;
+  if (dosya === null || cikan) return vazgecildi;
+  istenen = null;
+  const y = projeYeri(dosya), bekle = (neden: string): Sonuc => { yay({ t: 'uyari', duzey: 'uyari', ileti: neden }); return vazgecildi; };
+  if ('ileti' in y) throw new KullaniciHatasi('dosya', y.ileti);
+  if (oturum && klasorKimligi(oturum.klasor) === klasorKimligi(y.klasor)) return { tamam: true, deger: null };
+  if (kayit.suruyor) return bekle(`Kayıt sürüyor. Önce kaydı durdur, sonra “${y.ad}” projesini aç.`);
+  if (oturum?.ekleniyor) return bekle(`Dosya ekleniyor. Bitince “${y.ad}” projesini aç.`);
+  if (guzel.calisiyor) return bekle(`Ses işleniyor. Bitince “${y.ad}” projesini aç.`);
+  return projeyiAc(() => Oturum.ac(y.klasor, oturumAyari));
 }
 async function projeyiKapat(): Promise<void> {
   if (!oturum) return;
@@ -263,6 +281,7 @@ function ipcKur(): void {
     const h = klasor;
     return projeyiAc(() => Oturum.ac(h, oturumAyari));
   });
+  k('istenenProje', [], istenenProjeyiAc);
   k('projeKapat', [], sessiz(projeyiKapat));
   k('uygula', [islem], async i => { await kayitsiz().islemUygula(i); return tamam; });
   k('geriAl', [], sessiz(() => kayitsiz().geriAl()));
@@ -361,6 +380,13 @@ function ipcKur(): void {
   k('sesimiDinle', [klipListesi], async klipler => ({ tamam: true, deger: await guzel.dinle(kayitsiz(), klipler) }));
   k('karsilastir', [bosOlur(karsilastirma)], async x => { await guzel.karsilastir(kayitsiz(), x); return tamam; });
   k('aktarVazgec', [], sessiz(() => vazgecme?.abort()));
+  k('surum', [], () => app.getVersion());
+  k('kaynakAc', [secenek('kod', 'lisans')], async ne => {
+    if (ortam('RESONA_GIZLI')) return tamam;
+    if (ne === 'kod') await shell.openExternal(KAYNAK_ADRESI);
+    else if (await shell.openPath(app.isPackaged ? path.join(path.dirname(process.execPath), 'lisanslar') : path.join(MAIN, '..', '..', 'lisanslar'))) throw new KullaniciHatasi('acilmadi', 'Lisans klasörü açılamadı.');
+    return tamam;
+  });
 }
 
 app.on('web-contents-created', (_e, w) => {
@@ -370,7 +396,7 @@ app.on('web-contents-created', (_e, w) => {
 
 async function pencereAc(): Promise<void> {
   const p = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 960, minHeight: 600, show: false, backgroundColor: '#17181b', title: URUN_ADI, autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 960, minHeight: 600, show: false, backgroundColor: '#17181b', title: URUN_ADI, autoHideMenuBar: true, ...(app.isPackaged ? {} : { icon: path.join(MAIN, '..', '..', 'paket', 'resona.ico') }),
     webPreferences: {
       preload: path.join(MAIN, 'preload.cjs'), sandbox: true, contextIsolation: true, webSecurity: true, nodeIntegration: false, nodeIntegrationInWorker: false,
       webviewTag: false, spellcheck: false, devTools: TASLAK, backgroundThrottling: false,
@@ -387,12 +413,12 @@ async function pencereAc(): Promise<void> {
     console.error('Arayüz süreci durdu:', d.reason);
     setTimeout(() => { if (!p.isDestroyed()) p.webContents.reload(); }, 300);
   });
-  p.webContents.on('did-finish-load', () => { sayfaVar = true; if (oturum) yay({ t: 'durum', durum: oturum.durum() }); yay({ t: 'ses', ses: ses.durum }); });
+  p.webContents.on('did-finish-load', () => { sayfaVar = true; if (oturum) yay({ t: 'durum', durum: oturum.durum() }); yay({ t: 'ses', ses: ses.durum }); if (istenen !== null) yay({ t: 'projeIstendi' }); });
   await p.loadURL(`${KOKEN}/`);
 }
 
 let cikan: Promise<void> | null = null;
-const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; });
+const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; if (istenen !== null && !kapaniyor) yay({ t: 'projeIstendi' }); });
 async function kapan(): Promise<void> {
   if (kapaniyor) return;
   try { await projeyiKapat(); } catch (e) {
@@ -401,11 +427,21 @@ async function kapan(): Promise<void> {
     if (await soru('Son değişiklikler diske yazılamadı.', 'Diskte yer aç ya da diski yeniden tak, sonra bir daha kapat. Şimdi kapatırsan son değişiklikler kaybolur; ses kayıtların durur.', ['Geri dön', 'Yine de kapat'], 0, 0) === 0) return;
   }
   kapaniyor = true;
+  if (istenen !== null) yenidenAc();
   await ses.kapat();
   app.quit();
 }
 
-app.on('second-instance', () => { if (pencere) { if (pencere.isMinimized()) pencere.restore(); pencere.focus(); } });
+const yenidenAc = (): void => app.relaunch({ args: [...process.argv.slice(1, ILK), ...(istenen === null ? [] : [istenen])] });
+app.on('second-instance', (_e, _argv, _klasor, ek) => {
+  const dosya = (ek as { dosya?: unknown } | null)?.dosya;
+  if (typeof dosya === 'string') istenen = dosya;
+  if (kapaniyor) return yenidenAc();
+  if (istenen !== null) yay({ t: 'projeIstendi' });
+  if (!pencere) return;
+  if (pencere.isMinimized()) pencere.restore();
+  if (!ortam('RESONA_GIZLI')) pencere.focus();
+});
 app.on('window-all-closed', () => { if (kapaniyor) app.quit(); else void cik(); });
 app.on('before-quit', e => { if (!kapaniyor) { e.preventDefault(); void cik(); } });
 process.on('unhandledRejection', e => console.error('Yakalanmayan hata:', e));
@@ -427,8 +463,8 @@ void app.whenReady().then(async () => {
   const aygit = ortam('RESONA_AYGIT') ?? (app.isPackaged ? path.join(process.resourcesPath, 'yerel', 'resona-aygit.exe') : path.join(MAIN, '..', 'yerel', 'resona-aygit.exe'));
   const efektYolu = ortam('RESONA_EFEKT') ?? (app.isPackaged ? path.join(process.resourcesPath, 'yerel', 'resona-efekt.node') : path.join(MAIN, '..', 'yerel', 'resona-efekt.node'));
   ses = new Ses({
-    exe: aygit.endsWith('.mjs') ? ortam('RESONA_NODE') ?? 'node' : aygit, arg: aygit.endsWith('.mjs') ? [aygit] : [], motorYolu: path.join(MAIN, 'motor.cjs'), efektYolu, sahte: !!ortam('RESONA_SAHTE'),
-    tercih: ayar.ses, tercihYaz: t => { if (ortam('RESONA_SAHTE')) return; ayar.ses = t; ayarYaz(); }, yay,
+    exe: aygit.endsWith('.mjs') ? ortam('RESONA_NODE') ?? 'node' : aygit, arg: aygit.endsWith('.mjs') ? [aygit] : [], motorYolu: path.join(MAIN, 'motor.cjs'), efektYolu, sahte: SAHTE,
+    tercih: ayar.ses, tercihYaz: t => { if (SAHTE) return; ayar.ses = t; ayarYaz(); }, yay,
   });
   kayit = new Kayit(ses, yay, path.join(app.getPath('userData'), 'bip'), yedekKlasoru());
   ayirici = new Ayirici(ses, yay);
