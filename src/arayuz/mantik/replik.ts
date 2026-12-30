@@ -1,6 +1,7 @@
 import type { Alim, Iz, Karakter, Kimlik, Klip, Proje, Replik, Video } from '../../ortak/proje.ts';
 import type { Islem } from '../../ortak/sozlesme.ts';
 import { islemKur, kayitIzi, metinsizMi, replikAdi as cekirdekAdi, replikDegistir, ozgunSes, replikKisi, replikKlipleri, uygula, videodanKayma } from '../../cekirdek/islemler.ts';
+import { dbDogrusal } from '../../cekirdek/miks.ts';
 
 const TAMAM: ReadonlySet<Replik['durum']> = new Set(['kaydedildi', 'secildi', 'onaylandi', 'mikste', 'bitti']);
 export const tamamMi = (r: Replik): boolean => TAMAM.has(r.durum);
@@ -11,13 +12,31 @@ export function ilerleme(l: Replik[]): { tamam: number; toplam: number } {
   const s = l.filter(sayilir);
   return { tamam: s.filter(tamamMi).length, toplam: s.length };
 }
-export function eksikReplikler(p: Proje): { sessiz: number; sesli: number } {
+export interface SesYeri { belge: Kimlik; kanal: number; bas: number; son: number; boy: number; kazanc: number }
+export interface EksikAdayi { boy: number; yerler: SesYeri[] }
+export const OLCU_SUTUN = 24;
+const DUYULUR = 10 ** (-50 / 20), DUYULUR_PAY = 1 / 8;
+export function eksikler(p: Proje): { sessiz: number; adaylar: EksikAdayi[] } {
   const solo = p.izler.some(z => z.solo), ozgun = new Set(ozgunSes(p)?.klipler.map(k => k.id)), metinli = new Set(p.replikler.filter(r => !metinsizMi(r)).map(r => r.id)), baskasi = new Set(p.alimlar.filter(a => a.replik !== null && metinli.has(a.replik)).map(a => a.belge));
-  const duyulan = new Set(p.izler.filter(z => z.rol !== 'kilavuz' && !z.sustur && z.kazanc !== '-inf' && (!solo || z.solo)).map(z => z.id));
-  const l = p.klipler.filter(k => duyulan.has(k.iz) && !k.sustur && k.kazanc !== '-inf' && !ozgun.has(k.id) && k.kaynak.tur === 'belge' && !baskasi.has(k.kaynak.belge)).sort((a, b) => a.bas - b.bas);
-  const dolu = (r: Replik): boolean => { let son = r.giris, n = 0; for (const k of l) { const a = Math.max(son, k.bas), b = Math.min(r.cikis, k.bas + k.uzunluk); if (b > a) { n += b - a; son = b; } } return n * 2 >= r.cikis - r.giris; };
-  const eksik = p.replikler.filter(r => sayilir(r) && !tamamMi(r)), sesli = eksik.filter(dolu).length;
-  return { sessiz: eksik.length - sesli, sesli };
+  const duyulan = new Map(p.izler.filter(z => z.rol !== 'kilavuz' && !z.sustur && z.kazanc !== '-inf' && (!solo || z.solo)).map(z => [z.id, dbDogrusal(z.kazanc)])), belgeler = new Map(p.belgeler.map(b => [b.id, b]));
+  const l = p.klipler.flatMap(k => { const b = k.kaynak.tur === 'belge' && !baskasi.has(k.kaynak.belge) ? belgeler.get(k.kaynak.belge) : undefined, z = duyulan.get(k.iz); return b && z !== undefined && !k.sustur && k.kazanc !== '-inf' && !ozgun.has(k.id) ? [{ k, b, kazanc: z * dbDogrusal(k.kazanc) }] : []; }).sort((x, y) => x.k.bas - y.k.bas);
+  const eksik = p.replikler.filter(r => sayilir(r) && !tamamMi(r)), adaylar = eksik.flatMap((r): EksikAdayi[] => {
+    const yerler: SesYeri[] = [], boy = r.cikis - r.giris;
+    let son = r.giris, n = 0;
+    for (const { k, b, kazanc } of l) {
+      const bas = Math.max(r.giris, k.bas), bit = Math.min(r.cikis, k.bas + k.uzunluk), yer = (x: number): number => Math.round((k.icerikBas + x - k.bas) * b.oran / p.oran);
+      if (bit <= bas) continue;
+      if (bit > son) { n += bit - Math.max(son, bas); son = bit; }
+      yerler.push({ belge: b.id, kanal: b.kanallar.length, bas: yer(bas), son: yer(bit), boy: bit - bas, kazanc });
+    }
+    return n * 2 >= boy ? [{ boy, yerler }] : [];
+  });
+  return { sessiz: eksik.length - adaylar.length, adaylar };
+}
+export const sesPayi = (tepeler: Float32Array, kazanc: number): number => { let n = 0; for (let i = 0; i + 1 < tepeler.length; i += 2) if (Math.max(-tepeler[i]!, tepeler[i + 1]!) * kazanc >= DUYULUR) n += 2; return n / Math.max(2, tepeler.length); };
+export function eksikReplikler({ sessiz, adaylar }: ReturnType<typeof eksikler>, pay: (y: SesYeri) => number = () => 1): { sessiz: number; sesli: number } {
+  const sesli = adaylar.filter(a => a.yerler.reduce((t, y) => t + pay(y) * y.boy, 0) >= a.boy * DUYULUR_PAY).length;
+  return { sessiz: sessiz + adaylar.length - sesli, sesli };
 }
 export function siradakiEksik(l: Replik[], secili: Kimlik | null): Replik | null {
   const i = l.findIndex(r => r.id === secili), eksik = (r: Replik): boolean => sayilir(r) && !tamamMi(r);
@@ -32,6 +51,11 @@ export function replikAdi(p: Proje, r: Replik): string {
   if (metinsizMi(r)) return cekirdekAdi(p, r);
   const k = karakteri(p, r);
   return k ? `${r.no} · ${k.ad}` : String(r.no);
+}
+export const suzulen = (l: Replik[], karakter: Kimlik | null): Replik[] => karakter ? l.filter(r => r.karakter === karakter) : l;
+export function yerineSec(eski: Replik[], secili: Kimlik, kalan: Replik[]): Replik | null {
+  const i = eski.findIndex(r => r.id === secili), var_ = new Set(kalan.map(r => r.id));
+  return eski.slice(i + 1).find(r => var_.has(r.id)) ?? eski.slice(0, Math.max(0, i)).findLast(r => var_.has(r.id)) ?? null;
 }
 export const alimlari = (p: Proje, r: Replik): Alim[] => p.alimlar.filter(a => a.replik === r.id && !a.copte);
 export const repligiCalan = (p: Proje, r: Replik): Klip | null => replikKlipleri(p, r.id)[0] ?? null;

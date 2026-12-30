@@ -5,12 +5,12 @@ import { karedenOrnek, kareyeCevir } from '../../src/cekirdek/zamanKodu.ts';
 import type { Medya, Proje } from '../../src/ortak/proje.ts';
 import { anlikKonum, Esleyici, hamKonum, kareOrtasi, videoSaniyesi } from '../../src/arayuz/mantik/esleme.ts';
 import { cetvelAdimi, enSeyrek, EN_SIK, goster, kaydir, ornekte, pikselde, sigdir, yakinlastir } from '../../src/arayuz/mantik/gorunum.ts';
-import { aktarUzunlugu, alimlari, altyazisi, eksikReplikler, hedefBul, ilerleme, imlectenHedef, replikAdi, replikYaz, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
+import { aktarUzunlugu, alimlari, altyazisi, eksikler, eksikReplikler, hedefBul, ilerleme, imlectenHedef, replikAdi, replikYaz, sesPayi, suzulen, yerineSec, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
 import { kontrast, turet } from '../../src/arayuz/mantik/renk.ts';
 import { bolmeEngeli, cizimSirasi, KENARDAN_KESILMEZ, klipBul, secimTikla, tasimaFarki, yapis } from '../../src/arayuz/mantik/secim.ts';
 import { IZ_BOY, izSirasi, izYerleri, paylastir } from '../../src/arayuz/mantik/yerlesim.ts';
 import { bolge, mikrofonOlu, olcekYeri, sessizligiIzle, surguden, surguye, TAKIP_YOK, type SessizlikTakibi } from '../../src/arayuz/mantik/seviye.ts';
-import { dbYaz, dosyadanAd, kareOku, kisaZaman, saatYaz, sayacYaz, tarihYaz, zamanOku } from '../../src/arayuz/mantik/yazim.ts';
+import { dbYaz, dosyadanAd, kareOku, kisaYol, kisaZaman, saatYaz, sayacYaz, tarihYaz, zamanOku } from '../../src/arayuz/mantik/yazim.ts';
 
 const S = 48000, NTSC = { pay: 24000, payda: 1001 };
 const kayit = (kare: number): Medya => ({ id: crypto.randomUUID(), ad: 'k', konum: { tur: 'proje', yol: `medya/kayit/${crypto.randomUUID()}.wav` }, boy: kare * 4 + 80, sha256: null, tur: 'kayit', ses: { oran: S, kanal: 1, ornekSayisi: kare, depo: 'f32' } });
@@ -232,15 +232,29 @@ describe('replikler', () => {
     expect(komsu(l, l[0]!.id, -1)).toBeNull(); expect(komsu(l, l[0]!.id, 1)?.no).toBe(2);
   });
   it('kaydedilmeyen replikten yerinde başka ses olan ayrılır; susturulmuş ya da kısacık değen ses sayılmaz', () => {
+    const eksik = (p: Proje): { sessiz: number; sesli: number } => eksikReplikler(eksikler(p));
     const ses = (p: Proje, bas: number, sn: number, rol: 'diger' | 'kilavuz' = 'diger'): Proje => { const m = { ...kayit(sn * S), tur: 'iceAlinan' as const }; return isle(p, sesEkle(p, m, belgeKur(m), 'Dışarıdan', rol, bas * S, true)); };
-    expect(eksikReplikler(p0)).toEqual({ sessiz: 3, sesli: 0 });
-    const p = ses(ses(p0, 1, 1), 5, 1); expect(eksikReplikler(p)).toEqual({ sessiz: 1, sesli: 2 });
-    expect(eksikReplikler(ses(p0, 1.8, 0.5))).toEqual({ sessiz: 3, sesli: 0 }); expect(eksikReplikler(ses(p0, 0, 7, 'kilavuz'))).toEqual({ sessiz: 3, sesli: 0 });
+    expect(eksik(p0)).toEqual({ sessiz: 3, sesli: 0 });
+    const p = ses(ses(p0, 1, 1), 5, 1); expect(eksik(p)).toEqual({ sessiz: 1, sesli: 2 });
+    expect(eksik(ses(p0, 1.8, 0.5))).toEqual({ sessiz: 3, sesli: 0 }); expect(eksik(ses(p0, 0, 7, 'kilavuz'))).toEqual({ sessiz: 3, sesli: 0 });
     const son = p.klipler.at(-1)!;
-    expect(eksikReplikler({ ...p, klipler: p.klipler.map(k => ({ ...k, sustur: k.id === son.id })) })).toEqual({ sessiz: 2, sesli: 1 });
-    expect(eksikReplikler({ ...p, izler: p.izler.map(z => ({ ...z, sustur: true })) })).toEqual({ sessiz: 3, sesli: 0 });
-    expect(eksikReplikler({ ...p, izler: p.izler.map((z, i) => ({ ...z, solo: i === 0 })) }).sesli).toBe(p.klipler.filter(k => k.iz === p.izler[0]!.id).length);
-    expect(eksikReplikler(alim(p0, r[0]!.id, S, 6 * S))).toEqual({ sessiz: 2, sesli: 0 });
+    expect(eksik({ ...p, klipler: p.klipler.map(k => ({ ...k, sustur: k.id === son.id })) })).toEqual({ sessiz: 2, sesli: 1 });
+    expect(eksik({ ...p, izler: p.izler.map(z => ({ ...z, sustur: true })) })).toEqual({ sessiz: 3, sesli: 0 });
+    expect(eksik({ ...p, izler: p.izler.map((z, i) => ({ ...z, solo: i === 0 })) }).sesli).toBe(p.klipler.filter(k => k.iz === p.izler[0]!.id).length);
+    expect(eksik(alim(p0, r[0]!.id, S, 6 * S))).toEqual({ sessiz: 2, sesli: 0 });
+  });
+  it('repliğin yerindeki ses sessizse ya da yalnız ucuna değiyorsa replik eksik sayılır; düzeyi kısılınca da', () => {
+    const m = { ...kayit(7 * S), tur: 'iceAlinan' as const }, p = isle(p0, sesEkle(p0, m, belgeKur(m), 'İz', 'diger', 0, true)), e = eksikler(p), sessiz = new Float32Array(48), dolu = Float32Array.from({ length: 48 }, (_, i) => i % 2 ? 0.1 : -0.1), uc = dolu.map((x, i) => i < 4 ? x : 0);
+    expect(eksikReplikler(e, y => sesPayi(dolu, y.kazanc))).toEqual({ sessiz: 0, sesli: 3 }); expect(eksikReplikler(e, y => sesPayi(sessiz, y.kazanc))).toEqual({ sessiz: 3, sesli: 0 }); expect(eksikReplikler(e, y => sesPayi(uc, y.kazanc))).toEqual({ sessiz: 3, sesli: 0 });
+    expect(sesPayi(dolu, 1)).toBe(1); expect(sesPayi(dolu, 0.01)).toBe(0); expect(sesPayi(new Float32Array(0), 1)).toBe(0);
+    const iki = isle(p, sesEkle(p, { ...m, id: crypto.randomUUID() }, belgeKur({ ...m, id: crypto.randomUUID() }), 'İkinci iz', 'diger', 0, true)), son = iki.belgeler.at(-1)!.id;
+    expect(eksikReplikler(eksikler(iki), y => sesPayi(y.belge === son ? dolu : sessiz, y.kazanc))).toEqual({ sessiz: 0, sesli: 3 });
+    expect(eksikler({ ...p, izler: p.izler.map(z => ({ ...z, kazanc: -20 })) }).adaylar[0]!.yerler[0]!.kazanc).toBeCloseTo(0.1, 6);
+  });
+  it('süzülen listede seçim en yakın sonrakine, yoksa öncekine geçer', () => {
+    const l = sirali(p0), k = l[0]!.karakter, x = l.map((q, i) => ({ ...q, karakter: i === 1 ? 'baska' : k }));
+    expect(suzulen(x, null)).toBe(x); expect(suzulen(x, k).map(q => q.no)).toEqual([1, 3]); expect(suzulen(x, 'yok')).toEqual([]);
+    expect(yerineSec(x, x[1]!.id, suzulen(x, k))?.no).toBe(3); expect(yerineSec(x, x[2]!.id, suzulen(x, 'baska'))?.no).toBe(2); expect(yerineSec(x, x[0]!.id, [])).toBeNull(); expect(yerineSec([], 'yok', x)).toBeNull();
   });
   it('üst üste binen repliklerin altyazısı birlikte görünür', () => {
     const p = { ...p0, replikler: p0.replikler.map(x => x.no === 2 ? { ...x, giris: 1.5 * S } : x) }, [a, b] = sirali(p) as [Proje['replikler'][0], Proje['replikler'][0]];
@@ -261,6 +275,11 @@ describe('replikler', () => {
 
 describe('yazım, düzey, renk', () => {
   it('sayaç', () => { expect(sayacYaz(44.72 * S, S)).toBe('00:00:44,720'); expect(sayacYaz(3661 * S, S)).toBe('01:01:01,000'); expect(sayacYaz(S - 1, S)).toBe('00:00:00,999'); expect(sayacYaz(441, 44100)).toBe('00:00:00,010'); });
+  it('aynı adlı projeler klasörünün ayıran en kısa bölümüyle yazılır', () => {
+    const l = ['C:\\B\\Resona\\Bölüm 1', 'D:\\gelen\\Ayşe’den\\Bölüm 1', 'D:\\eski\\Ayşe’den\\bölüm 1', 'C:\\B\\Resona\\Bölüm 1 (2)'];
+    expect(l.map(y => kisaYol(y, l))).toEqual(['Resona\\Bölüm 1', 'gelen\\Ayşe’den\\Bölüm 1', 'eski\\Ayşe’den\\bölüm 1', 'Bölüm 1 (2)']);
+    expect(kisaYol('D:\\Bölüm 1', ['D:\\Bölüm 1', 'D:\\a\\Bölüm 1'])).toBe('D:\\Bölüm 1');
+  });
   it('kısa zaman', () => { expect(kisaZaman(64.25, 1)).toBe('01:04,3'); expect(kisaZaman(59.99, 1)).toBe('01:00,0'); expect(kisaZaman(3600)).toBe('1:00:00'); });
   it('tarih', () => { const s = new Date(2026, 11, 29, 15); expect(tarihYaz(new Date(2026, 11, 29, 9, 5).toISOString(), s)).toBe('Bugün 09.05'); expect(tarihYaz(new Date(2026, 11, 28, 23, 59).toISOString(), s)).toBe('Dün 23.59'); expect(tarihYaz(new Date(2025, 0, 2).toISOString(), s)).toBe('2 Ocak 2025'); expect(tarihYaz('bozuk', s)).toBe(''); });
   it('dosyadan ad', () => { expect(dosyadanAd('Tuz_Rotasi 4.mp4')).toBe('Tuz Rotasi 4'); expect(dosyadanAd('.mp4')).not.toBe(''); });

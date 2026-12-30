@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { metinsizMi, ozgunDegistir, ozgunSes, replikSil } from '../../cekirdek/islemler.ts';
 import type { Proje, Replik } from '../../ortak/proje.ts';
-import { boyKoy, canli, duzenlemeAc, duzenlemeBirak, islemUygula, kayitta, konumSimdi, projesi, replikSec, secimiKaldir, taslagiYaz, taslakKoy, tepeAdimi, tercihKoy, useArayuz, type Taslak } from '../durum.ts';
+import { boyKoy, canli, dosyaEkleniyor, duzenlemeAc, duzenlemeBirak, islemUygula, kayitta, konumSimdi, projesi, replikSec, secimiKaldir, taslagiYaz, taslakKoy, tepeAdimi, tercihKoy, useArayuz, type Taslak } from '../durum.ts';
 import { kis, type Gorunum } from '../mantik/gorunum.ts';
 import { karakteri, komsu, replikAdi, sirali } from '../mantik/replik.ts';
 import { turet } from '../mantik/renk.ts';
@@ -77,12 +77,12 @@ function MetinDuzenle({ p, t }: { p: Proje; t: Taslak }) {
 }
 
 function ReplikMetni({ p, boy }: { p: Proje; boy: number | undefined }) {
-  const id = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kayit = useArayuz(s => s.kayit), olu = useArayuz(s => s.girisOlu), salt = useArayuz(s => !!s.durum?.salt), kapali = kayit.durum !== 'yok', taslak = useArayuz(s => s.duzenlenen);
+  const id = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kayit = useArayuz(s => s.kayit), olu = useArayuz(s => s.girisOlu), salt = useArayuz(s => !!s.durum?.salt), kapali = kayit.durum !== 'yok', taslak = useArayuz(s => s.duzenlenen), ekleniyor = useArayuz(dosyaEkleniyor);
   const l = sirali(p).filter(r => !karakter || r.karakter === karakter), r = p.replikler.find(x => x.id === (kapali ? kayit.replik : id)) ?? null;
   const sinif = `metinK ${boy === undefined ? '' : 'boylu'}`, bicim = degisken({ '--renk': '#7F8A8E', ...(boy === undefined ? {} : { '--boy': `${boy}px` }) });
   if (!r) return <div className={`${sinif} bos`} style={bicim}>
     {kapali ? <><ReplikSeridi p={p} r={null} renk="#7F8A8E" /><div className="metinO"><b>{kayit.durum === 'geriSayim' ? 'Hazır ol' : 'Kayıt sürüyor'}</b>{olu ? <p className="oluY">Mikrofondan hiç ses gelmiyor. Durdur, mikrofona bak.</p> : <p>Durdurana kadar sürer. İz: {kayit.izAdi}</p>}</div></>
-      : <div className="metinO"><p><b>Kayıt’a bas, imlecin olduğu yerden başlar.</b></p><p>{p.replikler.length ? 'Bir repliği kaydetmek için soldan seç.' : 'Metin görmek istersen SRT ekle.'}</p></div>}
+      : <div className="metinO"><p><b>{ekleniyor ? 'Dosya ekleniyor. Bitince kaydedebilirsin.' : 'Kayıt’a bas, imlecin olduğu yerden başlar.'}</b></p><p>{p.replikler.length ? 'Bir repliği kaydetmek için soldan seç.' : 'Metin görmek istersen SRT ekle.'}</p></div>}
   </div>;
   const k = karakteri(p, r), renk = k?.renk ?? '#7F8A8E', once = komsu(l, r.id, -1), sonra = komsu(l, r.id, 1), yazisiz = metinsizMi(r);
   if (taslak?.replik === r.id && !kapali) return <div className={sinif} style={bicim}><MetinDuzenle key={JSON.stringify([r.id, taslak.ilk])} p={p} t={taslak} /></div>;

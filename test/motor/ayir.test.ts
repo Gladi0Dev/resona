@@ -75,15 +75,23 @@ describe('izleri ayır', () => {
     expect(b).toMatchObject({ kanal: 6, kare: 3501 });
     for (let n = 0; n < kay.length; n++) if (f[3000 + n] !== kay[n]) throw new Error(`örnek ${n}`);
   });
-  test('işlenmiş izlerin toplamı mikse eşit; mono iz mono, yana yatık iz stereo', async () => {
+  test('işlenmiş izlerin toplamı mikse eşit; hepsi iki kanallı', async () => {
     const p = kurgu(), uz = son(p), { klasor, adlar } = await calis(p, true, 32), o = new Okuyucu(), miks = path.join(k, 'miks.wav');
     await aktar(miksGoruntusu(p, 1, yolu), { yol: miks, bit: 32, bas: 0, son: uz }, o, null, () => false, () => {}); o.kapat();
     const m = (await wavOku(miks)).f, t = new Float64Array(uz * 2), kanallar: number[] = [];
     for (const a of adlar) { const { f, b } = await wavOku(path.join(klasor, a)); kanallar.push(b.kanal); for (let n = 0; n < uz; n++) { t[2 * n]! += f[n * b.kanal]!; t[2 * n + 1]! += f[n * b.kanal + b.kanal - 1]!; } }
-    expect(kanallar).toEqual([1, 2, 2, 2]);
+    expect(kanallar).toEqual([2, 2, 2, 2]);
     let en = 0, tepe = 0;
     for (let i = 0; i < t.length; i++) { en = Math.max(en, Math.abs(t[i]! - m[i]!)); tepe = Math.max(tepe, Math.abs(m[i]!)); }
     expect(tepe).toBeGreaterThan(0.3); expect(en).toBeLessThan(3e-7);
+  });
+  test('işlenmiş iz geri konup üç kez daha ayrılsa da düzeyi değişmez; mono, stereo, kısılmış, tek başına ya da birlikte', async () => {
+    const miksle = async (p: Proje): Promise<Float32Array> => { const o = new Okuyucu(), y = path.join(k, `tur${++no}.wav`); await aktar(miksGoruntusu(p, 1, yolu), { yol: y, bit: 32, bas: 0, son: son(p) }, o, null, () => false, () => {}); o.kapat(); return (await wavOku(y)).f; };
+    const geriKoy = async (klasor: string, adlar: string[], ad: string): Promise<Proje> => { let p = bos(ad, O); for (const a of adlar) { const y = path.join(klasor, a), { b } = await wavOku(y), m = sesMedyasi(b.kare, b.oran as 48000, b.kanal); fs.copyFileSync(y, yolu(m)); p = uygula(p, I.sesEkle(p, m, I.belgeKur(m), a, 'diger', 0, true)); } return p; };
+    for (const yasa of [-3, 0, -4.5, -6] as const) for (const bit of [24, 32] as const) for (const kur of [() => ses(bos('Tek', O), 'Ses', 60000, 1, 500), kurgu]) {
+      let p: Proje = { ...kur(), panYasasi: yasa }; const ilk = await miksle(p), pay = bit === 24 ? p.izler.length * 3 * 2 ** -23 : 1e-6;
+      for (let tur = 1; tur <= 3; tur++) { const { klasor, adlar } = await calis(p, true, bit); p = { ...await geriKoy(klasor, adlar, `Tur ${tur}`), panYasasi: yasa }; const f = await miksle(p); let en = 0; for (let i = 0; i < ilk.length; i++) en = Math.max(en, Math.abs(f[i]! - ilk[i]!)); expect(f.length).toBe(ilk.length); expect(en, `yasa ${yasa}, ${bit} bit, tur ${tur}`).toBeLessThan(pay); }
+    }
   });
   test.skipIf(!fs.existsSync(URUN))('zincirli izler: işlenmiş dosyaların toplamı zincirli mikse eşit, ana çıkış zinciri uygulanmaz; hamda zincir yok', async () => {
     const e = new Efektler(URUN), ef = (tur: string, param = {}): Proje['izler'][0]['efektler'][0] => ({ id: crypto.randomUUID(), tur, surum: 1, acik: true, karisim: 1, konum: 'faderOnce', param });
@@ -96,7 +104,7 @@ describe('izleri ayır', () => {
     for (const a of adlar) { const { f, b } = await wavOku(path.join(klasor, a)); kanallar.push(b.kanal); for (let n = 0; n < uz; n++) { t[2 * n]! += f[n * b.kanal]!; t[2 * n + 1]! += f[n * b.kanal + b.kanal - 1]!; } }
     let en = 0;
     for (let i = 0; i < t.length; i++) en = Math.max(en, Math.abs(t[i]! - m[i]!));
-    expect(kanallar).toEqual([1, 2, 2, 2]); expect(en).toBeLessThan(3e-7); expect(sa.tepe).toBeLessThan(0.11); expect(sn.tepe).toBeGreaterThan(0.2);
+    expect(kanallar).toEqual([2, 2, 2, 2]); expect(en).toBeLessThan(3e-7); expect(sa.tepe).toBeLessThan(0.11); expect(sn.tepe).toBeGreaterThan(0.2);
     expect(s.olcumler.map(x => x.iz)).toEqual([0, 1, 2, 3]); expect(s.olcumler.every(x => x.tepe > 0 && x.lufs !== null)).toBe(true); expect(s.uyarilar).toEqual([]);
     const h1 = await calis(p, false, 32, undefined, { e }), h2 = await calis({ ...p, izler: p.izler.map(z => ({ ...z, efektler: [] })) }, false, 32);
     for (const [i, a] of h1.adlar.entries()) expect(fs.readFileSync(path.join(h1.klasor, a)).equals(fs.readFileSync(path.join(h2.klasor, h2.adlar[i]!)))).toBe(true);

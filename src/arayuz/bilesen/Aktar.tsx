@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Proje } from '../../ortak/proje.ts';
 import { izDegistir, klipTasi, ozgunDegistir, ozgunSes } from '../../cekirdek/islemler.ts';
 import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI, yankiliMi, zincirKur } from '../../cekirdek/miks.ts';
 import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, sesxAl, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
-import { aktarUzunlugu, eksikReplikler, etkinVideo, ilerleme, videoKaymasi } from '../mantik/replik.ts';
+import { aktarUzunlugu, eksikler, eksikReplikler, etkinVideo, ilerleme, OLCU_SUTUN, sesPayi, videoKaymasi, type SesYeri } from '../mantik/replik.ts';
 import { kisaZaman, oranYaz, sayiYaz } from '../mantik/yazim.ts';
 import { AktarSecimi, HamKalanlar, VideoDenetimi } from './AktarSecimi.tsx';
 import { IzleriAyir, useIzSecimi } from './IzleriAyir.tsx';
@@ -15,13 +15,32 @@ import '../stil/guzel.css';
 const TURLER: [16 | 24 | 32, string, string][] = [[24, '24 bit', 'Çoğu iş için doğru seçim.'], [16, '16 bit', 'Daha küçük dosya. Eski programlar da açar.'], [32, '32 bit', 'Mikse başka programda devam edilecekse.']];
 const DUGME: Record<AktarTuru, string> = { video: 'Videoyu al', wav: 'WAV al', izler: 'Ayır', sesx: 'Hazırla' };
 
+const yerAdi = (y: SesYeri): string => `${y.belge}/${y.bas}/${y.son}/${y.kazanc}`;
+async function yerPayi(y: SesYeri): Promise<number> {
+  const l = await Promise.all(Array.from({ length: Math.min(2, y.kanal) }, (_, i) => kopru().tepeler(y.belge, i, y.bas, y.son, OLCU_SUTUN).catch(() => null)));
+  return Math.max(...l.map(x => x?.tamam ? sesPayi(x.deger, y.kazanc) : 1));
+}
+function useEksikler(p: Proje): { sessiz: number; sesli: number } {
+  const e = useMemo(() => eksikler(p), [p]), [paylar, paylarKoy] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    let iptal = false;
+    void (async () => {
+      const m = new Map<string, number>();
+      for (const y of e.adaylar.flatMap(a => a.yerler)) { if (iptal) return; const ad = yerAdi(y); if (!m.has(ad)) m.set(ad, await yerPayi(y)); }
+      if (!iptal && m.size) paylarKoy(m);
+    })();
+    return () => { iptal = true; };
+  }, [e]);
+  return useMemo(() => eksikReplikler(e, y => paylar.get(yerAdi(y)) ?? 1), [e, paylar]);
+}
+
 function MiksDenetimi({ p, video, kapali }: { p: Proje; video: boolean; kapali: boolean }) {
-  const { tamam, toplam } = ilerleme(p.replikler), eksik = eksikReplikler(p), solo = p.izler.filter(z => z.solo);
+  const { tamam, toplam } = ilerleme(p.replikler), eksik = useEksikler(p), solo = p.izler.filter(z => z.solo);
   const kayan = videoKaymasi(p), calan = new Set(p.klipler.map(k => k.iz)), oz = ozgunSes(p), sessiz = p.izler.filter(z => z.rol !== 'kilavuz' && !oz?.izler.includes(z) && calan.has(z.id) && (z.sustur || z.kazanc === '-inf'));
   return <ul className="denetim">
     {toplam > 0 && tamam === toplam && <li className="iyi"><Simge ad="tik" />Bütün replikler kaydedildi.</li>}
     {eksik.sessiz > 0 && <li className="uyari"><Simge ad="uyar" />{eksik.sessiz} replik kaydedilmedi. O yerler sessiz kalır.</li>}
-    {eksik.sesli > 0 && <li><Simge ad="bilgi" />{eksik.sesli} replik Resona’da kaydedilmedi ama {eksik.sesli === 1 ? 'yerinde' : 'yerlerinde'} başka ses var.</li>}
+    {eksik.sesli > 0 && <li className="uyari"><Simge ad="uyar" />{eksik.sesli} replik kaydedilmedi. {eksik.sesli === 1 ? 'Yerinde' : 'Yerlerinde'} başka ses var, dinleyip denetle.</li>}
     {oz?.acik && <li className="uyari"><Simge ad="uyar" /><span>Özgün ses açık, dosyada o da duyulur.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(ozgunDegistir(p, { sustur: true }, 'Özgün sesi sustur'))}>Sustur</button></li>}
     {oz?.acik && kayan.map(({ klip: k, fark }) => <li key={k.id} className="uyari"><Simge ad="uyar" /><span>Özgün ses videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Yerine koy</button></li>)}
     {sessiz.map(z => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” izi {z.sustur ? 'susturulmuş' : 'sonuna kadar kısılmış'}, dosyada duyulmaz.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(izDegistir(p, z.id, z.sustur ? { sustur: false } : { kazanc: 0 }, 'İzin sesini aç'))}>Aç</button></li>)}

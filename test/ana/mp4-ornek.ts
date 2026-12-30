@@ -7,11 +7,11 @@ export const yazi = (s: string): Uint8Array => Uint8Array.from(s, c => c.charCod
 export const birles = (...l: Uint8Array[]): Uint8Array => Uint8Array.from(l.flatMap(x => [...x]));
 export const KARE = 100, FILM = 1000, ZAMAN = 25;
 
-interface Ayar { boy: number; ek?: Uint8Array[]; elst?: Uint8Array; dref?: number; kod?: string; izEk?: Uint8Array[] }
+interface Ayar { boy: number; ek?: Uint8Array[]; elst?: Uint8Array; ctts?: number[]; dref?: number; kod?: string; izEk?: Uint8Array[] }
 export function kaynak(a: Ayar): { oku: Oku; boy: number; bas: Uint8Array } {
   const kur = (ilk: number): Uint8Array => {
     const stsd = kutu('stsd', u32(0, 1), kutu(a.kod ?? 'avc1', new Uint8Array(70), new Uint8Array(8)));
-    const stbl = kutu('stbl', stsd, kutu('stts', u32(0, 1, KARE, 1)), kutu('ctts', u32(0, 2, 1, 2, KARE - 1, 1)), kutu('stss', u32(0, 2, 1, 51)), kutu('stsc', u32(0, 1, 1, 10, 1)), kutu('stsz', u32(0, a.boy, KARE)), kutu('co64', u32(0, KARE / 10), u64(...Array.from({ length: KARE / 10 }, (_, i) => ilk + i * 10 * a.boy))));
+    const stbl = kutu('stbl', stsd, kutu('stts', u32(0, 1, KARE, 1)), kutu('ctts', u32(0, (a.ctts?.length ?? 4) / 2, ...a.ctts ?? [1, 2, KARE - 1, 1])), kutu('stss', u32(0, 2, 1, 51)), kutu('stsc', u32(0, 1, 1, 10, 1)), kutu('stsz', u32(0, a.boy, KARE)), kutu('co64', u32(0, KARE / 10), u64(...Array.from({ length: KARE / 10 }, (_, i) => ilk + i * 10 * a.boy))));
     const trak = kutu('trak', kutu('tkhd', u32(3, 0, 0, 1, 0, 4000), new Uint8Array(60)), ...(a.elst ? [kutu('edts', a.elst)] : []), ...(a.izEk ?? []),
       kutu('mdia', kutu('mdhd', u32(0, 0, 0, ZAMAN, KARE, 0)), kutu('hdlr', u32(0, 0), yazi('vide'), new Uint8Array(13)), kutu('minf', kutu('vmhd', u32(1, 0, 0)), kutu('dinf', kutu('dref', u32(0, 1), kutu('url ', u32(a.dref ?? 1)))), stbl)));
     return birles(kutu('ftyp', yazi('isom'), u32(512), yazi('isom')), kutu('moov', kutu('mvhd', u32(0, 0, 0, FILM, 4000), new Uint8Array(76), u32(2)), trak, ...(a.ek ?? [])), u32(1), yazi('mdat'), u64(16 + KARE * a.boy));

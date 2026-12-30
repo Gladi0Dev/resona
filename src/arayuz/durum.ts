@@ -9,7 +9,7 @@ import { goster, kis, sigdir, sinirla, type Gorunum } from './mantik/gorunum.ts'
 import { cizilenAralik, donguAraligi, donguBasi, sonrakiHiz, type Aralik } from './mantik/dongu.ts';
 import { anlikKonum, type SaatAni } from './mantik/esleme.ts';
 import { ayarBos, dinlemeYeri, hepsininAyari, isinHami, izAyari, oyuncuSesleri, seciliSes, sesHali, tamHam } from './mantik/guzel.ts';
-import { alimlari, hedefBul, imlecSiniri, imlectenHedef, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali } from './mantik/replik.ts';
+import { alimlari, hedefBul, imlecSiniri, imlectenHedef, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali, suzulen, yerineSec } from './mantik/replik.ts';
 import { mikrofonOlu, sessizligiIzle, TAKIP_YOK } from './mantik/seviye.ts';
 import { IZ_BOY } from './mantik/yerlesim.ts';
 
@@ -80,6 +80,18 @@ export function tercihKoy(t: Partial<Pick<ArayuzDurumu, Tercih>>): void {
   koy(t);
   const { altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari } = al();
   try { localStorage.setItem(ANAHTAR, JSON.stringify({ altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari })); } catch { }
+}
+const SUZGEC = 'resona.suzgec', EN_COK_SUZGEC = 200;
+function suzgecOku(): Record<Kimlik, Kimlik> {
+  try { const v = JSON.parse(localStorage.getItem(SUZGEC) ?? '{}') as unknown; return Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([a, x]) => a.length === 36 && typeof x === 'string')) as Record<Kimlik, Kimlik>; } catch { return {}; }
+}
+function suzgecYaz(p: Kimlik, karakter: Kimlik | null): void {
+  const { [p]: _, ...kalan } = suzgecOku();
+  try { localStorage.setItem(SUZGEC, JSON.stringify(Object.fromEntries([...Object.entries(kalan), ...(karakter ? [[p, karakter]] : [])].slice(-EN_COK_SUZGEC)))); } catch { }
+}
+function hatirlananSuzgec(p: Proje, l: readonly Replik[]): Kimlik | null {
+  const k = p.karakterler.length > 1 ? suzgecOku()[p.id] : undefined;
+  return k && l.some(r => r.karakter === k) ? k : null;
 }
 export const panelKoy = (a: PanelAdi, h: PanelHali): void => tercihKoy({ paneller: { ...al().paneller, [a]: h } });
 export function boyKoy(ad: BoyAdi, px: number | null, yaz = true): void {
@@ -224,7 +236,7 @@ export async function taslagiYaz(): Promise<boolean> {
   koy({ duzenlenen: null });
   const simdi = r && taslakKur(p!, r), i = r && !dokunulmadi(t) ? replikYaz(p!, r.id, t.metin === t.ilk.metin ? simdi!.metin : t.metin, t.kisi === t.ilk.kisi ? simdi!.kisi : t.kisi) : null;
   if (!i || await islemUygula(i)) return true;
-  if (al().duzenlenen === null && proje()?.replikler.some(x => x.id === t.replik) && !kayitta()) koy({ ekran: 'kayit', replik: t.replik, duzenlenen: t });
+  if (al().duzenlenen === null && proje()?.replikler.some(x => x.id === t.replik) && !kayitta()) koy(s => ({ ekran: 'kayit', replik: t.replik, duzenlenen: t, ...(s.karakter && r?.karakter !== s.karakter ? { karakter: null } : {}) }));
   return false;
 }
 async function yaziyiBitir(): Promise<boolean> {
@@ -235,6 +247,9 @@ async function yaziyiBitir(): Promise<boolean> {
 }
 export const geriAl = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.geriAd) await adimla(() => kopru().geriAl()); };
 export const yinele = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.yineleAd) await adimla(() => kopru().yinele()); };
+
+export const dosyaEkleniyor = (s: ArayuzDurumu): boolean => / (ekleniyor|okunuyor)$/.test(s.mesgul ?? '');
+export const videoEkleniyor = (s: ArayuzDurumu): boolean => s.mesgul === EKLENIYOR.video || /\.(mp4|m4v|mov|webm) ekleniyor$/i.test(s.mesgul ?? '');
 
 let calBekliyor = false, calNo = 0, durduMs = 0, dinleSon: number | null = null, dinleOncesi = 0;
 function calmaBitti(ek: Partial<ArayuzDurumu> = {}): void {
@@ -359,7 +374,7 @@ export function imleciGoster(): void {
 export function replikSec(r: Replik, imlecle = true): void {
   if (kayitta()) return;
   if (al().replik !== r.id) { void taslagiYaz(); soruKapat(); if (al().dongu.cizilen) koy({ dongu: { acik: al().dongu.acik, cizilen: null } }); }
-  koy({ replik: r.id });
+  koy(s => ({ replik: r.id, ...(s.karakter && s.karakter !== r.karakter ? { karakter: null } : {}) }));
   if (imlecle) { if (al().caliyor) dur(); imlecKoy(r.giris); imleciGoster(); }
 }
 export const secimiKaldir = (): void => { if (kayitta()) return; void taslagiYaz(); koy({ replik: null, secili: new Set(), seciliIz: null }); };
@@ -367,7 +382,8 @@ export function karakterSec(karakter: Kimlik | null): void {
   const p = proje();
   if (!p || kayitta()) return;
   koy({ karakter });
-  const l = sirali(p).filter(r => !karakter || r.karakter === karakter), r = p.replikler.find(x => x.id === al().replik);
+  suzgecYaz(p.id, karakter);
+  const l = suzulen(sirali(p), karakter), r = p.replikler.find(x => x.id === al().replik);
   if (!karakter || (r && r.karakter === karakter)) return;
   const yeni = siradakiEksik(l, null) ?? l[0];
   if (yeni) replikSec(yeni);
@@ -393,6 +409,7 @@ export const izinKaydi = (iz: Kimlik): void => { if (!kayitta()) koy(s => ({ kay
 export async function kayitDugmesi({ imlecten = false, replik }: { imlecten?: boolean; replik?: Kimlik } = {}): Promise<void> {
   surukIptal();
   if (kayitta()) return kaydiDurdur();
+  const secili = al().replik;
   if (al().duzenlenen && !(await taslagiYaz())) return;
   const p = proje();
   if (!p || kayitta()) return;
@@ -404,7 +421,7 @@ export async function kayitDugmesi({ imlecten = false, replik }: { imlecten?: bo
     return uyar('hata', ses?.hata ?? (ses?.girisler.length ? 'Mikrofon hazır değil.' : 'Mikrofon bulunamadı. Mikrofonu tak.'), { ad: 'Yeniden bağlan', yap: () => void aygitYenile() }, 'giris');
   }
   dur(); karsiKapat();
-  const s = al(), iz = imlecten ? imlectenIzi(p, s) : s.kayitIz, h = hedefBul(p, imlecten ? null : replik ?? s.replik, iz), bas = h.replik?.giris ?? s.imlec;
+  const s = al(), iz = imlecten ? imlectenIzi(p, { ...s, replik: secili }) : s.kayitIz, h = hedefBul(p, imlecten ? null : replik ?? secili, iz), bas = h.replik?.giris ?? s.imlec;
   const konum = Math.max(0, bas - Math.max(0.5, s.geriSayim) * p.oran);
   canli.kayitTepeler = []; canli.kayitKare = 0; canli.kayitBas = null; canli.kayitBasKesin = false;
   oncekiAlimlar = new Set(p.alimlar.map(a => a.id));
@@ -512,16 +529,17 @@ function durumIsle(d: Durum): void {
   const l = sirali(yeni);
   if (!ayni) {
     const kurtarilan = d.kurtarilan > 0 ? yeni.alimlar.at(-1)?.replik : null;
-    const ilk = l.find(r => r.id === kurtarilan) ?? (metinliVar(l) ? siradakiEksik(l, null) ?? l[0] : null) ?? null;
-    Object.assign(ek, IZSIZ, { replik: ilk?.id ?? null, secili: new Set(), imlec: ilk?.giris ?? 0, ekran: 'kayit', karakter: null, dongu: { acik: false, cizilen: null }, dikey: 0, gorunum: sigdir(projeUzunlugu(yeni), s.en, yeni.oran), aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null } });
+    const kurtulan = l.find(r => r.id === kurtarilan), hatirlanan = hatirlananSuzgec(yeni, l), karakter = kurtulan && kurtulan.karakter !== hatirlanan ? null : hatirlanan, ls = suzulen(l, karakter);
+    const ilk = kurtulan ?? (metinliVar(ls) ? siradakiEksik(ls, null) ?? ls[0] : null) ?? null;
+    Object.assign(ek, IZSIZ, { replik: ilk?.id ?? null, secili: new Set(), imlec: ilk?.giris ?? 0, ekran: 'kayit', karakter, dongu: { acik: false, cizilen: null }, dikey: 0, gorunum: sigdir(projeUzunlugu(yeni), s.en, yeni.oran), aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null } });
     canli.saat = { caliyor: false, konum: ilk?.giris ?? 0, anMs: 0 };
     if (d.kurtarilan > 0) uyar('bilgi', d.kurtarilan === 1 ? 'Yarım kalan bir kayıt kurtarıldı. Tekrarların arasında duruyor.' : `Yarım kalan ${d.kurtarilan} kayıt kurtarıldı. Tekrarların arasında duruyorlar.`);
     if (d.salt) uyar('uyari', d.saltNedeni ?? 'Bu proje salt okunur açıldı. Dinleyebilirsin, değiştiremezsin.');
   } else {
-    const eski = s.durum?.proje, idler = new Set(l.map(r => r.id));
-    if (s.replik !== null && !idler.has(s.replik)) {
-      const e = eski ? sirali(eski) : [], i = e.findIndex(r => r.id === s.replik), komsu = e.slice(i + 1).find(r => idler.has(r.id)) ?? e.slice(0, Math.max(0, i)).findLast(r => idler.has(r.id));
-      ek.replik = metinliVar(l) ? komsu?.id ?? null : null;
+    const eski = s.durum?.proje, idler = new Set(l.map(r => r.id)), karakter = s.karakter && l.some(r => r.karakter === s.karakter) ? s.karakter : null, secilir = s.ekran === 'kayit' && s.kayit.durum === 'yok' ? suzulen(l, karakter) : l;
+    ek.karakter = karakter;
+    if (s.replik !== null && !secilir.some(r => r.id === s.replik)) {
+      ek.replik = metinliVar(l) ? yerineSec(eski ? sirali(eski) : [], s.replik, secilir)?.id ?? null : null;
     } else if (s.replik === null && s.kayit.durum === 'yok' && metinliVar(l) && !(eski && metinliVar(eski.replikler))) {
       const ilk = siradakiEksik(l, null) ?? l[0] ?? null;
       ek.replik = ilk?.id ?? null;
@@ -535,7 +553,6 @@ function durumIsle(d: Durum): void {
     if (s.acikAlimlar !== null && !idler.has(s.acikAlimlar)) ek.acikAlimlar = null;
     const izVar = (id: Kimlik | null): Kimlik | null => (yeni.izler.some(z => z.id === id) ? id : null);
     ek.kayitIz = izVar(s.kayitIz); ek.seciliIz = izVar(s.seciliIz);
-    if (s.karakter && !yeni.karakterler.some(k => k.id === s.karakter)) ek.karakter = null;
     if (eski && !eski.videolar.length && !eski.klipler.length) ek.gorunum = sigdir(projeUzunlugu(yeni), s.en, yeni.oran);
     const var_ = new Set(yeni.klipler.map(k => k.id));
     if ([...s.secili].some(i => !var_.has(i))) ek.secili = new Set([...s.secili].filter(i => var_.has(i)));
@@ -618,6 +635,10 @@ export function ekranKoy(ekran: Ekran): void {
     if (iz) koy({ guzelIz: iz });
   }
   if (ekran !== 'guzel') karsiKapat();
+  if (ekran === 'kayit' && s.ekran !== 'kayit' && p && s.karakter && s.replik !== null) {
+    const l = suzulen(sirali(p), s.karakter);
+    if (l.length && !l.some(r => r.id === s.replik)) koy({ replik: yerineSec(sirali(p), s.replik, l)?.id ?? null });
+  }
   koy({ ekran, aktarAcik: false });
 }
 export function klibeOdaklan(id: Kimlik): void {

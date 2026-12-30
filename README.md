@@ -85,9 +85,31 @@ Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** dü�
 
 ![Dışa aktar: bitmiş video, yalnız ses ya da ayrı izler](gorsel/disa-aktar.png)
 
-**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
+**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **İşlenmiş** seçersen dosyalar iki kanallıdır; Resona'ya geri koyunca da ses düzeyi aynı kalır. **Ham** seçersen kaydettiğin ses olduğu gibi çıkar. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
 
 Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski bir hâle dönmek için **Dosya > Dönüş noktasına dön**.
+
+## Ekiple çalışma
+
+**Projeyi yollamak için**
+
+1. **Dosya > Projeyi kapat**. Proje açıkken klasör tam kopyalanmaz, zip yapılamayabilir.
+2. `Belgeler\Resona` içindeki proje klasörünün tamamını kopyala ya da zip yapıp yolla. İçinden dosya seçme.
+3. Alan kişi klasörü bilgisayarına koyar (zip geldiyse önce çıkarır), **Proje aç**'a basıp içindeki `.resona` dosyasını seçer.
+
+Aynı projede çalışan iki kişinin kopyaları kendiliğinden birleşmez. Herkes kendi repliklerini kaydedip yalnız sesini yollasın.
+
+**Yalnız sesini yollamak için**
+
+1. **Dışa aktar > İzleri ayır**'da yalnız kendi izini işaretle, **Ayır**'a bas.
+2. Bitince **Klasörü aç**'a bas, çıkan WAV'ı yolla.
+
+**Gelen sesi eklemek için**
+
+1. **Düzelt**'i aç, WAV'ı pencereye bırak. Kendi izinde, doğru yerinde açılır.
+2. Projede aynı kişinin eski izi varsa **Sustur**, yoksa ses iki kez duyulur.
+
+Kayıt yap'ta listenin üstünden kendi karakterini seçersen yalnız onun replikleri kalır. Resona bunu o bilgisayarda hatırlar.
 
 ## Kısayollar
 
