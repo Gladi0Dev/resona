@@ -188,8 +188,8 @@ export async function noktayaDon(kimlik: string, ad: string): Promise<boolean> {
   return true;
 }
 
-let bekleyen = 0, temizle = false, adimda = false;
-async function adimla<T>(is: () => Promise<Sonuc<T>>): Promise<T | undefined> { adimda = true; try { return await cagir(is()); } finally { adimda = false; } }
+let bekleyen = 0, temizle = false, adimda = 0;
+async function adimla<T>(is: () => Promise<Sonuc<T>>): Promise<T | undefined> { adimda++; try { return await cagir(is()); } finally { adimda--; } }
 const soruKapat = (): void => { if (al().uyarilar.some(u => u.konu === 'alim')) koy(s => ({ uyarilar: s.uyarilar.filter(u => u.konu !== 'alim') })); };
 export async function islemUygula(islem: Islem | null): Promise<boolean> {
   const p = proje();
