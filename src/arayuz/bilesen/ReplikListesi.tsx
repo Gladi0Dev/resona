@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { Replik } from '../../ortak/proje.ts';
 import { metinsizMi } from '../../cekirdek/islemler.ts';
-import { dosyaEkle, karakterSec, kayitta, projesi, replikSec, secimiKaldir, useArayuz } from '../durum.ts';
-import { ilerleme, replikAdi, siradakiEksik, sirali, tamamMi } from '../mantik/replik.ts';
+import { dosyaEkle, dosyaEkleniyor, karakterSec, kayitta, projesi, replikSec, secimiKaldir, useArayuz } from '../durum.ts';
+import { ilerleme, replikAdi, siradakiEksik, sirali, suzulen, tamamMi } from '../mantik/replik.ts';
 import { kisaZaman } from '../mantik/yazim.ts';
 import { degisken, Panel, Simge } from './ortak.tsx';
 
@@ -19,16 +19,16 @@ const Satir = memo(function Satir({ r, ad, kayitAdi, renk, oran, secili, kapali 
 });
 
 export function ReplikListesi() {
-  const p = useArayuz(projesi)!, secili = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kapali = useArayuz(s => kayitta(s)), mesgul = useArayuz(s => s.mesgul);
+  const p = useArayuz(projesi)!, secili = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kapali = useArayuz(s => kayitta(s)), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(dosyaEkleniyor);
   const liste = useRef<HTMLDivElement>(null);
   const hepsi = useMemo(() => sirali(p), [p]);
-  const l = useMemo(() => (karakter ? hepsi.filter(r => r.karakter === karakter) : hepsi), [hepsi, karakter]);
+  const l = useMemo(() => suzulen(hepsi, karakter), [hepsi, karakter]);
   const kar = useMemo(() => new Map(p.karakterler.map(k => [k.id, k])), [p.karakterler]);
   const { tamam, toplam } = ilerleme(l), eksik = siradakiEksik(l, secili);
   useEffect(() => { liste.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }); }, [secili, l.length]);
 
   return <Panel ad="replikler" ozet={`${tamam} / ${toplam}`} dikey>
-    {hepsi.length === 0 ? <div className="bosPanel"><Simge ad="replikler" /><b>Hemen kaydedebilirsin</b><p>Kayıt’a bas, imlecin olduğu yerden başlar. Kayıtların burada sıralanır.</p><p>Okunacak metni görmek istersen altyazı dosyası (SRT) ekle.</p>
+    {hepsi.length === 0 ? <div className="bosPanel"><Simge ad="replikler" />{ekleniyor ? <><b>Dosya ekleniyor</b><p>Bitince kaydedebilirsin. Kayıtların burada sıralanır.</p></> : <><b>Hemen kaydedebilirsin</b><p>Kayıt’a bas, imlecin olduğu yerden başlar. Kayıtların burada sıralanır.</p></>}<p>Okunacak metni görmek istersen altyazı dosyası (SRT) ekle.</p>
       <button className="dg" disabled={kapali || !!mesgul} onClick={() => void dosyaEkle('srt')}>SRT ekle</button></div> : <>
       <div className="ilerle">
         <div className="say"><b>{tamam} / {toplam}</b><span className="s2">{l.some(r => !metinsizMi(r)) ? 'replik kaydedildi' : 'kayıt duruyor'}</span></div>

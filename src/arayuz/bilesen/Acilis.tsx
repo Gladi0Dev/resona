@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
 import { projeAc, uyar, useArayuz, yeniDublaj } from '../durum.ts';
-import { dosyadanAd, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
+import { dosyadanAd, kisaYol, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
 
 const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
@@ -10,7 +10,7 @@ export function Acilis({ ustu }: { ustu: boolean }) {
   const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
   const [ad, adKoy] = useState(() => varsayilanAd()), yazildi = useRef(false);
   const kurtarilan = son?.filter(p => p.kurtarilan > 0) ?? [];
-  const ayniAdli = (a: string): boolean => (son?.filter(p => p.ad === a).length ?? 0) > 1;
+  const yerler = useMemo(() => new Map((son ?? []).flatMap(p => { const l = son!.filter(x => x.ad === p.ad).map(x => x.yol); return l.length > 1 ? [[p.kimlik, kisaYol(p.yol, l)] as const] : []; })), [son]);
   const adi = (): string => ad.trim() || varsayilanAd();
   const birak = (e: DragEvent): void => {
     const l = [...e.dataTransfer?.files ?? []], d = l.find(f => VIDEO.test(f.name));
@@ -43,9 +43,9 @@ export function Acilis({ ustu }: { ustu: boolean }) {
           <div className="acListe">
             {son === null && <p className="not">Aranıyor…</p>}
             {son?.length === 0 && <p className="not">Daha proje yok. Soldan bir video seçince ilk dublajın başlar.</p>}
-            {son?.map(p => <button key={p.kimlik} className="pr" disabled={!!mesgul} title={p.klasor} onClick={() => void projeAc(p.kimlik)}>
+            {son?.map(p => <button key={p.kimlik} className="pr" disabled={!!mesgul} title={p.yol} onClick={() => void projeAc(p.kimlik)}>
               <span className="kapakR"><Simge ad="video" /></span>
-              <span className="prY"><b className="kirp">{p.ad}</b>{ayniAdli(p.ad) && <span className="s3 k kirp prKl">{p.klasor}</span>}<span className="s2">{tarihYaz(p.degisti)}{p.replik ? ` · ${p.tamam} / ${p.replik} replik` : ' · replik yok'}</span>
+              <span className="prY"><b className="kirp">{p.ad}</b>{yerler.has(p.kimlik) && <span className="s3 k kirp prKl">{yerler.get(p.kimlik)}</span>}<span className="s2">{tarihYaz(p.degisti)}{p.replik ? ` · ${p.tamam} / ${p.replik} replik` : ' · replik yok'}</span>
                 <span className="cubukI"><i style={degisken({ '--oran': p.replik ? p.tamam / p.replik : 0 })} /></span></span>
             </button>)}
           </div>

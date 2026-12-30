@@ -118,7 +118,7 @@ export type IsciOlay =
   | { t: 'tarandi'; is: Kimlik; veri: BasvuruVerisi | null }
   | { t: 'hata'; is: Kimlik; kod: string; ileti: string };
 
-export interface ProjeOzeti { kimlik: string; ad: string; klasor: string; degisti: string; replik: number; tamam: number; kurtarilan: number }
+export interface ProjeOzeti { kimlik: string; ad: string; yol: string; degisti: string; replik: number; tamam: number; kurtarilan: number }
 export interface Durum {
   proje: Proje | null; surum: number; geriAd: string | null; yineleAd: string | null; diskte: boolean;
   kurtarilan: number; salt: boolean; saltNedeni?: string; kayipSes?: Kimlik[];

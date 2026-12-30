@@ -30,6 +30,12 @@ export const dbSayi = (d: Db): number => (d === '-inf' ? -Infinity : d);
 export const dbYaz = (d: Db): string => (d === '-inf' ? 'Kapalı' : `${d > 0 ? '+' : ''}${sayiYaz(d)} dB`);
 export const oranYaz = (hz: number): string => `${(hz / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} kHz`;
 
+export function kisaYol(yol: string, hepsi: readonly string[]): string {
+  const bol = (y: string): string[] => y.split(/[\\/]+/).filter(Boolean), son = (y: string, n: number): string => bol(y).slice(-n).join('\\'), boy = bol(yol).length;
+  for (let n = 1; n < boy; n++) if (hepsi.filter(y => son(y, n).toLowerCase() === son(yol, n).toLowerCase()).length <= 1) return son(yol, n);
+  return son(yol, boy);
+}
+
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 export const saatYaz = (iso: string): string => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? '' : `${iki(t.getHours())}.${iki(t.getMinutes())}`; };
 export function tarihYaz(iso: string, simdi = new Date()): string {

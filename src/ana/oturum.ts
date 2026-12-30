@@ -301,7 +301,7 @@ function bak(klasor: string): Bakis {
   }).join('|');
   return { imza, son, kucuk };
 }
-const ozetle = (klasor: string, son: number, p: Proje, kurtarilan: number): Ozet => ({ ad: p.ad, klasor: path.basename(klasor), degisti: new Date(son || Date.now()).toISOString(), replik: p.replikler.length, tamam: p.replikler.filter(r => r.durum !== 'bos' && r.durum !== 'yeniden').length, kurtarilan });
+const ozetle = (klasor: string, son: number, p: Proje, kurtarilan: number): Ozet => ({ ad: p.ad, yol: klasor, degisti: new Date(son || Date.now()).toISOString(), replik: p.replikler.length, tamam: p.replikler.filter(r => r.durum !== 'bos' && r.durum !== 'yeniden').length, kurtarilan });
 function ozetYaz(klasor: string, p: Proje): void {
   try { const { imza, son } = bak(klasor), y = `${ozetYolu(klasor)}.${randomUUID().slice(0, 8)}`; fs.mkdirSync(path.dirname(y), { recursive: true }); fs.writeFileSync(y, JSON.stringify({ imza, o: ozetle(klasor, son, p, 0) }), { flag: 'wx' }); fs.renameSync(y, ozetYolu(klasor)); } catch (e) { console.error('Proje özeti yazılamadı:', (e as NodeJS.ErrnoException).code); }
 }
@@ -310,7 +310,7 @@ function ozetOku(klasor: string, b: Bakis): Ozet | null {
     const y = ozetYolu(klasor);
     if (fs.lstatSync(y).size > 65536 || !fs.lstatSync(y).isFile()) return null;
     const x = JSON.parse(fs.readFileSync(y, 'utf8')) as { imza?: unknown; o?: Partial<Ozet> }, o = x.o, sayi = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
-    return x.imza === b.imza && o && typeof o.ad === 'string' && sayi(o.replik) && sayi(o.tamam) ? { ad: o.ad.slice(0, 200), klasor: path.basename(klasor), degisti: new Date(b.son || Date.now()).toISOString(), replik: o.replik, tamam: o.tamam, kurtarilan: 0 } : null;
+    return x.imza === b.imza && o && typeof o.ad === 'string' && sayi(o.replik) && sayi(o.tamam) ? { ad: o.ad.slice(0, 200), yol: klasor, degisti: new Date(b.son || Date.now()).toISOString(), replik: o.replik, tamam: o.tamam, kurtarilan: 0 } : null;
   } catch { return null; }
 }
 export function projeOzeti(klasor: string, yedek: string | null, sure: { kalan: number } = { kalan: OZET_SURE_MS }): Ozet | null {
@@ -321,7 +321,7 @@ export function projeOzeti(klasor: string, yedek: string | null, sure: { kalan: 
     if (e?.imza === b.imza) return e.o;
     let o = ozetOku(klasor, b);
     if (!o) {
-      o = { ad: path.basename(klasor), klasor: path.basename(klasor), degisti: new Date(b.son || Date.now()).toISOString(), replik: 0, tamam: 0, kurtarilan: 0 };
+      o = { ad: path.basename(klasor), yol: klasor, degisti: new Date(b.son || Date.now()).toISOString(), replik: 0, tamam: 0, kurtarilan: 0 };
       if (!b.kucuk || sure.kalan <= 0) return o;
       const t0 = performance.now(), izin = Math.min(TEK_SURE_MS, sure.kalan);
       try {
