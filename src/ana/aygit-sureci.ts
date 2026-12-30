@@ -67,11 +67,11 @@ export class AygitSureci {
       this.s.stdin.write(cerceveYaz({ no, ...k }));
     });
   }
-  async kapat(): Promise<void> {
+  async kapat(ms = 3000): Promise<void> {
     if (this.bitti) return;
     this.kapaniyor = true;
-    void this.komut({ k: 'kapat' }, 3000);
-    if (await yetis(this.cikis, 3000)) return;
+    void this.komut({ k: 'kapat' }, ms);
+    if (await yetis(this.cikis, ms)) return;
     this.s.stdin.end();
     if (await yetis(this.cikis, 1500)) return;
     console.error('Aygıt süreci kapanmadı, durduruldu.');

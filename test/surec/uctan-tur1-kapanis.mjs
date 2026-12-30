@@ -10,7 +10,7 @@ for (const ad of ['motor', 'isci']) { const d = path.join(uyg, 'dist/main', `${a
 process.env.RESONA_UYG = uyg;
 const { bekle, bitir, denet, klasorAc, Uygulama } = await import(`./ana-ortak.mjs?uyg`);
 
-const SINIR = 12000, O = 48000, istenen = process.argv.slice(2);
+const SINIR = 9000, O = 48000, istenen = process.argv.slice(2);
 const wavYaz = (yol, sn) => { const x = Float32Array.from({ length: sn * O }, (_, i) => 0.2 * Math.sin(i * (0.03 + i * 1e-9))), b = new Uint8Array(x.length * 4); ornekKodla(x, 'f32', b); fs.writeFileSync(yol, Buffer.concat([wavBasligiYaz({ oran: O, kanal: 1, kare: x.length, depo: 'f32' }), b])); return yol; };
 const yasar = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 async function dene(ad, is, sinir = SINIR) {
@@ -30,6 +30,7 @@ const yeniden = async v => { const l = await v.cagir('sonProjeler'); await v.cag
 
 await dene('bos', async u => { await u.cagir('yeniProje', 'A'); await u.hazir(); }, 5000);
 await dene('mikrofon', async (u, y) => { fs.writeFileSync(y('takil.txt'), 'girisAc'); await u.cagir('yeniProje', 'A'); await u.kadar(`__o.some(o => o.t === 'ses' && o.ses.girisAciliyor && !o.ses.cikisAciliyor)`); await bekle(300); });
+await dene('liste', async (u, y) => { await u.cagir('yeniProje', 'A'); await u.hazir(); fs.writeFileSync(y('takil.txt'), 'listele'); u.js(`resona.girisSec(null, 'sahte'); resona.aygitYenile(); true`).catch(() => {}); await bekle(300); });
 await dene('motor', async (u, y) => { fs.writeFileSync(y('motor'), ''); await u.cagir('yeniProje', 'A'); await bekle(500); });
 await dene('isci', async (u, y) => {
   await u.cagir('yeniProje', 'A'); await u.hazir(); await u.dosyaEkle('ses', wavYaz(y('a.wav'), 6)); const p = (await u.durum()).proje;
@@ -50,10 +51,10 @@ await dene('ekle', async (u, y) => {
   fs.writeFileSync(u.dosyaKancasi, y('b.wav')); u.js(`resona.dosyaEkle('ses'); true`).catch(() => {}); await bekle(150);
   return async v => { const q = await yeniden(v); denet('ekle: yarıda kalan dosya projeye yarım girmez', q.medya.every(m => m.ses.ornekSayisi === 5 * O || m.ses.ornekSayisi === 1500 * O), q.medya.map(m => m.ses.ornekSayisi / O).join()); };
 });
-await dene('kayit', async (u, y) => {
+for (const [ad, takil] of [['kayit', 'kayitDur'], ['yavasKayit', 'kayitDur 5500']]) await dene(ad, async (u, y) => {
   await u.cagir('yeniProje', 'A'); await u.hazir(); await u.cagir('kayitBasla', null, 0, 0, null); await u.kadar(`__o.some(o => o.t === 'kayit' && o.durum === 'kayitta')`); await bekle(2000);
-  fs.writeFileSync(y('takil.txt'), 'kayitDur');
-  return async v => { const q = await yeniden(v); denet('kayit: takılan aygıtta süren kayıt kaybolmaz', q.alimlar.length === 1 && q.medya[0].ses.ornekSayisi > 1.5 * O, `${q.alimlar.length} tekrar, ${(q.medya[0]?.ses.ornekSayisi ?? 0) / O} sn`); };
-}, 15000);
+  fs.writeFileSync(y('takil.txt'), takil);
+  return async v => { const q = await yeniden(v), m = q.medya[0]; denet(`${ad}: süren kayıt kaybolmaz`, q.alimlar.length === 1 && m.ses.ornekSayisi > 1.5 * O, `${q.alimlar.length} tekrar, ${(m?.ses.ornekSayisi ?? 0) / O} sn`); if (ad === 'yavasKayit') denet('yavasKayit: geç biten kayıt tam sayılır', m.kayit.yarim === false && !m.uretim); };
+}, 14000);
 await dene('sayfa', async u => { await u.cagir('yeniProje', 'A'); await u.hazir(); u.js('setTimeout(() => { for (;;); }, 50); true'); await bekle(500); });
 bitir();

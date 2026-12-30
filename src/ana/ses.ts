@@ -93,12 +93,12 @@ export class Ses {
     this.acikMi = false; this.kapaniyor = true;
     if (this.izleyici) clearInterval(this.izleyici);
     this.izleyici = null;
-    await yetis(this.sira, KAPAT_BEKLE_MS);
+    const takildi = !await yetis(this.sira, KAPAT_BEKLE_MS);
     const a = this.aygit, m = this.motor;
     this.aygit = null; this.motor = null; this.goruntu = null;
     const motorBitti = m ? new Promise<void>(c => m.once('exit', () => c())) : Promise.resolve();
     m?.kill();
-    await Promise.all([yetis(motorBitti, 3000).then(() => this.aktarmalariBirak('WAV yazımı durduruldu.')), a?.kapat()]);
+    await Promise.all([yetis(motorBitti, 3000).then(() => this.aktarmalariBirak('WAV yazımı durduruldu.')), a?.kapat(takildi ? 1000 : undefined)]);
     for (const b of [...this.bekleyenler]) b.c(null);
     this.aygitOlayi?.(null);
     if (!await yetis(this.sira, 1000)) console.error('Ses kapanırken bitmeyen iş bırakıldı.');
@@ -119,7 +119,7 @@ export class Ses {
 
   private surecVar(): AygitSureci {
     if (this.aygit && !this.aygit.bitti) return this.aygit;
-    const s: AygitSureci = new AygitSureci(this.a.exe, this.a.arg, o => { if (this.aygit === s) this.gelen(o); }, kod => { if (this.aygit === s) void this.aygitOldu(kod); });
+    const s: AygitSureci = new AygitSureci(this.a.exe, this.a.arg, o => { if (this.aygit === s) this.gelen(o); else if (o.t === 'kayitBitti') this.aygitOlayi?.(o); }, kod => { if (this.aygit === s) void this.aygitOldu(kod); });
     this.aygit = s; this.yuklenen = null;
     return s;
   }
