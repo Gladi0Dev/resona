@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bekle, bitir, denet, klasorAc, YEREL } from './ana-ortak.mjs';
 import { Kullanici, sayac, yuzde } from './kullanici.mjs';
-import { boyu, klasorSil, O, uzunProje, wavYaz } from './uzun-uret.mjs';
+import { boyu, klasorSil, konusma, O, uzunProje, wavYaz } from './uzun-uret.mjs';
 
-const SN = Number(process.env.UZUN_SN ?? 3600), REPLIK = Number(process.env.UZUN_REPLIK ?? Math.round(SN / 6)), YALNIZ = process.env.UZUN_YALNIZ?.split(',') ?? null, ADIM = ['cal', 'surukle', 'islem', 'dayan', 'kayit', 'guzel', 'wav', 'youtube', 'izler', 'video', 'dev'].filter(a => !YALNIZ || YALNIZ.includes(a));
+const SN = Number(process.env.UZUN_SN ?? 3600), REPLIK = Number(process.env.UZUN_REPLIK ?? Math.round(SN / 6)), YALNIZ = process.env.UZUN_YALNIZ?.split(',') ?? null, ADIM = ['cal', 'surukle', 'islem', 'dayan', 'kayit', 'guzel', 'wav', 'youtube', 'izler', 'video', 'dev', 'oran192'].filter(a => !YALNIZ || YALNIZ.includes(a));
 const hazir = process.env.UZUN_KLASOR, k = hazir ? path.resolve(hazir) : klasorAc('uzun'), P = path.join(k, 'projeler', 'Uzun'), yaz = (ad, v) => console.log(`  ölçü   ${ad}: ${v}`), sn = x => `${(x / 1000).toFixed(2)} sn`;
 if (!fs.existsSync(P)) { const t = Date.now(); fs.mkdirSync(P, { recursive: true }); const p = uzunProje(P, { sn: SN, replik: REPLIK, ...(process.env.UZUN_KISI ? { kisi: Number(process.env.UZUN_KISI), video: false, muzik: false } : {}) }); yaz('proje üretildi', `${sn(Date.now() - t)}, ${(boyu(P) / 1e9).toFixed(1)} GB, ${p.izler.length} iz, ${p.klipler.length} klip, ${p.replikler.length} replik`); }
 
@@ -115,6 +115,17 @@ try {
     denet('bitmiş video alındı', true, `${sn(saat() - s)}, gerçek zamanın ${(SN * 1000 / (saat() - s)).toFixed(0)} katı, ${(fs.statSync(y).size / 1e9).toFixed(2)} GB`); bellek('video');
     const pr = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', y], { encoding: 'utf8', windowsHide: true }).stdout).streams, v = Number(pr.find(x => x.codec_type === 'video').duration), a = Number(pr.find(x => x.codec_type === 'audio').duration);
     denet('videonun görüntüsü ve sesi aynı uzunlukta', Math.abs(v - a) < 0.05 && Math.abs(v - SN) < 0.1, `${v} / ${a} sn`); fs.rmSync(y);
+  }
+  if (ADIM.includes('oran192')) {
+    const DAK = Number(process.env.UZUN_192_DK ?? 60), R = 192000, kare = DAK * 60 * R, y = path.join(k, 'yuksek.wav'), b = konusma(R * 5, 2, 4, 0.2); wavYaz(y, 2, 's24', kare, () => b, R);
+    await u.cagir('yeniProje', 'Yuksek'); let s = saat(); await u.dosyaEkle('ses', y); let q = await u.p(); const m = q.medya.find(x => x.ses?.oran === R), kl = q.klipler[0], K = path.join(k, 'projeler', 'Yuksek');
+    denet('192 kHz dosya eklendi', m?.ses.ornekSayisi === kare && kl?.uzunluk === DAK * 60 * O, `${DAK} dk, ${(m.boy / 1e9).toFixed(2)} GB, ${sn(saat() - s)}`);
+    const iste = async (bas, uz) => { const t = saat(); await u.k_('tepeler', kl.kaynak.belge, 0, bas, bas + uz, 1024); return saat() - t; }, ac = async () => { await u.cagir('projeAc', (await u.k_('sonProjeler')).find(x => x.ad === 'Yuksek').kimlik); };
+    yaz('eklendikten sonra ilk görüntü (ölçüt 1 sn)', sn(await iste(0, kare)));
+    await u.cagir('projeKapat'); fs.rmSync(path.join(K, 'onbellek', `${m.id}.tepe`), { force: true }); s = saat(); await ac(); const a = saat() - s, l = await Promise.all([iste(0, R * 10), iste(0, kare)]); denet('192 kHz: ön bellek yokken bütün dalga 15 saniyede', a + l[1] < 15000, `açılış ${a.toFixed(0)} ms, ilk 10 sn’nin dalgası ${sn(a + l[0])}, bütünü ${sn(a + l[1])}`);
+    await u.cagir('projeKapat'); s = saat(); await ac(); const c = await iste(0, kare); denet('192 kHz: yeniden açınca ilk görüntü 1 saniyede', saat() - s < 1000, `${(saat() - s).toFixed(0)} ms, dalga ${c.toFixed(0)} ms`);
+    const n = aclik().length; await u.hazir(); await u.cagir('cal', Math.round(DAK * 30 * O)); await bekle(5000); await u.cagir('dur'); denet('192 kHz: çalarken ses kesilmedi', aclik().length === n, aclik().slice(n, n + 3).join(' '));
+    const x = bellek('192 kHz'); denet('192 kHz: bellek 1,5 GB altında', Object.values(x).every(z => z.enCok < 1500)); await u.cagir('projeKapat'); klasorSil(K); fs.rmSync(y);
   }
   denet('ana süreçte hata yok', !/IPC|hatası|Yakalanmayan/.test(u.cikti) && !u.konsol.length, `${u.konsol.slice(0, 3).join(' | ')} ${(u.cikti.match(/.*(IPC|hatası|Yakalanmayan).*/g) ?? []).slice(0, 3).join(' | ')}`);
 } catch (e) { denet('betik sonuna kadar gitti', false, e.stack + u.cikti.slice(-1500)); }

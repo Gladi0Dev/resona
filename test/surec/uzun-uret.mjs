@@ -25,8 +25,8 @@ export function konusma(kare, kanal, tohum, guc = 0.3) {
   }
   return v;
 }
-export function wavYaz(yol, kanal, depo, kare, blok) {
-  const fd = fs.openSync(yol, 'w'), bas = wavBasligiYaz({ oran: O, kanal, kare, depo });
+export function wavYaz(yol, kanal, depo, kare, blok, oran = O) {
+  const fd = fs.openSync(yol, 'w'), bas = wavBasligiYaz({ oran, kanal, kare, depo });
   let yer = 0;
   const yaz = b => { for (let o = 0; o < b.length;) o += fs.writeSync(fd, b, o, b.length - o, yer + o); yer += b.length; };
   yaz(bas);
