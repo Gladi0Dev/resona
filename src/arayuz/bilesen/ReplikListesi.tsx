@@ -29,7 +29,7 @@ export function ReplikListesi() {
 
   return <Panel ad="replikler" ozet={`${tamam} / ${toplam}`} dikey>
     {hepsi.length === 0 ? <div className="bosPanel"><Simge ad="replikler" /><b>Hemen kaydedebilirsin</b><p>Kayıt’a bas, imlecin olduğu yerden başlar. Kayıtların burada sıralanır.</p><p>Okunacak metni görmek istersen altyazı dosyası (SRT) ekle.</p>
-      <button className="dg" disabled={!!mesgul} onClick={() => void dosyaEkle('srt')}>SRT ekle</button></div> : <>
+      <button className="dg" disabled={kapali || !!mesgul} onClick={() => void dosyaEkle('srt')}>SRT ekle</button></div> : <>
       <div className="ilerle">
         <div className="say"><b>{tamam} / {toplam}</b><span className="s2">{l.some(r => !metinsizMi(r)) ? 'replik kaydedildi' : 'kayıt duruyor'}</span></div>
         <div className="cubukI" role="progressbar" aria-label="Kaydedilen replik" aria-valuemin={0} aria-valuemax={toplam} aria-valuenow={tamam}><i style={degisken({ '--oran': toplam ? tamam / toplam : 0 })} /></div>

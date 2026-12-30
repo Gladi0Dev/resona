@@ -5,7 +5,7 @@ import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI, yankiliMi, zincirKur } 
 import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, sesxAl, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
-import { aktarUzunlugu, etkinVideo, ilerleme, videoKaymasi } from '../mantik/replik.ts';
+import { aktarUzunlugu, eksikReplikler, etkinVideo, ilerleme, videoKaymasi } from '../mantik/replik.ts';
 import { kisaZaman, oranYaz, sayiYaz } from '../mantik/yazim.ts';
 import { AktarSecimi, HamKalanlar, VideoDenetimi } from './AktarSecimi.tsx';
 import { IzleriAyir, useIzSecimi } from './IzleriAyir.tsx';
@@ -16,10 +16,12 @@ const TURLER: [16 | 24 | 32, string, string][] = [[24, '24 bit', 'Çoğu iş iç
 const DUGME: Record<AktarTuru, string> = { video: 'Videoyu al', wav: 'WAV al', izler: 'Ayır', sesx: 'Hazırla' };
 
 function MiksDenetimi({ p, video, kapali }: { p: Proje; video: boolean; kapali: boolean }) {
-  const { tamam, toplam } = ilerleme(p.replikler), solo = p.izler.filter(z => z.solo);
+  const { tamam, toplam } = ilerleme(p.replikler), eksik = eksikReplikler(p), solo = p.izler.filter(z => z.solo);
   const kayan = videoKaymasi(p), calan = new Set(p.klipler.map(k => k.iz)), oz = ozgunSes(p), sessiz = p.izler.filter(z => z.rol !== 'kilavuz' && !oz?.izler.includes(z) && calan.has(z.id) && (z.sustur || z.kazanc === '-inf'));
   return <ul className="denetim">
-    {toplam > 0 && <li className={tamam === toplam ? 'iyi' : 'uyari'}><Simge ad={tamam === toplam ? 'tik' : 'uyar'} />{tamam === toplam ? 'Bütün replikler kaydedildi.' : `${toplam - tamam} replik kaydedilmedi. O yerler sessiz kalır.`}</li>}
+    {toplam > 0 && tamam === toplam && <li className="iyi"><Simge ad="tik" />Bütün replikler kaydedildi.</li>}
+    {eksik.sessiz > 0 && <li className="uyari"><Simge ad="uyar" />{eksik.sessiz} replik kaydedilmedi. O yerler sessiz kalır.</li>}
+    {eksik.sesli > 0 && <li><Simge ad="bilgi" />{eksik.sesli} replik Resona’da kaydedilmedi ama {eksik.sesli === 1 ? 'yerinde' : 'yerlerinde'} başka ses var.</li>}
     {oz?.acik && <li className="uyari"><Simge ad="uyar" /><span>Özgün ses açık, dosyada o da duyulur.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(ozgunDegistir(p, { sustur: true }, 'Özgün sesi sustur'))}>Sustur</button></li>}
     {oz?.acik && kayan.map(({ klip: k, fark }) => <li key={k.id} className="uyari"><Simge ad="uyar" /><span>Özgün ses videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Yerine koy</button></li>)}
     {sessiz.map(z => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” izi {z.sustur ? 'susturulmuş' : 'sonuna kadar kısılmış'}, dosyada duyulmaz.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(izDegistir(p, z.id, z.sustur ? { sustur: false } : { kazanc: 0 }, 'İzin sesini aç'))}>Aç</button></li>)}
@@ -58,7 +60,7 @@ export function Aktar() {
       {bos && <ul className="denetim"><li className="uyari"><Simge ad="uyar" />Çizelgede ses yok. Önce bir kayıt yap.</li></ul>}
       {(calisiyor || sonuc) && <div className="aktarAlt" ref={alt}>
         {calisiyor && <div className="cubukI" role="progressbar" aria-label="Yazılıyor" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(oran * 100)}><i style={degisken({ '--oran': oran })} /></div>}
-        {sonuc && <p className={sonuc.tamam ? 'sonuc iyi' : 'sonuc hata'} role="status"><Simge ad={sonuc.tamam ? 'tik' : 'uyar'} /><span className="es">{sonuc.ileti}</span>{sonuc.klasor && <button className="dg kck cizgili" onClick={() => void cagir(kopru().ayirAc())}>Klasörü aç</button>}</p>}
+        {sonuc && <p className={sonuc.tamam ? 'sonuc iyi' : sonuc.vazgecildi ? 'sonuc' : 'sonuc hata'} role="status"><Simge ad={sonuc.tamam ? 'tik' : sonuc.vazgecildi ? 'bilgi' : 'uyar'} /><span className="es">{sonuc.ileti}</span>{sonuc.klasor && <button className="dg kck cizgili" onClick={() => void cagir(kopru().ayirAc())}>Klasörü aç</button>}</p>}
         {yukseklik && <ul className="denetim"><li className={yukseklik.iyi ? 'iyi' : ''}><Simge ad={yukseklik.iyi ? 'tik' : 'bilgi'} /><span>{yukseklik.yazi}</span></li></ul>}
         {!!sonuc?.notlar.length && <ul className="denetim">{sonuc.notlar.map(n => <li key={n}><Simge ad="bilgi" /><span>{n}</span></li>)}</ul>}
       </div>}

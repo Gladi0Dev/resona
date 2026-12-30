@@ -15,6 +15,12 @@ function hazir(): { p: Proje; k: Klip; rep: string } {
   return { p: dondur(p), k: p.klipler[0]!, rep };
 }
 
+test('birden çok klibin düzeyi birlikte kayar, aralarındaki fark korunur', () => {
+  const { p: p0, k } = hazir(), l = [-8.5, 0, '-inf', -3] as const, klip = l.map((kazanc, i) => ({ ...k, id: crypto.randomUUID(), kazanc })), p = { ...p0, klipler: klip }, ids = klip.map(x => x.id), son = (db: number | '-inf', q: Proje = p) => uygula(q, I.klipKazanc(q, ids, db)).klipler.map(x => x.kazanc);
+  expect(I.enYuksekKazanc(p.klipler)).toBe(0);
+  expect(son(-1.1)).toEqual([-9.6, -1.1, '-inf', -4.1]); expect(son(12)).toEqual([3.5, 12, '-inf', 9]); expect(son('-inf')).toEqual(['-inf', '-inf', '-inf', '-inf']);
+  expect(son(-3, uygula(p, I.klipKazanc(p, ids, '-inf')))).toEqual([-3, -3, -3, -3]); expect(I.klipKazanc(p, ids, 0)).toBeNull();
+});
 test('10.000 rastgele işlem: her adımda geri al özdeş; sonra tümü geri, tümü ileri aynı durum', () => {
   const r = rast(42), ilk = dondur(bosProje('Rastgele', 48000)), gecmis: Islem[] = [];
   let p: Proje = ilk, atlanan = 0;

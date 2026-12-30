@@ -48,6 +48,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;height:24px;background
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--kuyu);border-radius:2px;box-shadow:inset 0 0 0 1px var(--cizgi)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:18px;margin-top:-7px;background:var(--metin2);border-radius:4px}
 input[type=range]:hover::-webkit-slider-thumb{background:var(--metin1)}
+input[type=range]:disabled{opacity:.4}.surgu:has(:disabled) output{color:var(--metin3)}
 .surgu{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .surgu output{width:58px;flex:none;text-align:right;font-size:13px;line-height:18px;color:var(--metin2)}
 .dikey{width:1px;height:22px;background:var(--cizgi);margin:0 4px;flex:none}

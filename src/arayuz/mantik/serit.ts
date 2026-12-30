@@ -84,6 +84,8 @@ export class AkanImlec {
 }
 
 export interface CanliKayit { tepeler: readonly number[]; bas: number | null; adim: number; kesin?: boolean }
+const ON_TUTAMAC_SN = 0.5;
+export const kayitIlki = (bas: number, k: { bas: number; replik: Kimlik | null }, oran: number): number => Math.max(bas, k.bas - (k.replik === null ? 0 : ON_TUTAMAC_SN * oran));
 const OBEK = 64;
 export class CanliDalga {
   bas: number | null = null; adim = 1; sayi = 0;

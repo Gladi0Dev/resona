@@ -52,7 +52,9 @@ export function tasimaFarki(kenarlar: number[], ham: number, noktalar: number[],
   const f = yapis(kenarlar, ham, serbest ? [] : noktalar, g);
   return !serbest && Math.abs(ham) < 8 * g.sik && Math.abs(ham) <= (f.nokta === null ? Infinity : Math.abs(f.fark - ham)) ? { fark: 0, nokta: null } : f;
 }
-export function bolmeEngeli(l: readonly Klip[], konum: number): string | null {
+const IMLEC_DISINDA = 'İmleç seçili klibin içinde değil. Cetvelde bölmek istediğin yere tıkla.';
+export const KENARDAN_KESILMEZ = 'Burası klibin tam ucu, kesilecek bir şey yok. Biraz daha içeriden kes.';
+export function bolmeEngeli(l: readonly Klip[], konum: number, disinda = IMLEC_DISINDA): string | null {
   const d = l.map(k => bolunebilir(k, Math.round(konum)));
-  return d.includes('evet') ? null : d.includes('fade') ? 'Sesin yumuşatılan ucu bölünmez. Biraz daha içeriden böl.' : d.includes('kilitli') ? 'Bu klip kilitli, bölünmez.' : 'İmleç seçili klibin içinde değil. Cetvelde bölmek istediğin yere tıkla.';
+  return d.includes('evet') ? null : d.includes('fade') ? 'Sesin yumuşatılan ucu bölünmez. Biraz daha içeriden böl.' : d.includes('kilitli') ? 'Bu klip kilitli, bölünmez.' : disinda;
 }

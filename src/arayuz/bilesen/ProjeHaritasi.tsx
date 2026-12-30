@@ -4,7 +4,7 @@ import { boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunumKoy, imleceGit, k
 import { cetvelAdimi, EN_SIK, kis, pikselde, type Gorunum } from '../mantik/gorunum.ts';
 import { haritaBoyu, HARITA_CETVEL, haritaSeritleri, haritaUzunlugu, izeGore } from '../mantik/harita.ts';
 import { turet } from '../mantik/renk.ts';
-import { AkanImlec, BOY_EN_AZ, boyEnCok, boySinirla, pencere, pencereKaydir, pencereOrtala, seritDizini, sinirda, tumBoy, uctanCek, yakinlas, type Sinir } from '../mantik/serit.ts';
+import { AkanImlec, BOY_EN_AZ, boyEnCok, boySinirla, kayitIlki, pencere, pencereKaydir, pencereOrtala, seritDizini, sinirda, tumBoy, uctanCek, yakinlas, type Sinir } from '../mantik/serit.ts';
 import { kisaZaman, sayacYaz, sayiYaz } from '../mantik/yazim.ts';
 import { elleKaydi } from './Cizelge.tsx';
 import { degisken, Simge, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
@@ -158,7 +158,7 @@ export function ProjeHaritasi() {
       const x = tC.current && tuvalHazirla(tC.current, enH, HARITA_CETVEL), y = tI.current && tuvalHazirla(tI.current, enH, izBoy);
       if (x && y) { cetvelCiz(x, p, h, enH); c.eksik = izleriCiz(y, p, h, enH, izBoy); c.a = a; c.p = p; c.ms = ms; c.surum = surum; if (!degisti) { c.taze--; c.bekle = Math.min(2000, c.bekle * 1.7); } }
     }
-    const yer = nokta(konum / h.sik), w = pencere(g, q, enH), bl = donguSimdi(), kb = kayit ? canli.kayitBas : null;
+    const yer = nokta(konum / h.sik), w = pencere(g, q, enH), bl = donguSimdi(), kb = kayit && canli.kayitBas !== null ? kayitIlki(canli.kayitBas, s.kayit, p.oran) : null;
     degKoy(kok.current, '--x', yer); degKoy(pen.current, '--a', nokta(w.a)); degKoy(pen.current, '--w', nokta(w.w));
     if (bant.current) { if (bant.current.hidden !== (bl === null)) bant.current.hidden = bl === null; if (bl) { degKoy(bant.current, '--a', nokta(bl[0] / h.sik)); degKoy(bant.current, '--w', nokta(Math.max(2, (bl[1] - bl[0]) / h.sik))); } }
     if (kayitB.current) { if (kayitB.current.hidden !== (kb === null)) kayitB.current.hidden = kb === null; if (kb !== null) { degKoy(kayitB.current, '--a', nokta(kb / h.sik)); degKoy(kayitB.current, '--w', nokta(Math.max(2, (konum - kb) / h.sik))); } }

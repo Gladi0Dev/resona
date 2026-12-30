@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { ornekte, pikselde, type Gorunum } from '../../src/arayuz/mantik/gorunum.ts';
 import {
-  AkanImlec, BOY_EN_AZ, boyEnCok, boySinirla, CanliDalga, elleDegisti, eneCevir, enYakinSik, gorunenBoy, gorunurMu, hepsi, izle, IZLEME_BASI, kareAtla, kareBoyu, kareHizi, katlar, oradaki,
+  AkanImlec, BOY_EN_AZ, boyEnCok, boySinirla, CanliDalga, elleDegisti, eneCevir, enYakinSik, gorunenBoy, gorunurMu, hepsi, izle, IZLEME_BASI, kareAtla, kareBoyu, kareHizi, katlar, kayitIlki, oradaki,
   pencere, PENCERE_EN_AZ, pencereKaydir, pencereOrtala, secilenYer, seritDizini, sinirda, tumBoy, TUT_BOY, TUTAMAK, uctanCek, yakinlas, type Izleme, type Sinir,
 } from '../../src/arayuz/mantik/serit.ts';
 
@@ -128,6 +128,9 @@ describe('şerit: imleci izleme', () => {
 });
 
 describe('şerit: canlı dalga ve akan imleç (B83)', () => {
+  it('kırmızı alan geri sayımı değil kaydın kendi yerini gösterir', () => {
+    expect(kayitIlki(5 * O, { bas: 8 * O, replik: null }, O)).toBe(8 * O); expect(kayitIlki(5 * O, { bas: 8 * O, replik: 'r' }, O)).toBe(7.5 * O); expect(kayitIlki(7.8 * O, { bas: 8 * O, replik: 'r' }, O)).toBe(7.8 * O);
+  });
   const akis = (kareSn: number, tohum: number): { ms: number; adet: number }[] => {
     const r = uretec(tohum), l: { ms: number; adet: number }[] = [], tepeMs = 256000 / O;
     let gelen = 0;

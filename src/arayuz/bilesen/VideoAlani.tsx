@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { VideoBilgisi } from '../../ortak/sozlesme.ts';
-import { cagir, canli, dosyaEkle, kayitta, konumSimdi, projesi, useArayuz } from '../durum.ts';
+import { cagir, canli, dosyaEkle, kayitta, konumSimdi, projesi, simdiMs, useArayuz } from '../durum.ts';
 import { kopru } from '../kopru.ts';
-import { anlikKonum, Esleyici, kareOrtasi, videoSaniyesi } from '../mantik/esleme.ts';
-import { etkinVideo } from '../mantik/replik.ts';
+import { anlikKonum, Esleyici, hamKonum, kareOrtasi, videoSaniyesi } from '../mantik/esleme.ts';
+import { altyazisi, etkinVideo } from '../mantik/replik.ts';
 import { Simge, useHerKare } from './ortak.tsx';
 
 const esleyici = new Esleyici();
@@ -40,7 +40,7 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     if (!p) return;
     const konum = konumSimdi(), a = altY.current;
     if (a) {
-      const r = altyazi ? p.replikler.find(x => konum >= x.giris && konum < x.cikis) : undefined, m = r?.metin ?? '';
+      const m = altyazi ? altyazisi(p, konum) : '';
       if (a.textContent !== m) a.textContent = m;
     }
     const e = el.current;
@@ -48,7 +48,7 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     const hiz = bilgi.hiz, sn = videoSaniyesi(v, konum, p.oran, hiz);
     if ((sn === null) !== disinda) disindaKoy(sn === null);
     if (sn === null) { if (!e.paused) e.pause(); return; }
-    if (canli.saat.caliyor && (canli.saat.hiz ?? 1) === 1) {
+    if (canli.saat.caliyor && (canli.saat.hiz ?? 1) === 1 && hamKonum(canli.saat, simdiMs(), p.oran) >= 0) {
       const sardi = sn < oncekiSn.current - 0.1;
       istenen.current = -1;
       if ((e.ended && !sardi) || e.seeking) return;

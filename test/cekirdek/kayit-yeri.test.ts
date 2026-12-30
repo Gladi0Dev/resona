@@ -54,7 +54,11 @@ test('B81: iz verilince kayıt hep oraya gider, replik aynı kalır; altta kalan
   expect(I.kayitUyarilari(p, kayitI(p, r.id, 1, 1, iz))).toEqual([]);
   const u = kaydet(kaydet(s, s.replikler[1]!.id, 30, 1), r.id, 1, 1), g = uygula(u, I.alimSec(u, r.id, u.alimlar[0]!.id)); expect(klibi(u, u.alimlar[2]!).iz).toBe(klibi(u, u.alimlar[1]!).iz); expect(klibi(u, u.alimlar[2]!).iz).not.toBe(iz); expect(klibi(g, g.alimlar[0]!).iz).toBe(iz);
   const v = uygula(u, I.izSil(u, iz)), w = uygula(v, I.alimSec(v, r.id, v.alimlar[0]!.id)); expect(klibi(w, w.alimlar[0]!).iz).toBe(klibi(u, u.alimlar[1]!).iz);
-  expect(kaydet(p, null, 1, 1, p.izler[0]!.id).klipler[0]!.iz).toBe(p.izler[0]!.id);
+});
+test('özgün ses izi istense de kayıt oraya gitmez: kişinin kendi izine, serbest kayıtta yeni ize gider', () => {
+  const p0 = srt(bosProje('x', 48000), satir(1, 1, 2, 'bir')), ozgun = I.izEkle(p0, 'Özgün ses')!, q = uygula(p0, ozgun), id = q.izler.at(-1)!.id, p: Proje = { ...q, izler: q.izler.map(z => z.id === id ? { ...z, rol: 'kilavuz' as const } : z) }, r = p.replikler[0]!;
+  expect(I.kayitIzi(p, r.id, id).iz.id).not.toBe(id); expect(I.kayitIzi(p, null, id).iz.id).not.toBe(id);
+  for (const replik of [r.id, null]) { const s = kaydet(p, replik, 1, 1, id); expect(s.klipler[0]!.iz).not.toBe(id); expect(s.izler.find(z => z.id === s.klipler[0]!.iz)!.rol).not.toBe('kilavuz'); }
 });
 test('B80: klip yeni ize tek adımda taşınır; grup iz farkını korur', () => {
   let p = kaydet(kaydet(bosProje('x', 48000), null, 1, 1), null, 5, 1); p = uygula(p, I.izEkle(p, 'İz 4'));

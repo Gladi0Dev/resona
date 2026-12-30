@@ -4,7 +4,7 @@ import { alimBagla, alimKonumu, alimSec, metinsizMi, sahipsizAlimlar } from '../
 import { alimDinle, duzenlemeAc, ekranKoy, islemUygula, kayitDugmesi, kayitta, proje, projesi, replikSec, useArayuz } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { panelRepligi } from '../mantik/dongu.ts';
-import { alimlari, karakteri, kullanilan, repligiCalan, replikAdi } from '../mantik/replik.ts';
+import { alimlari, hedefBul, karakteri, kullanilan, repligiCalan, replikAdi } from '../mantik/replik.ts';
 import { turet } from '../mantik/renk.ts';
 import { kisaZaman, saatYaz, sayiYaz, tarihYaz } from '../mantik/yazim.ts';
 import { belgeBoyu } from './tepeler.ts';
@@ -61,7 +61,7 @@ function Sahipsizler({ p, r }: { p: Proje; r: Replik | null }) {
 }
 
 export function AlimPaneli() {
-  const p = useArayuz(projesi)!, replik = useArayuz(s => s.replik), sonKayit = useArayuz(s => s.sonKayit), secili = useArayuz(s => s.secili), ekran = useArayuz(s => s.ekran), kapali = useArayuz(s => kayitta(s));
+  const p = useArayuz(projesi)!, replik = useArayuz(s => s.replik), sonKayit = useArayuz(s => s.sonKayit), secili = useArayuz(s => s.secili), ekran = useArayuz(s => s.ekran), kapali = useArayuz(s => kayitta(s)), kayitIz = useArayuz(s => s.kayitIz);
   const h = panelRepligi(p, { ekran, secili, replik, sonKayit });
   if (h.tur === 'coklu' || h.tur === 'tekrarsiz') return <Panel ad="alimlar" ozet="" sinif="alimP"><div className="liste"><p className="not">{h.tur === 'coklu' ? 'Birden çok klip seçili. Tekrarlarını görmek için tek klip seç.' : `“${h.ad}” bir replik kaydı değil, tekrarı yok.`}</p><Sahipsizler p={p} r={null} /></div></Panel>;
   const r = h.tur === 'replik' ? h.replik : null, son = h.tur === 'replik' && h.son;
@@ -69,8 +69,8 @@ export function AlimPaneli() {
   const l = alimlari(p, r), kul = kullanilan(p, r), renk = karakteri(p, r)?.renk ?? '#7F8A8E', ad = replikAdi(p, r);
   return <Panel ad="alimlar" sayi={l.length} ozet={`${metinsizMi(r) ? ad : `replik ${r.no}`}, ${l.length} tekrar`} sinif="alimP">
     <div className="alimBas"><div><span className="renkK" style={degisken({ '--renk': renk })} /><b className="kirp">{son && 'Son kayıt: '}{ad}</b><span className="k s2">{sayiYaz((r.cikis - r.giris) / p.oran)} sn</span></div>
-      {l.length > 0 && <button className="dg" disabled={kapali} title={`${ad}: aynı yerden bir daha kaydeder. Eski tekrarlar silinmez.`} onClick={() => void kayitDugmesi({ replik: r.id })}><Simge ad="yeniden" />Yeniden kaydet</button>}</div>
-    <div className="liste">{l.length === 0 ? <p className="not buyuk">Bu replik daha kaydedilmedi. Alttaki kırmızı Kayıt düğmesine bas.</p>
+      {l.length > 0 && <button className="dg" disabled={kapali} title={`${ad}: aynı yerden bir daha kaydeder. Eski tekrarlar silinmez. İz: ${hedefBul(p, r.id, kayitIz).izAdi}`} onClick={() => void kayitDugmesi({ replik: r.id })}><Simge ad="yeniden" />Yeniden kaydet</button>}</div>
+    <div className="liste">{l.length === 0 ? <p className="not buyuk">{kapali ? 'Kaydedince tekrarı burada görünür.' : 'Bu replik daha kaydedilmedi. Alttaki kırmızı Kayıt düğmesine bas.'}</p>
       : <ul>{l.map((a, i) => <Satir key={a.id} p={p} r={r} a={a} no={i + 1} kullaniliyor={a.id === kul} renk={renk} />).reverse()}
         {l.length > 1 && <li className="not">Dinle, en beğendiğinde “Kullan”a bas.</li>}
         {son && <li className="not"><button className="dg kck" disabled={kapali} onClick={() => { replikSec(r); ekranKoy('kayit'); duzenlemeAc(r); }}>Bu kaydı seç, metin yaz</button></li>}</ul>}

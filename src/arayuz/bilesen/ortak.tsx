@@ -120,7 +120,7 @@ export function Surgu({ deger, enAz = 0, enCok = 100, adim = 0.5, sifir, etiket,
   deger: number; enAz?: number; enCok?: number; adim?: number; sifir: number; etiket: string; yaz: (x: number) => string; bitince: (x: number) => void; kapali?: boolean | undefined;
 }) {
   const [gecici, koy] = useState<number | null>(null), v = gecici ?? deger, yollanan = useRef<number | null>(null);
-  useEffect(() => { koy(null); yollanan.current = null; }, [deger]);
+  useEffect(() => { koy(null); yollanan.current = null; }, [deger, kapali]);
   const bitir = (): void => {
     if (gecici === null || gecici === yollanan.current) return;
     if (gecici === deger) return koy(null);
