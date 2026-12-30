@@ -38,7 +38,7 @@ export async function* tiniCentik(a: Akis, oran: number, kanal: number, l: reado
   for await (const x of a) {
     const n = x[0]!.length, c = x.map(z => Float64Array.from(z)), b = x.map(() => new Float64Array(n));
     for (const t of s) {
-      x.forEach((z, i) => t.k[i]!.isle(z, b[i]!));
+      c.forEach((z, i) => t.k[i]!.isle(z, b[i]!));
       for (let i = 0; i < n; i++) {
         let p = 0;
         for (const z of b) p += z[i]! * z[i]!;

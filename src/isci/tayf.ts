@@ -51,7 +51,7 @@ export async function renkOlc(w: WavDosya, hepsi: readonly number[], guclu: read
   let baskin = 0, guc = 0;
   const gez = async (l: readonly number[], her: (g: GucTayfi) => void = () => {}): Promise<GucTayfi> => {
     const g = new GucTayfi(w, n);
-    for (const [i, sn] of ornekle(l, EN_COK_KARE).entries()) { if (i % NEFES === 0) await iptalBak(iptal); g.ekle(Math.round(sn * oran) - n / 2); her(g); }
+    for (const [i, yer] of ornekle(l, EN_COK_KARE).entries()) { if (i % NEFES === 0) await iptalBak(iptal); g.ekle(yer - n / 2); her(g); }
     return g;
   };
   await gez(hepsi, g => { const b = g.sonBant(...S_BANDI); s.push(guctenDb(b)); guc += g.sonBant(...KONUSMA_BANDI); if (b > g.sonBant(...SES_BANDI)) baskin++; });

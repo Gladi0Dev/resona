@@ -44,7 +44,7 @@ function perde(s: Seyrek, yerler: number[]): { hz: number | null; sesli: number 
   const y = s.l, l0 = Math.floor(s.oran / 550), l1 = Math.ceil(s.oran / 65), W = Math.round(s.oran * 0.04), F: number[] = [], R = new Float64Array(l1 + 1), atla = Math.max(1, Math.floor(yerler.length / PERDE_KARE));
   let say = 0;
   for (let q = 0; q < yerler.length; q += atla) {
-    const c = Math.floor(yerler[q]! * s.oran) - ((W + l1) >> 1);
+    const c = Math.floor(yerler[q]! / s.adim) - ((W + l1) >> 1);
     if (c < 0 || c + W + l1 >= s.n) continue;
     say++;
     let e0 = 0, em = 0, enIyi = 0;
@@ -88,13 +88,13 @@ export async function cozumle(w: WavDosya, iptal: AbortSignal, ilerle: (oran: nu
   const e = z.tum.bitir(), adim = z.tum.adim, p = patlamaBul(z.alcak.bitir(), z.orta.bitir(), 0), duzeyler = (z: Float32Array): number[] => { const l: number[] = []; for (let i = 0; i + 8 <= z.length; i += 4) { let t = 0; for (let j = i; j < i + 8; j++) t += z[j]!; l.push(guctenDb(t / 8)); } return l; }, L = duzeyler(z.duyulan.bitir()), hepsi = duzeyler(e).filter(v => v > BOS_DB), gurultu = yuzdelik(hepsi, 0.08);
   const g = L.filter(v => v > BOS_DB), taban = yuzdelik(g, 0.08), tepe = yuzdelik(g, 0.95), esik = Math.max(taban + 8, tepe - 25), guclu = Math.max(taban + RENK_ALT, tepe - RENK_UST), ak: number[] = [], soz: number[] = [], sessiz: number[] = [];
   let guc = 0;
-  L.forEach((v, i) => { const sn = i * 0.02 + 0.02; if (v > esik) { ak.push(sn); guc += 10 ** (v / 10); if (v > guclu) soz.push(sn); } else if (v > BOS_DB && v <= taban + 3) sessiz.push(sn); });
+  L.forEach((v, i) => { const yer = (i * 4 + 4) * adim; if (v > esik) { ak.push(yer); guc += 10 ** (v / 10); if (v > guclu) soz.push(yer); } else if (v > BOS_DB && v <= taban + 3) sessiz.push(yer); });
   const kon = ak.length ? guctenDb(guc / ak.length) : null, f = perde(s, ak), olculur = kon !== null && kon - taban >= EN_AZ_FARK_DB, renk = await renkOlc(w, ak, soz, sessiz, iptal), tini = await tiniBul(w, e, adim, gurultu, iptal);
   ilerle(1);
   const dar = z.dar.bitir();
   return {
     oran, kanal, kare, lufs: y.lufs, tepeDb: y.tepeDb, gurultuDb: hepsi.length ? gurultu : null, farkDb: kon === null ? null : kon - taban, sessizlikler: olculur ? sessizYerler(e, adim, oran, gurultu) : [],
-    konusmaDb: kon, konusmaSn: ak.length * 0.02, temelHz: f.hz, sesli: f.sesli, patlama: p.sayi, patlamaDb: p.enYuksekDb, kirpik: kirpik.sayi, kirpikUzun: kirpik.enUzun, kirpikAsan: kirpik.asan, dagilim: y.dagilim,
+    konusmaDb: kon, konusmaSn: ak.length * 4 * adim / oran, temelHz: f.hz, sesli: f.sesli, patlama: p.sayi, patlamaDb: p.enYuksekDb, kirpik: kirpik.sayi, kirpikUzun: kirpik.enUzun, kirpikAsan: kirpik.asan, dagilim: y.dagilim,
     tinilar: tini.tinilar, tiniPencere: tini.pencere, tinisizPay: tini.tinisizPay, sonum: sonumler(dar), sonumKisa: sonumler(dar, true), renk: renk.duzey, renkFark: renk.fark, bantHz: renk.bantHz, sTepeDb: renk.sTepeDb, sBaskin: renk.sBaskin,
   };
 }
