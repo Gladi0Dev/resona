@@ -24,7 +24,7 @@ const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null
 export type BoyAdi = 'sol' | 'sag' | 'giris' | 'metin' | 'serit' | 'sagD' | 'videoD' | 'ozellik' | 'baslik' | 'seritD' | 'sesler' | 'videoG' | 'seritG';
 const BOY_ADLARI: readonly BoyAdi[] = ['sol', 'sag', 'giris', 'metin', 'serit', 'sagD', 'videoD', 'ozellik', 'baslik', 'seritD', 'sesler', 'videoG', 'seritG'];
 
-export interface Taslak { replik: Kimlik; metin: string; kisi: string }
+export interface Taslak { replik: Kimlik; metin: string; kisi: string; ilk: { metin: string; kisi: string } }
 export type AktarTuru = 'video' | 'wav' | 'izler' | 'sesx';
 interface AktarmaSonucu { tamam: boolean; vazgecildi?: true; ileti: string; notlar: string[]; klasor: boolean; lufs?: number | null; tepeDb?: number | null }
 export interface GuzelIsi { no: number; is: Kimlik | null; ad: string; klipler: ReadonlySet<Kimlik>; oran: number; vazgeciliyor: boolean }
@@ -153,8 +153,9 @@ export async function yeniDublaj(ad: string, sonra: File | 'sec' | null, kalan: 
 export const projeAc = (kimlik: string | null): Promise<void> => mesgulken('Proje açılıyor', async () => { koy({ uyarilar: [] }); await cagir(kopru().projeAc(kimlik)); });
 async function istenenProjeyiAc(): Promise<void> {
   const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };
-  if (kayitta() || al().mesgul) return ac();
+  if (kayitta()) return ac();
   if (!(await taslagiYaz())) return;
+  if (al().mesgul) return ac();
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
   await mesgulken('Proje açılıyor', ac);
@@ -200,9 +201,11 @@ export async function islemUygula(islem: Islem | null): Promise<boolean> {
   if (--bekleyen === 0) { if (!oldu || al().durum?.surum !== surum) koy({ onizleme: null }); else temizle = true; }
   return oldu;
 }
+const taslakKur = (p: Proje, r: Replik): Taslak => { const ilk = { metin: r.metin, kisi: karakteri(p, r)?.ad ?? '' }; return { replik: r.id, ...ilk, ilk }; };
+const dokunulmadi = (t: Taslak): boolean => t.metin === t.ilk.metin && t.kisi === t.ilk.kisi;
 export function duzenlemeAc(r: Replik): void {
   const p = proje();
-  if (p && !kayitta() && !al().durum?.salt) koy({ duzenlenen: { replik: r.id, metin: r.metin, kisi: karakteri(p, r)?.ad ?? '' } });
+  if (p && !kayitta() && !al().durum?.salt) koy({ duzenlenen: taslakKur(p, r) });
 }
 export const taslakKoy = (t: Partial<Taslak>): void => koy(s => s.duzenlenen ? { duzenlenen: { ...s.duzenlenen, ...t } } : {});
 export const duzenlemeBirak = (): void => koy({ duzenlenen: null });
@@ -210,7 +213,7 @@ export async function taslagiYaz(): Promise<boolean> {
   const t = al().duzenlenen, p = proje(), r = t && p?.replikler.find(x => x.id === t.replik);
   if (!t) return true;
   koy({ duzenlenen: null });
-  const i = r && replikYaz(p!, r.id, t.metin, t.kisi);
+  const simdi = r && taslakKur(p!, r), i = r && !dokunulmadi(t) ? replikYaz(p!, r.id, t.metin === t.ilk.metin ? simdi!.metin : t.metin, t.kisi === t.ilk.kisi ? simdi!.kisi : t.kisi) : null;
   if (!i || await islemUygula(i)) return true;
   if (al().duzenlenen === null && proje()?.replikler.some(x => x.id === t.replik) && !kayitta()) koy({ ekran: 'kayit', replik: t.replik, duzenlenen: t });
   return false;
@@ -507,7 +510,10 @@ function durumIsle(d: Durum): void {
       ek.replik = ilk?.id ?? null;
       if (ilk && !s.caliyor && s.imlec === 0) { ek.imlec = ilk.giris; canli.saat = { caliyor: false, konum: ilk.giris, anMs: 0 }; }
     }
-    if (s.duzenlenen !== null && !idler.has(s.duzenlenen.replik)) ek.duzenlenen = null;
+    if (s.duzenlenen !== null) {
+      const t = s.duzenlenen, r = l.find(x => x.id === t.replik), taze = r && taslakKur(yeni, r);
+      if (!taze) ek.duzenlenen = null; else if (dokunulmadi(t) && (taze.metin !== t.metin || taze.kisi !== t.kisi)) ek.duzenlenen = taze;
+    }
     if (s.sonKayit !== null && !idler.has(s.sonKayit)) ek.sonKayit = null;
     if (s.acikAlimlar !== null && !idler.has(s.acikAlimlar)) ek.acikAlimlar = null;
     const izVar = (id: Kimlik | null): Kimlik | null => (yeni.izler.some(z => z.id === id) ? id : null);

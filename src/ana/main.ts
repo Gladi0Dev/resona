@@ -147,10 +147,11 @@ async function projeyiKapat(kapaninca = (): void => {}): Promise<void> {
   await aktarimiSor();
   const o = oturum;
   if (!o) return;
+  let sesKapandi = false;
   asama = 'kayıt';
   if (kayit.suruyor && !await yetis(kayit.dur(), KAYIT_BITER_MS)) {
     console.error('Kayıt durmadı, ses aygıtı kapatılıyor.');
-    await ses.kapat();
+    await ses.kapat(); sesKapandi = true;
     if (!await yetis(kayit.dur(), KAYIT_TOPARLA_MS)) console.error('Kayıt toparlanamadı. Proje yeniden açılınca denenir.');
   }
   asama = 'ses işleme';
@@ -159,10 +160,10 @@ async function projeyiKapat(kapaninca = (): void => {}): Promise<void> {
   guzel.kapat();
   if (!guzelBitti) await yetis(guzel.vazgec(null), 1000);
   asama = 'proje';
-  await o.kapat();
+  try { await o.kapat(); } catch (e) { if (sesKapandi) void ses.ac(o.proje.oran).catch(h => console.error('Ses açılamadı:', h)); throw e; }
   oturum = null; asama = 'ses aygıtı';
   await ses.kapat();
-  kapaninca();
+  try { kapaninca(); } catch (e) { console.error('Boş proje klasörü silinemedi:', e); }
   yay({ t: 'durum', durum: { proje: null, surum: 0, geriAd: null, yineleAd: null, diskte: true, kurtarilan: 0, salt: false } });
 }
 

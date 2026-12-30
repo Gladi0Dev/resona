@@ -85,7 +85,7 @@ function ReplikMetni({ p, boy }: { p: Proje; boy: number | undefined }) {
       : <div className="metinO"><p><b>Kayıt’a bas, imlecin olduğu yerden başlar.</b></p><p>{p.replikler.length ? 'Bir repliği kaydetmek için soldan seç.' : 'Metin görmek istersen SRT ekle.'}</p></div>}
   </div>;
   const k = karakteri(p, r), renk = k?.renk ?? '#7F8A8E', once = komsu(l, r.id, -1), sonra = komsu(l, r.id, 1), yazisiz = metinsizMi(r);
-  if (taslak?.replik === r.id && !kapali) return <div className={sinif} style={bicim}><MetinDuzenle key={r.id} p={p} t={taslak} /></div>;
+  if (taslak?.replik === r.id && !kapali) return <div className={sinif} style={bicim}><MetinDuzenle key={JSON.stringify([r.id, taslak.ilk])} p={p} t={taslak} /></div>;
   return <div className={sinif} style={{ ...bicim, ...degisken({ '--renk': renk }) }}>
     <ReplikSeridi p={p} r={r} renk={renk} />
     <div className="metinB" onClick={e => { if (e.target === e.currentTarget) secimiKaldir(); }}>

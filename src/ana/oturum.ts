@@ -279,7 +279,7 @@ export class Oturum {
 export function bosProjeyiSil(klasor: string): boolean {
   const kendi = (g: string): boolean => /^(nesil|islem|onbellek)\/[^/]+$/.test(g) || g === 'resona.kilit' || (projeDosyasiMi(g) && !g.includes('/'));
   if (fs.readdirSync(klasor, { recursive: true, withFileTypes: true }).some(e => !e.isDirectory() && !(e.isFile() && kendi(path.relative(klasor, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))))) return false;
-  fs.rmSync(klasor, { recursive: true });
+  fs.rmSync(klasor, { recursive: true, maxRetries: 4, retryDelay: 50 });
   return true;
 }
 
