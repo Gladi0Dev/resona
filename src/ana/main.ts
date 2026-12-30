@@ -354,6 +354,7 @@ function ipcKur(): void {
   });
   k('istenenProje', [], istenenProjeyiAc);
   k('projeKapat', [], sessiz(() => projeyiKapat()));
+  k('kapanisHazir', [], sessiz(() => kapanisHazir?.()));
   k('uygula', [islem], async i => { await kayitsiz().islemUygula(i); return tamam; });
   k('geriAl', [], sessiz(() => kayitsiz().geriAl()));
   k('yinele', [], sessiz(() => kayitsiz().yinele()));
@@ -491,6 +492,13 @@ async function pencereAc(): Promise<void> {
 
 let cikan: Promise<void> | null = null;
 const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; istegiHatirlat(); });
+let kapanisHazir: (() => void) | null = null;
+const YAZI_BEKLE_MS = 2000;
+async function yaziyiAl(): Promise<void> {
+  if (!oturum || !sayfaVar || !wc() || kayit.suruyor) return;
+  await new Promise<void>(c => { kapanisHazir = c; setTimeout(c, YAZI_BEKLE_MS); yay({ t: 'kapaniyor' }); });
+  kapanisHazir = null;
+}
 async function kapan(): Promise<void> {
   if (kapaniyor) return;
   asama = 'başlangıç';
@@ -498,6 +506,8 @@ async function kapan(): Promise<void> {
   try { await kapanisi(); } finally { clearInterval(yokla); }
 }
 async function kapanisi(): Promise<void> {
+  asama = 'yazı';
+  await yaziyiAl();
   try { await projeyiKapat(); } catch (e) {
     if (e instanceof KullaniciHatasi && e.kod === 'vazgecildi') { if (!pencere) await pencereAc(); return; }
     console.error('Proje kapatılamadı:', e);

@@ -54,7 +54,7 @@ try {
   await u.tus('j'); await sifirla(); await calindi(); await bekle(500); h = await hiz(); denet('J: geri 1x', Math.abs(h + 1) < 0.05 && /Geri 1x/.test(await yazi('.kayitYazi')), h.toFixed(2));
   await u.tus('j'); await sifirla(); await calindi(); await bekle(450); h = await hiz(); const g0 = (await saatler())[0].konum; await u.tus('k'); await bekle(150);
   denet('J, J: geri 2x; K durdurur, imleç orada kalır', Math.abs(h + 2) < 0.1 && await sayac() < g0 / O && await u.js('!document.querySelector(".kayitYazi")'), `${h.toFixed(2)}, ${await sayac()}`);
-  await u.tus('l'); await u.tus('l'); await u.tus('l'); await u.tus('l'); await u.kadar('__o.some(o => o.t === "saat" && o.hiz === 8)'); await u.kadar('!__o.filter(o => o.t === "saat").at(-1).caliyor', 6000); denet('8x sonda kendi durur', Math.abs(await sayac() - 12) < 0.05, String(await sayac()));
+  await u.tus('l'); await u.tus('l'); await u.tus('l'); await u.tus('l'); await u.kadar('__o.some(o => o.t === "saat" && o.hiz === 8)'); await u.kadar('!__o.filter(o => o.t === "saat").at(-1).caliyor', 6000); await bekle(200); denet('8x sonda kendi durur', Math.abs(await sayac() - 12) < 0.05, String(await sayac()));
 
   const kay = await u.kutu('.ssYakin'), sur = async () => { await bekle(250); await sifirla(); const d = boyu(); await u.surukle(kay.x + kay.en * 0.3, kay.oy, kay.x + kay.en * 0.36, kay.oy, 60); await bekle(300); return dolu(duyulan(d).v); };
   let ses = await sur(); denet('imleci sürüklerken ses duyulur, çalma sayılmaz', ses > O / 10 && !(await saatler()).length && await u.js('document.querySelector("[aria-label=Çal]") !== null'), `${ses} örnek`);

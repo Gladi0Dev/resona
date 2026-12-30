@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import type { Proje } from '../../ortak/proje.ts';
 import { karedenOrnek, kareyeCevir } from '../../cekirdek/zamanKodu.ts';
 import { cal, calDur, canli, donguDugmesi, dur, geriAl, imlecKoy, imleciGoster, kayitDugmesi, kayitta, konumSimdi, proje, projesi, provaDugmesi, sesiniTara, useArayuz, uyariKapat, yinele } from '../durum.ts';
-import { etkinVideo, hedefBul, projeUzunlugu, replikAdi } from '../mantik/replik.ts';
+import { etkinVideo, hedefBul, imlectenHedef, projeUzunlugu, replikAdi } from '../mantik/replik.ts';
 import { kareOku, kisaZaman, sayacYaz, zamanOku } from '../mantik/yazim.ts';
 import { Simge, useHerKare } from './ortak.tsx';
 
@@ -83,10 +83,10 @@ function useHedef() {
   return hedefBul(p, replik, kayitIz);
 }
 function HedefSatiri() {
-  const p = useArayuz(projesi)!, h = useHedef(), kayit = useArayuz(s => s.kayit), armali = useArayuz(s => s.kayitIz !== null), salt = useArayuz(s => !!s.durum?.salt), suruyor = kayit.durum !== 'yok';
+  const p = useArayuz(projesi)!, h = useHedef(), im = imlectenHedef(p, useArayuz(s => s.replik), useArayuz(s => s.kayitIz)).izAdi, kayit = useArayuz(s => s.kayit), armali = useArayuz(s => s.kayitIz !== null), salt = useArayuz(s => !!s.durum?.salt), suruyor = kayit.durum !== 'yok';
   const r = suruyor ? p.replikler.find(x => x.id === kayit.replik) ?? null : h.replik, iz = suruyor ? kayit.izAdi : h.izAdi, ne = r ? replikAdi(p, r) : 'imleçten';
   return <div className="hedef"><span className={armali ? 'kirp armali' : 'kirp'} title={`Kayıt “${iz}” izine gider. Başka iz için Düzelt’te o izin R düğmesine bas.`}><i /><b>Hedef: {iz}</b> · {ne}</span>
-    {!suruyor && h.replik && !salt && <button className="dg kck cizgili" title="Seçili repliği değil, imlecin olduğu yerden kaydeder. Yeni bir kayıt açılır." onClick={() => void kayitDugmesi({ imlecten: true })}><Simge ad="imlecten" /><span>İmleçten kaydet</span></button>}</div>;
+    {!suruyor && h.replik && !salt && <button className="dg kck cizgili" title={`Seçili repliği değil, imlecin olduğu yerden kaydeder. Yeni bir kayıt açılır. İz: ${im}`} onClick={() => void kayitDugmesi({ imlecten: true })}><Simge ad="imlecten" /><span>İmleçten kaydet{im !== h.izAdi && ':'}</span>{im !== h.izAdi && <b className="kirp">{im}</b>}</button>}</div>;
 }
 
 let adimBirikimi = 0, sarBas: number | null = null;

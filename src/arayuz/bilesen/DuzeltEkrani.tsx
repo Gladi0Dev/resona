@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
+import { enYuksekKazanc, izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
 import { aktarAc, boyKoy, geriAl, islemUygula, kayitta, konumSimdi, proje, projesi, useArayuz, uyar } from '../durum.ts';
 import { kis } from '../mantik/gorunum.ts';
 import { klipAlimi, replikAdi } from '../mantik/replik.ts';
@@ -31,15 +31,16 @@ export const imlectenBol = (): void => {
 };
 
 function Ozellikler({ boy }: { boy: number | undefined }) {
-  const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), l = p.klipler.filter(k => secili.has(k.id)), k = l[0];
+  const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), kapali = useArayuz(s => kayitta(s) || !!s.durum?.salt), l = p.klipler.filter(k => secili.has(k.id)), k = l[0];
   if (!k) return <Panel ad="ozellikler" ozet="seçili klip yok" sinif="ozellik" boy={boy}><p className="not">Bir klibe tıkla: ses düzeyi ve tekrarları burada açılır.</p></Panel>;
-  const { replik } = klipAlimi(p, k), iz = p.izler.find(z => z.id === k.iz), ad = l.length > 1 ? `${l.length} klip` : replik ? replikAdi(p, replik) : k.ad;
+  const { replik } = klipAlimi(p, k), iz = p.izler.find(z => z.id === k.iz), ad = l.length > 1 ? `${l.length} klip` : replik ? replikAdi(p, replik) : k.ad, duzey = enYuksekKazanc(l);
   return <Panel ad="ozellikler" ozet={ad} sinif="ozellik" boy={boy}>
     <div className="bolum">
       <div className="ozB"><span className="renkK" style={degisken({ '--renk': k.renk ?? iz?.renk ?? '#7F8A8E' })} /><b className="kirp">{ad}</b><span className="k s2">{l.length === 1 && `${sayiYaz(k.uzunluk / p.oran)} sn`}</span></div>
       {l.length === 1 && replik?.metin && <p className="s2">{replik.metin}</p>}
-      <div className="alan"><span>Ses düzeyi</span><Surgu etiket="Klibin ses düzeyi" deger={surguye(k.kazanc)} sifir={75} yaz={x => dbYaz(surguden(x))} bitince={x => void islemUygula(klipKazanc(p, l.map(q => q.id), surguden(x)))} /></div>
-      <div className="dugmeler"><button className="dg" title="Seçili klibi imlecin olduğu yerden ikiye böler" onClick={imlectenBol}><Simge ad="bol" />İmleçten böl</button><button className="dg" title="Seçili klibi çizelgeden kaldırır (Delete)" onClick={secileniSil}><Simge ad="cop" />Sil</button></div>
+      <div className="alan"><span>Ses düzeyi</span><Surgu kapali={kapali} etiket="Klibin ses düzeyi" deger={surguye(duzey)} sifir={75} yaz={x => dbYaz(surguden(x))} bitince={x => void islemUygula(klipKazanc(p, l.map(q => q.id), surguden(x)))} /></div>
+      {l.some(q => q.kazanc !== duzey) && <p className="s2">Düzeyleri farklı, en yükseği yazıyor. Kaydırınca aralarındaki fark korunur.</p>}
+      <div className="dugmeler"><button className="dg" disabled={kapali} title="Seçili klibi imlecin olduğu yerden ikiye böler" onClick={imlectenBol}><Simge ad="bol" />İmleçten böl</button><button className="dg" disabled={kapali} title="Seçili klibi çizelgeden kaldırır (Delete)" onClick={secileniSil}><Simge ad="cop" />Sil</button></div>
     </div>
     <div className="bolum"><span className="iyi"><Simge ad="kilit" />Ham ses korunuyor</span><p className="s2 koru">Kesmek, kısmak ve silmek kaydı değiştirmez.</p></div>
   </Panel>;
@@ -57,8 +58,8 @@ export function DuzeltEkrani() {
   return <main ref={kok} className={suruyor ? 'duzeltE suruyor' : 'duzeltE'} style={degisken({ '--sag': `${sag!.boy}px`, '--baslik': `${Math.round(baslik)}px`, '--video': `${Math.round(video)}px` })}>
     <section className="cizelgeP" aria-label="Çizelge">
       <div className="cubuk">
-        <button className="dg" aria-pressed={arac === 'sec'} title="Seç, taşı, kenarından kırp" onClick={aracKoy('sec')}><Simge ad="sec" />Seç<kbd>V</kbd></button>
-        <button className="dg" aria-pressed={arac === 'kes'} title="Tıkladığın yerden kes" onClick={aracKoy('kes')}><Simge ad="kes" />Kes<kbd>R</kbd></button>
+        <button className="dg" disabled={suruyor} aria-pressed={arac === 'sec'} title="Seç, taşı, kenarından kırp" onClick={aracKoy('sec')}><Simge ad="sec" />Seç<kbd>V</kbd></button>
+        <button className="dg" disabled={suruyor} aria-pressed={arac === 'kes'} title="Tıkladığın yerden kes" onClick={aracKoy('kes')}><Simge ad="kes" />Kes<kbd>R</kbd></button>
         <span className="dikey" />
         <button className="dg" disabled={!silinir || suruyor} title={izSecili ? 'Seçili izi sil (Delete)' : 'Seçili klibi sil (Delete)'} onClick={secileniSil}><Simge ad="cop" />{izSecili ? 'İzi sil' : 'Sil'}</button>
         <button className="dg" disabled={suruyor || !p.klipler.length} title="Her izi ayrı WAV dosyası yapar" onClick={() => aktarAc('izler')}><Simge ad="disa" />İzleri ayır</button>

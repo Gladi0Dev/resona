@@ -19,7 +19,7 @@ export interface SahneSeridiOzellikleri {
   gorunumEn?: number | undefined;
   enYakin?: number | undefined;
   izler?: boolean; elleDegisti?: (() => void) | undefined;
-  canliOku: () => CanliKayit | null; tepeOku: TepeOkuyucu;
+  canliOku: () => CanliKayit | null; kayitIlkiOku?: (bas: number) => number; tepeOku: TepeOkuyucu;
   tepeSurumu?: () => number;
   boy: number | null | undefined; boyKoy: (px: number | null, yaz: boolean) => void; varsayilanBoy?: number;
   duzMu?: () => boolean; bolgeOku?: () => readonly [number, number] | null; bolgeCiz?: (a: number, b: number, bitti: boolean) => void;
@@ -95,14 +95,14 @@ function haritaCiz(x: CanvasRenderingContext2D, d: SeritDizini, tum: number, en:
   return eksik;
 }
 
-function canliCiz(x: CanvasRenderingContext2D, c: CanliDalga, g: Gorunum, en: number, boy: number, cetvel: number): void {
+function canliCiz(x: CanvasRenderingContext2D, c: CanliDalga, g: Gorunum, en: number, boy: number, cetvel: number, ilk: number): void {
   if (c.bas === null || !c.sayi) return;
-  const ic = boy - cetvel, h = Math.max(6, Math.round(ic * 0.42)), y = boy - h, orta = y + h / 2, a = Math.max(0, pikselde(g, c.bas)), b = Math.min(en, pikselde(g, c.son));
-  if (b <= 0 || a >= en) return;
+  const ic = boy - cetvel, h = Math.max(6, Math.round(ic * 0.42)), y = boy - h, orta = y + h / 2, a = Math.max(0, pikselde(g, ilk)), b = Math.min(en, pikselde(g, c.son));
+  if (b <= a || a >= en) return;
   x.fillStyle = R.canliZemin; x.fillRect(a, cetvel, b - a, ic);
   x.fillStyle = '#4A1A17'; x.fillRect(a, y, b - a, h);
   x.fillStyle = R.canli;
-  canliSutunlar(c, g, 0, en, (i, enAz, enCok) => x.fillRect(i, orta - enCok * (h / 2 - 1), 1, Math.max(1, (enCok - enAz) * (h / 2 - 1))));
+  canliSutunlar(c, g, Math.ceil(a), en, (i, enAz, enCok) => x.fillRect(i, orta - enCok * (h / 2 - 1), 1, Math.max(1, (enCok - enAz) * (h / 2 - 1))));
 }
 
 type Suruk = { no: number; el: HTMLElement; x: number; y: number } & (
@@ -279,7 +279,7 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     const yeniTepe = dalga.current.guncelle(kayit ? o.canliOku() : null);
     if (yeniTepe || (aY !== c.c && (dalga.current.sayi > 0 || c.c !== ''))) {
       const x = tC.current && tuvalHazirla(tC.current, en, yBoy);
-      if (x) { canliCiz(x, dalga.current, g, en, yBoy, kat.cetvel); c.c = dalga.current.sayi ? aY : ''; }
+      if (x) { canliCiz(x, dalga.current, g, en, yBoy, kat.cetvel, o.kayitIlkiOku?.(dalga.current.bas ?? 0) ?? dalga.current.bas ?? 0); c.c = dalga.current.sayi ? aY : ''; }
     }
 
     const nokta = (x: number): string => `${Math.round(x * olcek) / olcek}px`;

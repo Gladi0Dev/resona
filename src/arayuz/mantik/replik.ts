@@ -1,6 +1,6 @@
 import type { Alim, Iz, Karakter, Kimlik, Klip, Proje, Replik, Video } from '../../ortak/proje.ts';
 import type { Islem } from '../../ortak/sozlesme.ts';
-import { islemKur, kayitIzi, metinsizMi, replikAdi as cekirdekAdi, replikDegistir, replikKisi, replikKlipleri, uygula, videodanKayma } from '../../cekirdek/islemler.ts';
+import { islemKur, kayitIzi, metinsizMi, replikAdi as cekirdekAdi, replikDegistir, ozgunSes, replikKisi, replikKlipleri, uygula, videodanKayma } from '../../cekirdek/islemler.ts';
 
 const TAMAM: ReadonlySet<Replik['durum']> = new Set(['kaydedildi', 'secildi', 'onaylandi', 'mikste', 'bitti']);
 export const tamamMi = (r: Replik): boolean => TAMAM.has(r.durum);
@@ -10,6 +10,14 @@ export const sirali = (p: Proje): Replik[] => [...p.replikler].sort((a, b) => a.
 export function ilerleme(l: Replik[]): { tamam: number; toplam: number } {
   const s = l.filter(sayilir);
   return { tamam: s.filter(tamamMi).length, toplam: s.length };
+}
+export function eksikReplikler(p: Proje): { sessiz: number; sesli: number } {
+  const solo = p.izler.some(z => z.solo), ozgun = new Set(ozgunSes(p)?.klipler.map(k => k.id)), metinli = new Set(p.replikler.filter(r => !metinsizMi(r)).map(r => r.id)), baskasi = new Set(p.alimlar.filter(a => a.replik !== null && metinli.has(a.replik)).map(a => a.belge));
+  const duyulan = new Set(p.izler.filter(z => z.rol !== 'kilavuz' && !z.sustur && z.kazanc !== '-inf' && (!solo || z.solo)).map(z => z.id));
+  const l = p.klipler.filter(k => duyulan.has(k.iz) && !k.sustur && k.kazanc !== '-inf' && !ozgun.has(k.id) && k.kaynak.tur === 'belge' && !baskasi.has(k.kaynak.belge)).sort((a, b) => a.bas - b.bas);
+  const dolu = (r: Replik): boolean => { let son = r.giris, n = 0; for (const k of l) { const a = Math.max(son, k.bas), b = Math.min(r.cikis, k.bas + k.uzunluk); if (b > a) { n += b - a; son = b; } } return n * 2 >= r.cikis - r.giris; };
+  const eksik = p.replikler.filter(r => sayilir(r) && !tamamMi(r)), sesli = eksik.filter(dolu).length;
+  return { sessiz: eksik.length - sesli, sesli };
 }
 export function siradakiEksik(l: Replik[], secili: Kimlik | null): Replik | null {
   const i = l.findIndex(r => r.id === secili), eksik = (r: Replik): boolean => sayilir(r) && !tamamMi(r);
@@ -42,12 +50,14 @@ export function hedefBul(p: Proje, replik: Kimlik | null, kayitIz_: Kimlik | nul
   const r = p.replikler.find(x => x.id === replik) ?? null, h = kayitIzi(p, r?.id ?? null, kayitIz_);
   return { replik: r, iz: h.yeni ? null : h.iz, izAdi: h.iz.ad };
 }
+export const imlectenHedef = (p: Proje, replik: Kimlik | null, kayitIz_: Kimlik | null): Hedef => hedefBul(p, null, kayitIz_ ?? hedefBul(p, replik, null).iz?.id ?? null);
 export function replikYaz(p: Proje, id: Kimlik, metin: string, kisi: string): Islem | null {
   const k = replikKisi(p, id, kisi.slice(0, 80)), ara = k ? uygula(p, k, 'ileri') : p, m = metin.trim(), y = m === ara.replikler.find(r => r.id === id)?.metin ? null : replikDegistir(ara, id, { metin: m });
   return k && y ? islemKur(p, 'Repliği yaz', [...k.ileri, ...y.ileri]) : k ?? y;
 }
 export const videoKaymasi = (p: Proje): { klip: Klip; fark: number }[] =>
   p.klipler.flatMap(klip => { const fark = videodanKayma(p, klip); return fark !== null && Math.abs(fark) >= p.oran / 1000 ? [{ klip, fark }] : []; });
+export const altyazisi = (p: Proje, konum: number): string => p.replikler.filter(r => konum >= r.giris && konum < r.cikis && r.metin).sort((a, b) => a.giris - b.giris || a.no - b.no).map(r => r.metin).join('\n');
 export const etkinVideo = (p: Proje): Video | null => p.videolar.find(v => v.goster) ?? null;
 export const projeUzunlugu = (p: Proje): number => {
   let u = 0;

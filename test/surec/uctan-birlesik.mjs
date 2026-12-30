@@ -30,7 +30,7 @@ try {
   await u.tikla(/^2Düzelt$/); await bekle(400); await resim('duzelt');
 
   await u.tikla(/^4Dışa aktar$/); await bekle(150); await resim('aktar-video'); await sigar('bitmiş video');
-  denet('üç seçenek tek pencerede, bitmiş video hazır seçili', await u.js('[...document.querySelectorAll("dialog .yan label")].map(e => e.textContent.slice(0, 11) + e.classList.contains("secili")).join("|")') === 'Bitmiş videtrue|Yalnız sesMfalse|İzleri ayırfalse');
+  denet('dört seçenek tek pencerede, bitmiş video hazır seçili', await u.js('[...document.querySelectorAll("dialog .yan label")].map(e => e.textContent.slice(0, 11) + e.classList.contains("secili")).join("|")') === 'Bitmiş videtrue|Yalnız sesMfalse|İzleri ayırfalse|Audition prfalse');
   fs.writeFileSync(u.kaydetKancasi, y('bitmis.mp4')); await temiz(); await u.tikla(/^Videoyu al$/); o = await bitti(); await bekle(100); await resim('video-hazir'); await sigar('video hazır');
   denet('bitmiş video: görüntü aynı, ses AAC', o.dosyaAdi === 'bitmis.mp4' && ozetler(film.mp4, '0:v:0') === ozetler(y('bitmis.mp4'), '0:v:0') && probe(y('bitmis.mp4')).streams.some(x => x.codec_name === 'aac'), o.ileti ?? '');
   await tur('wav'); denet('tür değişince eski sonuç kalkar', !await u.js('!!document.querySelector(".sonuc")')); await resim('aktar-wav'); await sigar('yalnız ses');

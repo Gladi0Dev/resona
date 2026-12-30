@@ -1,12 +1,13 @@
 import type { Kesir, Video } from '../../ortak/proje.ts';
 
 export interface SaatAni { caliyor: boolean; konum: number; anMs: number; hiz?: number; dongu?: readonly [number, number] | null }
-export function anlikKonum(s: SaatAni, simdiMs: number, oran: number): number {
+export function hamKonum(s: SaatAni, simdiMs: number, oran: number): number {
   if (!s.caliyor) return s.konum;
   const gecen = Math.min(1000, Math.max(0, simdiMs - s.anMs));
   const k = s.konum + (gecen * oran * (s.hiz ?? 1)) / 1000, d = s.dongu;
-  return Math.max(0, d && s.konum < d[1] && k >= d[1] ? d[0] + ((k - d[0]) % (d[1] - d[0])) : k);
+  return d && s.konum < d[1] && k >= d[1] ? d[0] + ((k - d[0]) % (d[1] - d[0])) : k;
 }
+export const anlikKonum = (s: SaatAni, simdiMs: number, oran: number): number => s.caliyor ? Math.max(0, hamKonum(s, simdiMs, oran)) : s.konum;
 
 export function videoSaniyesi(v: Pick<Video, 'bas' | 'uzunluk' | 'ilkKare'>, konum: number, oran: number, hiz: Kesir | null): number | null {
   const t = konum - v.bas;

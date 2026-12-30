@@ -78,9 +78,9 @@ function Baslik() {
 }
 
 function Uyarilar({ hepsi }: { hepsi: boolean }) {
-  const l = useArayuz(s => s.uyarilar).filter(u => hepsi || u.duzey !== 'bilgi');
+  const l = useArayuz(s => s.uyarilar).filter(u => hepsi || u.duzey !== 'bilgi'), kapali = useArayuz(s => kayitta(s));
   return <div className="uyarilar">{l.map(u => <div key={u.no} className={`uyariS ${u.duzey}`} role={u.duzey === 'hata' ? 'alert' : 'status'}><Simge ad={u.duzey === 'bilgi' ? 'bilgi' : 'uyar'} /><span>{u.ileti}</span>
-    {u.eylemler.map(e => <button key={e.ad} className="dg" title={e.ipucu} onClick={() => { uyariKapat(u.no); e.yap(); }}>{e.ad}</button>)}<button className="dg kare duz" aria-label="Kapat" title="Kapat" onClick={() => uyariKapat(u.no)}><Simge ad="kapat" /></button></div>)}</div>;
+    {u.eylemler.map(e => <button key={e.ad} className="dg" disabled={kapali} title={e.ipucu} onClick={() => { uyariKapat(u.no); e.yap(); }}>{e.ad}</button>)}<button className="dg kare duz" aria-label="Kapat" title="Kapat" onClick={() => uyariKapat(u.no)}><Simge ad="kapat" /></button></div>)}</div>;
 }
 
 function DurumCubugu() {
@@ -105,11 +105,11 @@ export function Uygulama() {
   }, []);
   return <div className={acik ? 'uyg' : 'uyg acilista'}>
     <Baslik />
-    {acik ? (ekran === 'kayit' ? <KayitEkrani /> : ekran === 'duzelt' ? <DuzeltEkrani /> : <GuzelEkrani />) : <Acilis />}
+    {acik ? (ekran === 'kayit' ? <KayitEkrani /> : ekran === 'duzelt' ? <DuzeltEkrani /> : <GuzelEkrani />) : <Acilis ustu={ustu} />}
     <Uyarilar hepsi={!acik} />
     {acik && <><Tasima /><DurumCubugu /></>}
     {!acik && mesgul && <div className="mesgul" role="status">{mesgul}…</div>}
-    {acik && ustu && <div className="birak"><b>Bırak, eklensin</b><span>MP4 video, SRT altyazı ya da WAV ses</span></div>}
+    {acik && ustu && <div className="birak"><b>Bırak, eklensin</b><span>MP4 video, SRT altyazı ya da ses (WAV, MP3, FLAC, M4A, OGG)</span></div>}
     {aktarAcik && acik && <Aktar />}
     {noktaAcik && acik && <Noktalar />}
     {hakkindaAcik && <Hakkinda />}

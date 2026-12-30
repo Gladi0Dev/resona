@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
 import { projeAc, uyar, useArayuz, yeniDublaj } from '../durum.ts';
 import { dosyadanAd, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
@@ -6,18 +6,21 @@ import { degisken, Simge } from './ortak.tsx';
 
 const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
 
-export function Acilis() {
+export function Acilis({ ustu }: { ustu: boolean }) {
   const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
-  const [ad, adKoy] = useState(() => varsayilanAd()), [ustu, ustuKoy] = useState(false), yazildi = useRef(false);
+  const [ad, adKoy] = useState(() => varsayilanAd()), yazildi = useRef(false);
   const kurtarilan = son?.filter(p => p.kurtarilan > 0) ?? [];
   const ayniAdli = (a: string): boolean => (son?.filter(p => p.ad === a).length ?? 0) > 1;
   const adi = (): string => ad.trim() || varsayilanAd();
   const birak = (e: DragEvent): void => {
-    e.preventDefault(); ustuKoy(false);
-    const d = [...e.dataTransfer.files].find(f => VIDEO.test(f.name));
-    if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d);
-    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi dublajı açınca eklersin.');
+    const l = [...e.dataTransfer?.files ?? []], d = l.find(f => VIDEO.test(f.name));
+    if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
+    if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
+    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.');
   };
+  const birakR = useRef(birak);
+  useEffect(() => { birakR.current = birak; });
+  useEffect(() => { const f = (e: DragEvent): void => birakR.current(e); addEventListener('drop', f); return () => removeEventListener('drop', f); }, []);
   const gonder = (e: FormEvent): void => { e.preventDefault(); void yeniDublaj(adi(), 'sec'); };
   return <main className="acilis">
     <div className="acIc">
@@ -26,7 +29,7 @@ export function Acilis() {
         <div><b>Yarım kalan kayıt kurtarıldı: {p.ad}</b><span>{p.kurtarilan === 1 ? 'Bir kayıt' : `${p.kurtarilan} kayıt`} duruyor. Projeyi açınca tekrarların arasında görürsün.</span></div>
         <button className="dg asil" disabled={!!mesgul} onClick={() => void projeAc(p.kimlik)}>Projeyi aç</button>
       </div>)}
-      <form className={ustu ? 'acKart acYeni ustu' : 'acKart acYeni'} onSubmit={gonder} onDragOver={e => { e.preventDefault(); ustuKoy(true); }} onDragLeave={() => ustuKoy(false)} onDrop={birak}>
+      <form className={ustu ? 'acKart acYeni ustu' : 'acKart acYeni'} onSubmit={gonder}>
         <span className="buyukIk"><Simge ad="video" /></span>
         <h1>Yeni dublaj</h1>
         <p>Videoyu buraya bırak ya da seç.</p>

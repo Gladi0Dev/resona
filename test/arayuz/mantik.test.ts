@@ -3,11 +3,11 @@ import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { alimKur, alimYerlestir, belgeKur, izEkle, klipBol, klipTasi, sesEkle, srtEkle, uygula, videoEkle } from '../../src/cekirdek/islemler.ts';
 import { karedenOrnek, kareyeCevir } from '../../src/cekirdek/zamanKodu.ts';
 import type { Medya, Proje } from '../../src/ortak/proje.ts';
-import { anlikKonum, Esleyici, kareOrtasi, videoSaniyesi } from '../../src/arayuz/mantik/esleme.ts';
+import { anlikKonum, Esleyici, hamKonum, kareOrtasi, videoSaniyesi } from '../../src/arayuz/mantik/esleme.ts';
 import { cetvelAdimi, enSeyrek, EN_SIK, goster, kaydir, ornekte, pikselde, sigdir, yakinlastir } from '../../src/arayuz/mantik/gorunum.ts';
-import { aktarUzunlugu, alimlari, hedefBul, ilerleme, replikAdi, replikYaz, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
+import { aktarUzunlugu, alimlari, altyazisi, eksikReplikler, hedefBul, ilerleme, imlectenHedef, replikAdi, replikYaz, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
 import { kontrast, turet } from '../../src/arayuz/mantik/renk.ts';
-import { bolmeEngeli, cizimSirasi, klipBul, secimTikla, tasimaFarki, yapis } from '../../src/arayuz/mantik/secim.ts';
+import { bolmeEngeli, cizimSirasi, KENARDAN_KESILMEZ, klipBul, secimTikla, tasimaFarki, yapis } from '../../src/arayuz/mantik/secim.ts';
 import { IZ_BOY, izSirasi, izYerleri, paylastir } from '../../src/arayuz/mantik/yerlesim.ts';
 import { bolge, mikrofonOlu, olcekYeri, sessizligiIzle, surguden, surguye, TAKIP_YOK, type SessizlikTakibi } from '../../src/arayuz/mantik/seviye.ts';
 import { dbYaz, dosyadanAd, kareOku, kisaZaman, saatYaz, sayacYaz, tarihYaz, zamanOku } from '../../src/arayuz/mantik/yazim.ts';
@@ -100,6 +100,11 @@ describe('video eşleme', () => {
     expect(anlikKonum({ caliyor: true, konum: 0, anMs: 0 }, 60000, S)).toBe(S);
     expect(anlikKonum({ caliyor: false, konum: 77, anMs: 0 }, 60000, S)).toBe(77);
   });
+  it('geri sayım videonun başından önceyse ham konum eksidir, ekrandaki konum 0’da bekler', () => {
+    const s = { caliyor: true, konum: -2 * S, anMs: 1000 };
+    expect(hamKonum(s, 1500, S)).toBe(-1.5 * S); expect(anlikKonum(s, 1500, S)).toBe(0);
+    expect(hamKonum({ ...s, konum: -S / 2 }, 1600, S)).toBeCloseTo(S / 10); expect(anlikKonum({ ...s, konum: -S / 2 }, 1600, S)).toBeCloseTo(S / 10);
+  });
 });
 
 describe('seçim', () => {
@@ -140,7 +145,7 @@ describe('seçim', () => {
   });
   it('bölünemeyince nedeni söylenir', () => {
     const k = p.klipler[0]!;
-    expect(bolmeEngeli([k], 1.5 * S)).toBeNull(); expect(bolmeEngeli([k], k.bas)).toMatch(/içinde değil/);
+    expect(bolmeEngeli([k], 1.5 * S)).toBeNull(); expect(bolmeEngeli([k], k.bas)).toMatch(/içinde değil/); expect(bolmeEngeli([k], k.bas, KENARDAN_KESILMEZ)).toBe(KENARDAN_KESILMEZ);
     expect(bolmeEngeli([{ ...k, kilit: 'tam' }], 1.5 * S)).toMatch(/kilitli/);
     expect(bolmeEngeli([{ ...k, girisFade: { egri: 'kosinus', bukum: 0, capraz: false, uzunluk: S * 0.8 } }], 1.5 * S)).toMatch(/yumuşatılan/);
   });
@@ -189,6 +194,13 @@ describe('kayıt hedefi', () => {
     expect(hedefBul(p, r.id, iz.id)).toMatchObject({ replik: { id: r.id }, iz: { id: iz.id }, izAdi: 'İz 7' });
     expect(hedefBul(p, null, iz.id)).toMatchObject({ replik: null, izAdi: 'İz 7' });
   });
+  it('imleçten kayıt da seçili repliğin izine gider; o kişinin izi yoksa ve R açıksa gerçek hedefi söyler', () => {
+    const p0 = ornekProje(), [ayse, can] = sirali(p0) as [Proje['replikler'][0], Proje['replikler'][0]], p = alim(alim(p0, can.id, 3 * S), ayse.id, S), iz = (id: string): string => p.izler.find(z => z.id === id)!.ad;
+    expect(hedefBul(p, null, null).izAdi).toBe('Ayşe');
+    const h = imlectenHedef(p, can.id, null); expect(h.replik).toBeNull(); expect(iz(h.iz!.id)).toBe('Can'); expect(h.izAdi).toBe(hedefBul(p, can.id, null).izAdi);
+    const q = alim(p0, ayse.id, S); expect(imlectenHedef(q, can.id, null).izAdi).toBe(hedefBul(q, null, null).izAdi);
+    const r = isle(p, izEkle(p, 'İz 7')); expect(imlectenHedef(r, can.id, r.izler.at(-1)!.id).izAdi).toBe('İz 7');
+  });
   it('metin ve kişi tek adımda yazılır, geri alınınca ikisi de döner', () => {
     const m = kayit(S), b = belgeKur(m), p0 = bosProje('b', S), p = isle(p0, alimYerlestir(p0, { medya: m, belge: b, alim: alimKur(m, b), replik: null, konum: 0 })), r = p.replikler[0]!;
     const i = replikYaz(p, r.id, ' Merhaba. ', 'Deniz')!, y = uygula(p, i, 'ileri');
@@ -218,6 +230,21 @@ describe('replikler', () => {
     expect(siradakiEksik(l, l[2]!.id)?.no).toBe(1);
     expect(siradakiEksik(l, null)?.no).toBe(1);
     expect(komsu(l, l[0]!.id, -1)).toBeNull(); expect(komsu(l, l[0]!.id, 1)?.no).toBe(2);
+  });
+  it('kaydedilmeyen replikten yerinde başka ses olan ayrılır; susturulmuş ya da kısacık değen ses sayılmaz', () => {
+    const ses = (p: Proje, bas: number, sn: number, rol: 'diger' | 'kilavuz' = 'diger'): Proje => { const m = { ...kayit(sn * S), tur: 'iceAlinan' as const }; return isle(p, sesEkle(p, m, belgeKur(m), 'Dışarıdan', rol, bas * S, true)); };
+    expect(eksikReplikler(p0)).toEqual({ sessiz: 3, sesli: 0 });
+    const p = ses(ses(p0, 1, 1), 5, 1); expect(eksikReplikler(p)).toEqual({ sessiz: 1, sesli: 2 });
+    expect(eksikReplikler(ses(p0, 1.8, 0.5))).toEqual({ sessiz: 3, sesli: 0 }); expect(eksikReplikler(ses(p0, 0, 7, 'kilavuz'))).toEqual({ sessiz: 3, sesli: 0 });
+    const son = p.klipler.at(-1)!;
+    expect(eksikReplikler({ ...p, klipler: p.klipler.map(k => ({ ...k, sustur: k.id === son.id })) })).toEqual({ sessiz: 2, sesli: 1 });
+    expect(eksikReplikler({ ...p, izler: p.izler.map(z => ({ ...z, sustur: true })) })).toEqual({ sessiz: 3, sesli: 0 });
+    expect(eksikReplikler({ ...p, izler: p.izler.map((z, i) => ({ ...z, solo: i === 0 })) }).sesli).toBe(p.klipler.filter(k => k.iz === p.izler[0]!.id).length);
+    expect(eksikReplikler(alim(p0, r[0]!.id, S, 6 * S))).toEqual({ sessiz: 2, sesli: 0 });
+  });
+  it('üst üste binen repliklerin altyazısı birlikte görünür', () => {
+    const p = { ...p0, replikler: p0.replikler.map(x => x.no === 2 ? { ...x, giris: 1.5 * S } : x) }, [a, b] = sirali(p) as [Proje['replikler'][0], Proje['replikler'][0]];
+    expect(altyazisi(p, 1.2 * S)).toBe(a.metin); expect(altyazisi(p, 1.6 * S)).toBe(`${a.metin}\n${b.metin}`); expect(altyazisi(p, 2 * S)).toBe(b.metin); expect(altyazisi(p, 4.5 * S)).toBe('');
   });
   it('kullanılan tekrar son kayıttır, ötekiler durur', () => {
     const p = alim(alim(p0, r[0]!.id, S), r[0]!.id, S), a = alimlari(p, r[0]!);

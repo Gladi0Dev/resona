@@ -192,8 +192,11 @@ export function klipSil(p: Proje, ids: Kimlik[]): Islem | null {
   return kur(p, l.length > 1 ? `${l.length} klibi sil` : 'Klibi sil', [...sil('klipler', p.klipler, s), ...repligiBosalt(p, s)]);
 }
 export function klipKazanc(p: Proje, ids: Kimlik[], db: Db): Islem | null {
-  return kur(p, 'Klip düzeyi', secili(p, ids).flatMap(k => alanlar('klipler', k, { kazanc: db })));
+  const l = secili(p, ids), ust = enYuksekKazanc(l);
+  return kur(p, 'Klip düzeyi', l.flatMap(k => ust !== '-inf' && k.kazanc === '-inf' ? [] : alanlar('klipler', k, { kazanc: db === '-inf' || ust === '-inf' || k.kazanc === '-inf' || k.kazanc === ust ? db : Math.max(EN_AZ_DB, Math.round((k.kazanc + db - ust) * 10) / 10 + 0) })));
 }
+const EN_AZ_DB = -144;
+export const enYuksekKazanc = (l: readonly Klip[]): Db => l.reduce<Db>((a, k) => k.kazanc !== '-inf' && (a === '-inf' || k.kazanc > a) ? k.kazanc : a, '-inf');
 export function klipFade(p: Proje, id: Kimlik, kenar: 'giris' | 'cikis', uzunluk: Ornek): Islem | null {
   const k = bul(p.klipler, id);
   if (!k || k.kilit === 'tam' || !Number.isFinite(uzunluk)) return null;
@@ -431,8 +434,8 @@ const yerEki = (a: Pick<Alim, 'ekler'>, giris: Ornek | null, iz: Kimlik | null):
 export function alimKonumu(p: Proje, a: Alim): Ornek { return a.ankraj + (a.replik === null ? 0 : bul(p.replikler, a.replik)?.giris ?? kayitYeri(a).giris ?? 0); }
 
 export function kayitIzi(p: Proje, replik: Kimlik | null, iz?: Kimlik | null): { iz: Iz; yeni: boolean } {
-  const istenen = iz ? bul(p.izler, iz) : undefined, r = replik === null ? undefined : bul(p.replikler, replik), uygun = (id: Kimlik | null | undefined): Iz | undefined => id ? p.izler.find(z => z.id === id && z.rol !== 'kilavuz') : undefined;
-  let z = istenen;
+  const r = replik === null ? undefined : bul(p.replikler, replik), uygun = (id: Kimlik | null | undefined): Iz | undefined => id ? p.izler.find(z => z.id === id && z.rol !== 'kilavuz') : undefined;
+  let z = uygun(iz);
   if (!z && r) z = p.izler.find(i => i.karakter === r.karakter && i.rol !== 'kilavuz') ?? replikKlipleri(p, r.id).map(k => uygun(k.iz)).find(Boolean);
   if (!z && !r) for (let i = p.alimlar.length - 1; i >= 0 && !z; i--) { const a = p.alimlar[i]!; z = uygun(p.klipler.find(k => k.kaynak.tur === 'belge' && k.kaynak.belge === a.belge)?.iz) ?? uygun(kayitYeri(a).iz); }
   if (z) return { iz: z, yeni: false };
