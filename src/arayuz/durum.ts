@@ -24,7 +24,7 @@ const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null
 export type BoyAdi = 'sol' | 'sag' | 'giris' | 'metin' | 'serit' | 'sagD' | 'videoD' | 'ozellik' | 'baslik' | 'seritD' | 'sesler' | 'videoG' | 'seritG';
 const BOY_ADLARI: readonly BoyAdi[] = ['sol', 'sag', 'giris', 'metin', 'serit', 'sagD', 'videoD', 'ozellik', 'baslik', 'seritD', 'sesler', 'videoG', 'seritG'];
 
-export type AktarTuru = 'video' | 'wav' | 'izler';
+export type AktarTuru = 'video' | 'wav' | 'izler' | 'sesx';
 interface AktarmaSonucu { tamam: boolean; ileti: string; notlar: string[]; klasor: boolean; lufs?: number | null; tepeDb?: number | null }
 export interface GuzelIsi { no: number; is: Kimlik | null; ad: string; klipler: ReadonlySet<Kimlik>; oran: number; vazgeciliyor: boolean }
 export type Taraf = 'once' | 'sonra';
@@ -397,6 +397,7 @@ async function aktarmayaBasla(is: () => Promise<Sonuc>): Promise<void> {
 export const wavAl = (bit: 16 | 24 | 32, youtube = false): Promise<void> => aktarmayaBasla(() => kopru().wavAktar(bit, youtube));
 export const videoAl = (youtube = false): Promise<void> => aktarmayaBasla(() => kopru().videoAktar(youtube));
 export const izleriAl = (ayar: AyirAyari): Promise<void> => aktarmayaBasla(() => kopru().izleriAyir(ayar));
+export const sesxAl = (): Promise<void> => aktarmayaBasla(() => kopru().sesxAktar());
 export const aktarVazgec = (): void => void cagir(kopru().aktarVazgec());
 
 export const aktarAc = (tur: AktarTuru | null = null): void => koy({ aktarAcik: true, aktarTuru: tur });
@@ -404,7 +405,7 @@ export const aktarSonucuSil = (): void => koy(s => ({ aktar: { ...s.aktar, sonuc
 function aktarmaSonucu(o: Extract<KopruOlay, { t: 'aktar' }>): AktarmaSonucu | null {
   if (!o.bitti || o.vazgecildi) return null;
   if (o.klasorAdi === undefined && o.dosyaAdi === undefined) return aktarmaHatasi(o.ileti ?? 'Dosya yazılamadı.');
-  return { tamam: true, ileti: o.klasorAdi !== undefined ? `${o.toplam} dosya hazır: ${o.klasorAdi}` : `${o.dosyaAdi} hazır.`, notlar: o.notlar ?? [], klasor: o.klasorAdi !== undefined, lufs: o.lufs ?? null, tepeDb: o.tepeDb ?? null };
+  return { tamam: true, ileti: o.klasorAdi !== undefined ? `${o.toplam} dosya hazır: ${o.klasorAdi}` : `${o.dosyaAdi} hazır.`, notlar: o.notlar ?? [], klasor: o.klasorAdi !== undefined || o.klasorVar === true, lufs: o.lufs ?? null, tepeDb: o.tepeDb ?? null };
 }
 
 export function olayIsle(o: KopruOlay): void {

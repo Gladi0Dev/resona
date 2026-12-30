@@ -23,6 +23,7 @@ export class Ayirici {
     if (icindeMi(path.join(o.klasor, 'medya'), yol)) throw new KullaniciHatasi('hedef', 'Projenin medya klasörüne yazılamaz. Başka bir klasör seç.');
     this.ust = { proje: o.klasor, yol };
   }
+  gosterilecek(klasor: string): void { this.sonKlasor = klasor; }
   get klasor(): string | null { return this.sonKlasor && fs.existsSync(this.sonKlasor) ? this.sonKlasor : null; }
 
   async hazirla(o: Oturum, a: AyirAyari, uzunluk: number, iptal: AbortSignal): Promise<() => Promise<AktarSonu>> {

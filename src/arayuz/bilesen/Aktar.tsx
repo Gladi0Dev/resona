@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Proje } from '../../ortak/proje.ts';
 import { izDegistir, klipTasi, ozgunDegistir, ozgunSes } from '../../cekirdek/islemler.ts';
 import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI, yankiliMi, zincirKur } from '../../cekirdek/miks.ts';
-import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
+import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, sesxAl, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
 import { aktarUzunlugu, etkinVideo, ilerleme, videoKaymasi } from '../mantik/replik.ts';
@@ -13,7 +13,7 @@ import { Anahtar, degisken, Simge } from './ortak.tsx';
 import '../stil/guzel.css';
 
 const TURLER: [16 | 24 | 32, string, string][] = [[24, '24 bit', 'Çoğu iş için doğru seçim.'], [16, '16 bit', 'Daha küçük dosya. Eski programlar da açar.'], [32, '32 bit', 'Mikse başka programda devam edilecekse.']];
-const DUGME: Record<AktarTuru, string> = { video: 'Videoyu al', wav: 'WAV al', izler: 'Ayır' };
+const DUGME: Record<AktarTuru, string> = { video: 'Videoyu al', wav: 'WAV al', izler: 'Ayır', sesx: 'Hazırla' };
 
 function MiksDenetimi({ p, video, kapali }: { p: Proje; video: boolean; kapali: boolean }) {
   const { tamam, toplam } = ilerleme(p.replikler), solo = p.izler.filter(z => z.solo);
@@ -39,13 +39,13 @@ const youtubeOku = (): boolean => { try { return localStorage.getItem(YOUTUBE) =
 
 export function Aktar() {
   const p = useArayuz(projesi)!, { calisiyor, oran, sira, sonuc } = useArayuz(s => s.aktar), istenen = useArayuz(s => s.aktarTuru), d = useRef<HTMLDialogElement>(null), alt = useRef<HTMLDivElement>(null), [bit, bitKoy] = useState<16 | 24 | 32>(24), [youtube, youtubeKoy] = useState(youtubeOku), iz = useIzSecimi(p);
-  const videoVar = etkinVideo(p) !== null, tur: AktarTuru = istenen && (istenen !== 'video' || videoVar) ? istenen : videoVar ? 'video' : 'wav', bos = p.klipler.length === 0, yukseklik = sonuc?.tamam && tur !== 'izler' ? yukseklikCumlesi(sonuc.lufs, sonuc.tepeDb, youtube || anaSinirlayici(p)?.acik === true, youtube) : null;
+  const videoVar = etkinVideo(p) !== null, tur: AktarTuru = istenen && (istenen !== 'video' || videoVar) ? istenen : videoVar ? 'video' : 'wav', bos = p.klipler.length === 0, yukseklik = sonuc?.tamam && tur !== 'izler' && tur !== 'sesx' ? yukseklikCumlesi(sonuc.lufs, sonuc.tepeDb, youtube || anaSinirlayici(p)?.acik === true, youtube) : null;
   useEffect(() => { d.current?.showModal(); aktarSonucuSil(); }, []);
   useEffect(() => { const e = d.current; if (e) e.setAttribute('closedby', calisiyor ? 'none' : 'closerequest'); }, [calisiyor]);
   useEffect(() => { if (calisiyor || sonuc) alt.current?.scrollIntoView({ block: 'nearest' }); }, [calisiyor, sonuc]);
   const yankili = [p.master, ...p.izler].some(z => yankiliMi(zincirKur(z.efektler)));
   const turKoy = (t: AktarTuru): void => { useArayuz.setState({ aktarTuru: t }); aktarSonucuSil(); };
-  const al = (): void => void (tur === 'video' ? videoAl(youtube) : tur === 'wav' ? wavAl(bit, youtube) : izleriAl(iz.ayar));
+  const al = (): void => void (tur === 'video' ? videoAl(youtube) : tur === 'wav' ? wavAl(bit, youtube) : tur === 'sesx' ? sesxAl() : izleriAl(iz.ayar));
   return <dialog className="pencere" ref={d} aria-label="Dışa aktar" onClose={() => { if (useArayuz.getState().aktar.calisiyor) d.current?.showModal(); else useArayuz.setState({ aktarAcik: false }); }} onCancel={e => { if (calisiyor) e.preventDefault(); }}>
     <header><h2>Dışa aktar</h2><button className="dg kare duz" aria-label="Kapat" title="Kapat" disabled={calisiyor} onClick={() => d.current?.close()}><Simge ad="kapat" /></button></header>
     <div className="ic">
@@ -54,7 +54,7 @@ export function Aktar() {
         <p className="s2">Uzunluğu {yankili ? 'en az ' : ''}{kisaZaman(aktarUzunlugu(p) / p.oran)}, stereo, {oranYaz(p.oran)}.{videoVar ? ' Videonun başıyla aynı anda başlar.' : ''}{yankili ? ' Sondaki yankı sürüyorsa dosya o kadar uzar.' : ''}</p>
         <fieldset className="secenek" disabled={calisiyor}><legend>Dosya türü</legend>{TURLER.map(([b, ad, acik]) => <label key={b} className={bit === b ? 'secili' : ''}><input type="radio" name="bit" checked={bit === b} onChange={() => { bitKoy(b); aktarSonucuSil(); }} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>
       </>}
-      {tur === 'izler' ? <IzleriAyir p={p} s={iz} kapali={calisiyor} /> : <><MiksDenetimi p={p} video={tur === 'video'} kapali={calisiyor} />{!bos && <SinirlayiciAnahtari p={p} kapali={calisiyor} />}{!bos && <div className="sinirS"><Anahtar ad="YouTube yüksekliğine getir" acik={youtube} kapali={calisiyor} ipucu="Hedef −14 LUFS. Yalnız alınan dosyaya uygulanır" koy={v => { youtubeKoy(v); aktarSonucuSil(); try { localStorage.setItem(YOUTUBE, v ? '1' : '0'); } catch { } }} /><span className="s2 k">Yalnız dosyanın sesi ayarlanır, projen değişmez.</span></div>}</>}
+      {tur === 'sesx' ? <p className="s2">Adobe Audition’da çift tıklayınca açılan bir .sesx dosyası. Video, izler, klipler, ses düzeyleri ve replik işaretleri yerli yerinde gelir. Kayıtların kopyalanmaz, projenin klasöründeki dosyalar kullanılır; o klasörü taşırsan bütün hâlde taşı.</p> : tur === 'izler' ? <IzleriAyir p={p} s={iz} kapali={calisiyor} /> : <><MiksDenetimi p={p} video={tur === 'video'} kapali={calisiyor} />{!bos && <SinirlayiciAnahtari p={p} kapali={calisiyor} />}{!bos && <div className="sinirS"><Anahtar ad="YouTube yüksekliğine getir" acik={youtube} kapali={calisiyor} ipucu="Hedef −14 LUFS. Yalnız alınan dosyaya uygulanır" koy={v => { youtubeKoy(v); aktarSonucuSil(); try { localStorage.setItem(YOUTUBE, v ? '1' : '0'); } catch { } }} /><span className="s2 k">Yalnız dosyanın sesi ayarlanır, projen değişmez.</span></div>}</>}
       {bos && <ul className="denetim"><li className="uyari"><Simge ad="uyar" />Çizelgede ses yok. Önce bir kayıt yap.</li></ul>}
       {(calisiyor || sonuc) && <div className="aktarAlt" ref={alt}>
         {calisiyor && <div className="cubukI" role="progressbar" aria-label="Yazılıyor" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(oran * 100)}><i style={degisken({ '--oran': oran })} /></div>}
@@ -66,6 +66,7 @@ export function Aktar() {
     <footer>
       {calisiyor ? <span className="es s2 k">{sira ? `Yazılıyor: ${sira[0]} / ${sira[1]}` : `Yazılıyor, yüzde ${Math.round(oran * 100)}`}</span>
         : tur === 'izler' ? <><span className="es s2 k kirp" title={iz.yer}>Yer: {iz.yer}, yeni klasör</span><button className="dg duz cizgili" onClick={iz.yerSec}>Değiştir</button></>
+        : tur === 'sesx' ? <span className="es s2 k">Projenin içindeki Audition klasörüne yazılır.</span>
         : <span className="es s2 k">Yeri bir sonraki pencerede seçersin.</span>}
       {calisiyor ? <button className="dg" onClick={aktarVazgec}>Vazgeç</button> : <button className="dg asil" disabled={bos || (tur === 'izler' && !iz.ayar.izler.length)} onClick={al}>{DUGME[tur]}</button>}
     </footer>

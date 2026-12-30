@@ -5,7 +5,7 @@ import { etkinVideo } from '../mantik/replik.ts';
 import { oranYaz, sayiYaz } from '../mantik/yazim.ts';
 import { Simge } from './ortak.tsx';
 
-const TURLER: [AktarTuru, string, string][] = [['video', 'Bitmiş video', 'Görüntü aynı kalır, sesi miksin olur.'], ['wav', 'Yalnız ses', 'Miksin tek WAV dosyası olur.'], ['izler', 'İzleri ayır', 'Her iz ayrı WAV dosyası olur.']];
+const TURLER: [AktarTuru, string, string][] = [['video', 'Bitmiş video', 'Görüntü aynı kalır, sesi miksin olur.'], ['wav', 'Yalnız ses', 'Miksin tek WAV dosyası olur.'], ['izler', 'İzleri ayır', 'Her iz ayrı WAV dosyası olur.'], ['sesx', 'Audition projesi', 'İzler ve klipler ayrı ayrı açılır.']];
 
 export function AktarSecimi({ tur, koy, videoVar, kapali }: { tur: AktarTuru; koy: (t: AktarTuru) => void; videoVar: boolean; kapali: boolean }) {
   return <fieldset className="secenek yan" disabled={kapali}><legend>Ne hazırlansın?</legend>{TURLER.filter(([t]) => videoVar || t !== 'video').map(([t, ad, acik]) => <label key={t} className={tur === t ? 'secili' : ''}><input type="radio" name="aktarTuru" value={t} checked={tur === t} onChange={() => koy(t)} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>;

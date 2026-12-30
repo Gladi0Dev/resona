@@ -6,6 +6,7 @@ import { KAYNAK_ADRESI, URUN_ADI, UYGULAMA_KIMLIGI, type AktarSonu, type AyirAya
 import { alimDinleme } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { DepoHatasi } from '../cekirdek/depo.ts';
+import { sesxYaz } from '../cekirdek/sesx.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
 import { istenenDosya, projeYeri } from './acilan.ts';
 import { Ayirici } from './ayir.ts';
@@ -170,8 +171,8 @@ async function dosyaSec(tur: keyof typeof SUZGEC, baslik: string): Promise<strin
   return s.canceled ? null : s.filePaths[0] ?? null;
 }
 
-type Aktarilan = 'WAV' | 'Video' | 'İzler';
-const AKTARILAN: Record<Aktarilan, [string, string]> = { WAV: ['WAV dosyası', 'WAV’dan'], Video: ['bitmiş video', 'Videodan'], İzler: ['ayrılan izler', 'İzlerden'] };
+type Aktarilan = 'WAV' | 'Video' | 'İzler' | 'Audition projesi';
+const AKTARILAN: Record<Aktarilan, [string, string]> = { WAV: ['WAV dosyası', 'WAV’dan'], Video: ['bitmiş video', 'Videodan'], İzler: ['ayrılan izler', 'İzlerden'], 'Audition projesi': ['Audition projesi', 'Audition projesinden'] };
 let aktarimda = false, aktarim: Promise<void> = Promise.resolve(), vazgecme: AbortController | null = null, aktarilan: Aktarilan = 'WAV';
 async function aktarimiSor(): Promise<void> {
   if (!aktarimda) return;
@@ -251,6 +252,25 @@ const wavAktar = (bit: 16 | 24 | 32, youtube: boolean): Promise<Sonuc> => aktari
 const izleriAyir = (a: AyirAyari): Promise<Sonuc> => aktarimaBasla('İzler', async (o, iptal) => {
   const notlar = eksikNotu(o), is = await ayirici.hazirla(o, a, aktarUzunlugu(o.proje), iptal);
   return async () => { const s = await is(); return s.notlar ? { ...s, notlar: [...s.notlar, ...notlar] } : s; };
+});
+
+const sesxAktar = (): Promise<Sonuc> => aktarimaBasla('Audition projesi', async o => {
+  if (!o.proje.klipler.length) throw new KullaniciHatasi('bos', 'Çizelgede henüz ses yok.');
+  o.yazilabilir();
+  return async () => {
+    const taban = dosyaAdi(o.proje.ad), klasor = path.join(o.klasor, 'Audition');
+    await fs.promises.mkdir(klasor, { recursive: true });
+    if (!(await fs.promises.lstat(klasor)).isDirectory()) throw new KullaniciHatasi('bag', 'Projenin Audition klasörü başka bir yere yönlendirilmiş. O klasörü kaldırıp yeniden dene.');
+    for (let i = 1; i < 1000; i++) {
+      const ad = `${taban}${i > 1 ? ` ${i}` : ''}.sesx`, hedef = path.join(klasor, ad);
+      if (fs.existsSync(hedef)) continue;
+      const s = sesxYaz(o.proje, ad, m => { const y = m.konum.tur === 'proje' ? o.depo.yolCoz(m) : null; return y ? { mutlak: y, goreli: path.relative(klasor, y).replaceAll('\\', '/') } : null; }), gecici = `${hedef}.${randomUUID()}.yarim`;
+      try { await fs.promises.writeFile(gecici, s.metin, { flag: 'wx', flush: true }); await fs.promises.rename(gecici, hedef); } catch (e) { await fs.promises.rm(gecici, { force: true }).catch(() => {}); throw e; }
+      ayirici.gosterilecek(klasor);
+      return { dosyaAdi: ad, klasorVar: true, notlar: s.notlar };
+    }
+    return { ileti: 'Bu klasörde çok fazla .sesx dosyası var. Bir kısmını kaldırıp yeniden dene.' };
+  };
 });
 
 const videoAktar = (youtube: boolean): Promise<Sonuc> => aktarimaBasla('Video', async (o, iptal) => {
@@ -378,6 +398,7 @@ function ipcKur(): void {
   });
   k('kayitDur', [], sessiz(() => kayit.dur()));
   k('wavAktar', [secenek(16, 24, 32), bosOlur(mantik)], (b, y) => wavAktar(b as 16 | 24 | 32, y ?? false));
+  k('sesxAktar', [], sesxAktar);
   k('izleriAyir', [ayirAyari], izleriAyir);
   k('ayirYeri', [mantik], async sec => {
     const o = acik();

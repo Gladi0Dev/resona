@@ -133,7 +133,7 @@ export interface SesDurumu {
   girisKanallar: number[]; girisKanalSayisi: number | null; asio: AsioBilgisi | null; windowsOner: boolean;
 }
 export interface YoutubeSonucu { onceki: number | null; gercekTepeDb: number | null; kisilanDb: number; durum: 'oldu' | 'ezilirdi' | 'kisildi' | 'cokKisik' | 'sessiz' }
-export interface AktarSonu { lufs?: number | null; tepeDb?: number | null; dosyaAdi?: string; klasorAdi?: string; toplam?: number; vazgecildi?: true; ileti?: string; notlar?: string[] }
+export interface AktarSonu { lufs?: number | null; tepeDb?: number | null; dosyaAdi?: string; klasorAdi?: string; klasorVar?: true; toplam?: number; vazgecildi?: true; ileti?: string; notlar?: string[] }
 export type KopruOlay =
   | { t: 'durum'; durum: Durum }
   | { t: 'ses'; ses: SesDurumu }
@@ -178,6 +178,7 @@ export interface KopruApi {
   tara(konum: Ornek, once: Ornek): Promise<Sonuc>;
   wavAktar(bit: 16 | 24 | 32, youtube?: boolean): Promise<Sonuc>;
   videoAktar(youtube?: boolean): Promise<Sonuc>;
+  sesxAktar(): Promise<Sonuc>;
   izleriAyir(ayar: AyirAyari): Promise<Sonuc>; ayirYeri(sec: boolean): Promise<Sonuc<string>>; ayirAc(): Promise<Sonuc>;
   aktarVazgec(): Promise<Sonuc>;
   efektler(): Promise<EfektListesi>;

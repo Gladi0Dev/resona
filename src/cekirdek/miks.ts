@@ -90,7 +90,7 @@ function esitKazanc(x: Kiyas | null, once: boolean, olcu: AralikOlcusu | undefin
   return typeof ham === 'number' && typeof yeni === 'number' ? 10 ** (Math.min(0, once ? yeni - ham : ham - yeni) / 20) : 1;
 }
 
-function belgeParcasi(b: SesBelgesi): { medya: Kimlik; bas: number; oran: number } | null {
+export function belgeParcasi(b: SesBelgesi): { medya: Kimlik; bas: number; oran: number } | null {
   const ilk = b.kanallar[0]?.[0];
   if (!ilk || ilk.medya === null || !b.kanallar.every((l, i) => l.length === 1 && l[0]!.medya === ilk.medya && l[0]!.bas === ilk.bas && l[0]!.kaynakKanal === i)) return null;
   return { medya: ilk.medya, bas: ilk.bas, oran: b.oran };

@@ -44,6 +44,7 @@ const api: KopruApi = {
   kayitDur: () => c('kayitDur'),
   wavAktar: (bit: 16 | 24 | 32, youtube = false) => c('wavAktar', bit, youtube),
   videoAktar: (youtube = false) => c('videoAktar', youtube),
+  sesxAktar: () => c('sesxAktar'),
   izleriAyir: (ayar: AyirAyari) => c('izleriAyir', ayar),
   ayirYeri: (sec: boolean) => c('ayirYeri', sec),
   ayirAc: () => c('ayirAc'),

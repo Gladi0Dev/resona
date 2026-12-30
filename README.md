@@ -14,6 +14,7 @@
 - **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
 - **Sesi güzelleştir:** On dertten seninkini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, yankılı oda, vızıltı, sertçe çıkan S. Önce ve Sonra'yı eşit yükseklikte dinle.
 - **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit. İstersen sesi YouTube yüksekliğine getirir.
+- **Audition'da aç:** Projeyi `.sesx` olarak çıkar. Video, izler, klipler, ses düzeyleri ve replik işaretleri Adobe Audition'da yerli yerinde açılır.
 - **Ham kayda dokunmaz:** Efekt uygulayınca yeni dosya oluşur, kaydettiğin ses olduğu gibi kalır.
 - **Kayıt kaybolmasın diye:** Ses kayıt sürerken diske yazılır. Program kapanırsa yarım kalan kayıt sonraki açılışta kurtarılır.
 - **Dünkü hâline dön:** Çalıştıkça tarihli dönüş noktaları konur. Programı kapatmış olsan bile istediğine dönersin.
@@ -84,7 +85,7 @@ Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** dü�
 
 ![Dışa aktar: bitmiş video, yalnız ses ya da ayrı izler](gorsel/disa-aktar.png)
 
-**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur.
+**Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
 
 Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski bir hâle dönmek için **Dosya > Dönüş noktasına dön**.
 
@@ -110,6 +111,7 @@ Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski
 - Kendi kendine güncelleme
 - MP4 ve MOV dışındaki video biçimleri
 - VST eklentileri
+- Audition projesini (`.sesx`) Resona'da açmak
 - Mac ve Linux sürümü
 
 ## Katkı
@@ -133,4 +135,4 @@ Satmayı mı düşünüyorsun? Yapma kardeş. Lisans izin veriyor ama satıldı�
 
 [GPL-3.0](LICENSE). Efektlerin hesabını [Audacity](https://github.com/audacity/audacity) 4.0.2'den alınan kod yapar. Kullanılan bütün kaynaklar ve lisansları [`lisanslar`](lisanslar) klasöründedir.
 
-Resona, Audacity ya da Steinberg'in ürünü değildir. ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+Resona, Audacity, Adobe ya da Steinberg'in ürünü değildir. ASIO is a registered trademark of Steinberg Media Technologies GmbH.
