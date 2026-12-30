@@ -45,7 +45,7 @@ function Ozellikler({ boy }: { boy: number | undefined }) {
   </Panel>;
 }
 
-const CIZELGE_EN_AZ = 460, SAG_EN_AZ = 250, BASLIK_EN_AZ = 180, VIDEO_EN_AZ = 90, CUBUKLAR = 48, OZELLIK_EN_AZ = 110, ALIM_EN_AZ = 150, INCE = 37;
+const CIZELGE_EN_AZ = 560, SAG_EN_AZ = 250, BASLIK_EN_AZ = 180, VIDEO_EN_AZ = 90, CUBUKLAR = 48, OZELLIK_EN_AZ = 110, ALIM_EN_AZ = 150, INCE = 37;
 export function DuzeltEkrani() {
   const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), boylar = useArayuz(s => s.boylar);
   const kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok), aracKoy = (a: 'sec' | 'kes') => () => useArayuz.setState({ arac: a });
