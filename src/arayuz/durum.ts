@@ -668,11 +668,13 @@ export function gorunumKoy(g: Gorunum): void {
 }
 
 export const odak: { klip: Kimlik | null } = { klip: null };
+const NOT_BURADA = ' Notlar yukarıda.', NOT_ORADA = ' Notlar “Sesi güzelleştir”de.';
+const notYeri = (l: Uyari[], ekran: Ekran): Uyari[] => { const [eski, yeni] = ekran === 'guzel' ? [NOT_ORADA, NOT_BURADA] : [NOT_BURADA, NOT_ORADA]; return l.some(u => u.ileti.endsWith(eski)) ? l.map(u => (u.ileti.endsWith(eski) ? { ...u, ileti: u.ileti.slice(0, -eski.length) + yeni } : u)) : l; };
 export function ekranKoy(ekran: Ekran): void {
   const s = al(), p = proje();
   if (kayitta(s)) return;
   void taslagiYaz();
-  if (ekran === 'duzelt' && s.ekran !== 'duzelt' && p) { const r = p.replikler.find(x => x.id === (s.replik ?? s.sonKayit)); odak.klip = r ? repligiCalan(p, r)?.id ?? null : null; }
+  if (s.ekran === 'kayit' && ekran !== 'kayit' && p) { const r = p.replikler.find(x => x.id === (s.replik ?? s.sonKayit)); odak.klip = r ? repligiCalan(p, r)?.id ?? null : null; }
   if (ekran === 'guzel' && s.ekran !== 'guzel' && p) {
     const klip = s.ekran === 'duzelt' ? p.klipler.find(k => s.secili.has(k.id))?.iz ?? s.seciliIz : null, r = p.replikler.find(x => x.id === (s.replik ?? s.sonKayit)), iz = klip ?? (r ? repligiCalan(p, r)?.iz : null);
     if (iz) koy({ guzelIz: iz });
@@ -682,7 +684,7 @@ export function ekranKoy(ekran: Ekran): void {
     const l = suzulen(sirali(p), s.karakter);
     if (l.length && !l.some(r => r.id === s.replik)) koy({ replik: yerineSec(sirali(p), s.replik, l)?.id ?? null });
   }
-  koy({ ekran, aktarAcik: false });
+  koy({ ekran, aktarAcik: false, uyarilar: notYeri(al().uyarilar, ekran) });
 }
 export function klibeOdaklan(id: Kimlik): void {
   const s = al(), k = proje()?.klipler.find(x => x.id === id);
@@ -759,7 +761,7 @@ function guzelIsle(o: Extract<KopruOlay, { t: 'guzel' }>): void {
   if (o.ileti !== undefined) return uyar('hata', o.ileti);
   const l = o.notlar ?? [];
   if (l.length) koy({ guzelNotlar: { ad: g.ad, l, klipler: g.klipler } });
-  uyar('bilgi', `${guzelSonucu(proje(), g)}${!l.length ? '' : al().ekran === 'guzel' ? ' Notlar yukarıda.' : ' Notlar “Sesi güzelleştir”de.'}`);
+  uyar('bilgi', `${guzelSonucu(proje(), g)}${!l.length ? '' : al().ekran === 'guzel' ? NOT_BURADA : NOT_ORADA}`);
 }
 export async function hamaCevir(): Promise<void> {
   const p = proje(), z = guzelIzi();

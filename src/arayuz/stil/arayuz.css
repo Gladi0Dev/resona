@@ -190,9 +190,10 @@ textarea{background:var(--kuyu);border:1px solid var(--cizgi);border-radius:6px;
 .olcC i{position:absolute;inset:0;background:linear-gradient(0deg,#4E8F62 0 60%,var(--iyi) 60% 90%,var(--uyari) 90% 98%,var(--kayit) 98%);clip-path:inset(calc((1 - var(--dolu))*100%) 0 0 0)}
 .olcC b{position:absolute;left:0;right:0;height:2px;background:var(--metin1);bottom:calc(var(--tepe)*100% - 2px)}
 .olcer ul{width:120px;position:relative;font-size:13px;line-height:18px;color:var(--metin3)}
-.olcer li{position:absolute;left:0;padding-left:10px;border-left:3px solid var(--kenar);display:flex;align-items:center}
-.olcer li:nth-child(1){top:0;height:18px;border-color:var(--uyari)}
-.olcer li:nth-child(2){top:calc(10% + 8px);bottom:calc(60% + 1px);min-height:18px;border-color:var(--iyi)}
+.olcer ul::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(0deg,var(--kenar) 0 calc(60% - 1px),transparent 0 calc(60% + 1px),var(--iyi) 0 calc(90% - 1px),transparent 0 calc(90% + 1px),var(--uyari) 0)}
+.olcer li{position:absolute;left:0;padding-left:13px;display:flex;align-items:center}
+.olcer li:nth-child(1){top:0;height:18px}
+.olcer li:nth-child(2){top:calc(10% + 8px);bottom:calc(60% + 1px);min-height:18px}
 .olcer li:nth-child(3){top:calc(40% + 1px);bottom:0}
 .olcer li.acik{color:var(--metin1);font-weight:600}
 .alanlar{display:flex;flex-direction:column;gap:10px}

@@ -70,7 +70,7 @@ Ekranın üstündeki dört adımı sırayla izle.
 
 ### 2. Düzelt
 
-![Düzelt: çok izli çizelge](gorsel/duzelt.png)
+![Düzelt: çok izli çizelge ve işaretler](gorsel/duzelt.png)
 
 Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** düğmesi açıkken bütün kayıtlar o ize gider. Kapatmak için yeniden bas.
 
@@ -84,7 +84,7 @@ Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** dü�
 
 ### 4. Dışa aktar
 
-![Dışa aktar: bitmiş video, yalnız ses ya da ayrı izler](gorsel/disa-aktar.png)
+![Dışa aktar: bitmiş video, yalnız ses, ayrı izler ya da Audition projesi](gorsel/disa-aktar.png)
 
 **Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur. **İşlenmiş** seçersen dosyalar iki kanallıdır; Resona'ya geri koyunca da ses düzeyi aynı kalır. **Ham** seçersen kaydettiğin ses olduğu gibi çıkar. **Audition projesi** kayıtları kopyalamadan `.sesx` hazırlar; proje klasörünü taşırsan bütün hâlde taşı. İz efektleri `.sesx`'e geçmez.
 

@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
 import type { Islem } from '../../ortak/sozlesme.ts';
 import type { Alim, Iz, Kimlik, Klip, Proje } from '../../ortak/proje.ts';
-import { bolunebilir, isaretDegistir, isaretEkle, izDegistir, izEkle, klipBol, klipKirp, klipTasi, klipTasiYeniIze, alimGorunumu, alimSec, ortulenler, replikKlipleri, uygula } from '../../cekirdek/islemler.ts';
+import { bolunebilir, isaretDegistir, isaretEkle, izDegistir, izEkle, klipBol, klipKirp, klipTasi, klipTasiYeniIze, alimGorunumu, alimSec, altindakiEskiler, replikKlipleri, uygula } from '../../cekirdek/islemler.ts';
 import { alimDinle, boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunenUzunluk, gorunumKoy, imleceGit, isaretSec, imlecKoy, imlecSuruk, imleciGoster, islemBekliyor, islemUygula, izBoyKoy, izinKaydi, kayitta, klibeOdaklan, konumSimdi, odak, proje, projesi, secimiKaldir, suruk, tepeAdimi, repligiBirak, yaziKutusunuBirak, tercihKoy, useArayuz, uyar } from '../durum.ts';
 import { kaydir, kis, ornekte, pikselde, sigdir, yakinlastir } from '../mantik/gorunum.ts';
 import { ISARET_BOY, isaretBul } from '../mantik/isaret.ts';
@@ -71,7 +71,7 @@ function ortenKlipler(p: Proje | null | undefined): Map<Kimlik, Kimlik[]> {
     const l = p!.klipler.filter(k => k.iz === z.id && !k.sustur).sort((a, b) => a.bas - b.bas);
     l.forEach((k, i) => { for (let j = i + 1; j < l.length && l[j]!.bas < k.bas + k.uzunluk; j++) aday.add(k).add(l[j]!); });
   }
-  for (const k of aday) { const alt = ortulenler(p!, k).map(q => q.id); if (alt.length) c.set(k.id, alt); }
+  for (const k of aday) { const alt = altindakiEskiler(p!, k).map(q => q.id); if (alt.length) c.set(k.id, alt); }
   return c;
 }
 

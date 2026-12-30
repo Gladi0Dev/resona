@@ -93,7 +93,7 @@ function isaretleriCiz(x: CanvasRenderingContext2D, l: readonly IsaretYeri[], en
     if (yazi) { x.fillStyle = sec ? '#17181A' : '#E8E8E4'; x.fillText(yazi, q + 7, y + h / 2 + 0.5); }
   }
 }
-export function flamaCiz(x: CanvasRenderingContext2D, l: readonly Isaret[], g: Gorunum, en: number, boy: number, cizgi = true): void {
+export function flamaCiz(x: CanvasRenderingContext2D, l: readonly Isaret[], g: Gorunum, en: number, boy: number, ust = 0): void {
   let once = -Infinity;
   for (const i of siraliIsaretler(l)) {
     const q = Math.round(pikselde(g, i.konum));
@@ -101,8 +101,9 @@ export function flamaCiz(x: CanvasRenderingContext2D, l: readonly Isaret[], g: G
     if (q < -10 || q === once) continue;
     once = q;
     x.fillStyle = turet(i.renk).dalga;
-    if (cizgi) { x.globalAlpha = 0.6; x.fillRect(q, 0, 1, boy); x.globalAlpha = 1; }
-    x.beginPath(); x.moveTo(q, 0); x.lineTo(q + 9, 4); x.lineTo(q, 8); x.fill();
+    const h = Math.min(8, boy - ust);
+    x.globalAlpha = 0.6; x.fillRect(q, ust, 1, boy - ust); x.globalAlpha = 1;
+    x.beginPath(); x.moveTo(q, ust); x.lineTo(q + 9, ust + h / 2); x.lineTo(q, ust + h); x.fill();
   }
 }
 

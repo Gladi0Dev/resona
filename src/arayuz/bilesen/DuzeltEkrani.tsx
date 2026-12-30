@@ -71,8 +71,8 @@ export function DuzeltEkrani() {
         <button className="dg kare duz" title="Yakınlaştır (+)" aria-label="Yakınlaştır" onClick={() => yakinlastirDugme(1.6)}><Simge ad="arti" /></button>
         <button className="dg kare duz" title="Hepsini göster" aria-label="Hepsini göster" onClick={hepsiniGoster}><Simge ad="sigdir" /></button>
       </div>
-      <Cizelge baslikEn={{ enAz: BASLIK_EN_AZ, enCok: baslikCok, istenen: boylar.baslik }} />
-      <ProjeHaritasi />
+      {en > 0 && <><Cizelge baslikEn={{ enAz: BASLIK_EN_AZ, enCok: baslikCok, istenen: boylar.baslik }} />
+        <ProjeHaritasi /></>}
     </section>
     <Ayrac ad="Sağ sütunun genişliği" eksen="x" taraf="sonra" sinif="sola" enAz={SAG_EN_AZ} enCok={sag!.enCok} istenen={boylar.sagD} koy={(x, y) => boyKoy('sagD', x, y)} />
     <div className="sutun sagS"><VideoAlani kucuk /><VideoCubugu p={p} />

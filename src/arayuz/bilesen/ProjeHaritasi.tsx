@@ -26,9 +26,9 @@ function cetvelCiz(x: CanvasRenderingContext2D, p: Proje, g: Gorunum, en: number
     x.fillStyle = ana ? R.kenar : R.ince; x.fillRect(q, ana ? 5 : HARITA_CETVEL - 4, 1, ana ? HARITA_CETVEL - 5 : 4);
     if (!ana) continue;
     const m = kisaZaman(i * kucuk, basamak);
-    if (q + 4 + x.measureText(m).width <= en) { x.fillStyle = R.metin; x.fillText(m, q + 4, 9); }
+    if (q + 4 + x.measureText(m).width <= en) { x.fillStyle = R.metin; x.fillText(m, q + 4, 8); }
   }
-  flamaCiz(x, p.isaretler, g, en, HARITA_CETVEL);
+  flamaCiz(x, p.isaretler, g, en, HARITA_CETVEL, HARITA_CETVEL - 7);
 }
 
 function izleriCiz(x: CanvasRenderingContext2D, p: Proje, g: Gorunum, en: number, boy: number): boolean {
