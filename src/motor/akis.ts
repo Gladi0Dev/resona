@@ -53,6 +53,7 @@ export class IzKanali {
     this.ayar = y;
     this.dene(() => this.z.dugumler(dugumler), undefined);
   }
+  get kuyruk(): number { return this.z.kuyruk; }
   basla(konum: number): void { this.bas = this.son = konum; this.yer = NaN; this.dolu = -Infinity; }
   geride(konum: number): boolean { return !this.bozuk && !(this.son >= konum); }
   kopuk(konum: number): boolean { return !(this.son >= konum - ATLA_SN * this.g.oran); }
@@ -148,6 +149,7 @@ export class MiksAkisi {
   get zincirli(): boolean { return this.ana !== null || this.kanallar.size > 0; }
   get anaVar(): boolean { return this.ana !== null; }
   get anaGecikme(): number { return this.ana?.gecikme ?? 0; }
+  get kuyruk(): number { return Math.max(0, ...this.t.izler.map(k => k?.kuyruk ?? 0)) + (this.ana?.kuyruk ?? 0); }
   get geciste(): boolean { return this.gecis !== null; }
   get takim(): Takim { return this.t; }
   get gorunumler(): MiksGoruntusu[] { return this.gecis ? [this.gecis.eski.g, this.t.g] : [this.t.g]; }

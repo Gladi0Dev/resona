@@ -30,7 +30,7 @@ export class Ayirici {
     if (!(uzunluk > 0)) throw new KullaniciHatasi('bos', 'Çizelgede henüz ses yok.');
     let d: fs.StatsFs;
     try { d = await fs.promises.statfs(ust); } catch { this.ust = null; throw new KullaniciHatasi('hedef', 'Seçtiğin klasör yerinde değil. Yeniden seç.'); }
-    if (d.bavail * d.bsize < ayirBoyu(dosyalar, uzunluk, a.bit) + PAY_BAYT) throw new KullaniciHatasi('yerYok', 'İzler için diskte yeterli yer yok.');
+    if (d.bavail * d.bsize < ayirBoyu(dosyalar, uzunluk + (a.islenmis && g.izler.some(z => z.zincir.length) ? 20 * p.oran : 0), a.bit) + PAY_BAYT) throw new KullaniciHatasi('yerYok', 'İzler için diskte yeterli yer yok.');
     eskiYarimlariSil(ust, ayirKlasorAdi(p, () => false));
     const klasorAdi = ayirKlasorAdi(p, ad => fs.existsSync(path.join(ust, ad))), klasor = path.join(ust, klasorAdi);
     if (Math.max(...dosyalar.map(x => path.join(klasor, x.ad).length)) > EN_UZUN_YOL) throw new KullaniciHatasi('uzunYol', 'Klasörün yolu çok uzun. Daha kısa yollu bir klasör seç.');

@@ -130,10 +130,10 @@ export function paramYaz(x: EfektParametresi, v: number): string {
   return `${x.birim === 'dB' && x.enaz < 0 && x.encok > 0 && v > 0 ? '+' : ''}${sayiYaz(v, Math.abs(v % 1) > 1e-9 && Math.abs(v) < 1000 ? 1 : 0)}${x.birim ? ` ${x.birim}` : ''}`;
 }
 
-export function yukseklikCumlesi(lufs: number | null | undefined, tepeDb: number | null | undefined, sinirli: boolean): { iyi: boolean; yazi: string } | null {
+export function yukseklikCumlesi(lufs: number | null | undefined, tepeDb: number | null | undefined, sinirli: boolean, youtube = false): { iyi: boolean; yazi: string } | null {
   if (typeof lufs !== 'number' || !Number.isFinite(lufs)) return null;
   const olcu = `Ölçülen: ${sayiYaz(lufs)} LUFS.`, patlak = typeof tepeDb === 'number' && tepeDb > -0.95 && !sinirli ? ' Ses tavana çok yakın, sınırlayıcıyı aç.' : '';
   const [iyi, yazi] = lufs > -13 ? [false, 'Ses YouTube için yüksek, YouTube kendisi kısar.'] : lufs >= -16 ? [!patlak, 'Ses yüksekliği YouTube için uygun.']
     : lufs <= -22 && lufs >= -24 ? [false, 'Televizyon için uygun, YouTube’da kısık duyulur.'] : [false, 'Ses YouTube’da öteki videolardan kısık duyulur.'];
-  return { iyi: iyi as boolean, yazi: `${yazi} ${olcu}${patlak}` };
+  return { iyi: iyi as boolean, yazi: `${yazi} ${olcu}${patlak}${!youtube && lufs < -16 ? ' “YouTube yüksekliğine getir”i açıp yeniden alabilirsin.' : ''}` };
 }

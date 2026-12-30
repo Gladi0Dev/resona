@@ -444,9 +444,9 @@ export class Ses {
       if (iptal?.aborted) dur();
     });
   }
-  aktar(is: string, yol: string, bit: 16 | 24 | 32, bas: number, son: number, ilerle: (oran: number) => void, iptal?: AbortSignal): Promise<AktarSonucu> {
+  aktar(is: string, yol: string, bit: 16 | 24 | 32, bas: number, son: number, ilerle: (oran: number) => void, iptal?: AbortSignal, ek: { kuyruk?: 'uzat' | 'sondur'; youtube?: number } = {}): Promise<AktarSonucu> {
     if (!this.goruntu) return Promise.resolve({ t: 'aktarBitti', is, tamam: false, ileti: 'Aktarılacak proje yok.' });
-    return this.yazdir({ t: 'aktar', is, goruntu: this.goruntu, yol, bit, bas, son }, { ilerle, yol, eskiler: new Set(yarimlar(yol)) }, iptal);
+    return this.yazdir({ t: 'aktar', is, goruntu: this.goruntu, yol, bit, bas, son, ...ek }, { ilerle, yol, eskiler: new Set(yarimlar(yol)) }, iptal);
   }
   ayir(k: Omit<Extract<MotorKomut, { t: 'ayir' }>, 't'>, ilerle: (oran: number) => void, iptal?: AbortSignal): Promise<AktarSonucu> {
     return this.yazdir({ t: 'ayir', ...k }, { ilerle, yol: k.klasor, eskiler: new Set(), temizle: () => ayirTemizle(k.klasor, k.dosyalar.map(d => d.ad)) }, iptal);

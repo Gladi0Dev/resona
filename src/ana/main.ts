@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell, type We
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
+import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc, type YoutubeSonucu } from '../ortak/sozlesme.ts';
 import { alimDinleme } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
@@ -157,6 +157,12 @@ function olcum(s: { lufs?: number | null; tepe?: number }): { alan: Pick<AktarSo
   const lufs = s.lufs ?? null, tepeDb = s.tepe ? 20 * Math.log10(s.tepe) : null;
   return { alan: { lufs, tepeDb }, not: tepeDb === null ? [] : [`En yüksek tepe ${ondalik(tepeDb)} dB.`] };
 }
+const TAVAN_WAV = -1, TAVAN_VIDEO = -2;
+function youtubeNotu(y: YoutubeSonucu, lufs: number | null): string {
+  if (y.durum === 'sessiz' || lufs === null) return 'Ses çok kısa ya da bütünüyle sessiz. Yüksekliği değiştirilmedi.';
+  if (y.durum === 'oldu') return `YouTube yüksekliğine getirildi.${y.onceki === null ? '' : ` Öncesi: ${ondalik(y.onceki)} LUFS.`}`;
+  return y.durum === 'ezilirdi' ? `Ses ${ondalik(lufs)} LUFS’a kadar getirildi. Daha fazlası sesi ezerdi.` : `Miks çok kısık. ${ondalik(lufs)} LUFS’a kadar getirildi, daha fazlası arkadaki gürültüyü de büyütürdü. İzlerin sesini açıp yeniden al.`;
+}
 const ilerle = (oran: number): void => yay({ t: 'aktar', oran, bitti: false });
 
 async function aktarimaBasla(ne: Aktarilan, hazirla: (o: Oturum, iptal: AbortSignal) => Promise<(() => Promise<AktarSonu>) | null>): Promise<Sonuc> {
@@ -181,7 +187,7 @@ async function aktarimaBasla(ne: Aktarilan, hazirla: (o: Oturum, iptal: AbortSig
   } finally { if (!is) aktarimda = false; }
 }
 
-const wavAktar = (bit: 16 | 24 | 32): Promise<Sonuc> => aktarimaBasla('WAV', async (o, iptal) => {
+const wavAktar = (bit: 16 | 24 | 32, youtube: boolean): Promise<Sonuc> => aktarimaBasla('WAV', async (o, iptal) => {
   const uzunluk = aktarUzunlugu(o.proje);
   if (!o.proje.klipler.length) throw new KullaniciHatasi('bos', 'Çizelgede henüz ses yok.');
   let yol = sinamaYolu('RESONA_SINAMA_KAYDET');
@@ -195,16 +201,17 @@ const wavAktar = (bit: 16 | 24 | 32): Promise<Sonuc> => aktarimaBasla('WAV', asy
   const g = path.relative(path.join(o.klasor, 'medya'), yol);
   if (!g.startsWith('..') && !path.isAbsolute(g)) throw new KullaniciHatasi('hedef', 'Projenin medya klasörüne yazılamaz. Başka bir klasör seç.');
   const d = await fs.promises.statfs(path.dirname(yol));
-  if (d.bavail * d.bsize < uzunluk * 2 * bit / 8 + 50e6) throw new KullaniciHatasi('yerYok', 'WAV için diskte yeterli yer yok.');
+  if (d.bavail * d.bsize < uzunluk * 2 * (bit / 8 + (youtube ? 4 : 0)) + 50e6) throw new KullaniciHatasi('yerYok', 'WAV için diskte yeterli yer yok.');
   const hedef = yol, notlar = eksikNotu(o);
   return async () => {
-    const s = await ses.aktar(randomUUID(), hedef, bit, 0, uzunluk, ilerle, iptal);
+    const s = await ses.aktar(randomUUID(), hedef, bit, 0, uzunluk, ilerle, iptal, { kuyruk: 'uzat', ...(youtube ? { youtube: TAVAN_WAV } : {}) });
     if (s.kod === 'vazgecildi') return { vazgecildi: true };
     if (!s.tamam) return { ileti: s.ileti ?? 'WAV yazılamadı.' };
     if ((s.tepe ?? 0) > 1 && s.kirpilan) notlar.unshift(kirpmaNotu(s.tepe!));
     else if ((s.tepe ?? 0) > 1 && bit === 32) notlar.unshift('Ses yer yer 0 dB üstünde. 32 bit dosyada kırpılmadı ama başka programda kısman gerekir.');
+    if (s.kuyruk) notlar.push(`Yankı yarıda kesilmesin diye sona ${ondalik(Math.max(0.1, s.kuyruk / o.proje.oran))} sn eklendi.`);
     const olc = olcum(s);
-    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...notlar, ...s.uyarilar ?? [], ...olc.not] };
+    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...s.youtube ? [youtubeNotu(s.youtube, s.lufs ?? null)] : [], ...notlar, ...s.uyarilar ?? [], ...olc.not] };
   };
 });
 
@@ -213,7 +220,7 @@ const izleriAyir = (a: AyirAyari): Promise<Sonuc> => aktarimaBasla('İzler', asy
   return async () => { const s = await is(); return s.notlar ? { ...s, notlar: [...s.notlar, ...notlar] } : s; };
 });
 
-const videoAktar = (): Promise<Sonuc> => aktarimaBasla('Video', async (o, iptal) => {
+const videoAktar = (youtube: boolean): Promise<Sonuc> => aktarimaBasla('Video', async (o, iptal) => {
   const p = o.proje, v = p.videolar.find(x => x.goster), m = v && p.medya.find(x => x.id === v.medya), kaynak = m && o.depo.yolCoz(m);
   if (!v || !m) throw new KullaniciHatasi('videoYok', 'Projede video yok.');
   if (!kaynak) throw new KullaniciHatasi('videoYok', 'Video dosyası projenin klasöründe bulunamadı.');
@@ -234,11 +241,11 @@ const videoAktar = (): Promise<Sonuc> => aktarimaBasla('Video', async (o, iptal)
   return async () => {
     let miks: Awaited<ReturnType<typeof ses.aktar>> | null = null;
     const s = await bitmisVideo({
-      kaynak, hedef, mainKlasor: MAIN, projeOrani: p.oran, bas: v.bas - (hiz ? Math.round(v.ilkKare * hiz.payda / hiz.pay * p.oran) : 0), iptal,
-      miks: async (y, bas, son, ilerleme) => miks = await ses.aktar(randomUUID(), y, 32, bas, son, ilerleme, iptal), ilerle,
+      kaynak, hedef, mainKlasor: MAIN, projeOrani: p.oran, bas: v.bas - (hiz ? Math.round(v.ilkKare * hiz.payda / hiz.pay * p.oran) : 0), iptal, araKat: youtube ? 2 : 1,
+      miks: async (y, bas, son, ilerleme) => miks = await ses.aktar(randomUUID(), y, 32, bas, son, ilerleme, iptal, { kuyruk: 'sondur', ...(youtube ? { youtube: TAVAN_VIDEO } : {}) }), ilerle,
     });
     const w = miks as Awaited<ReturnType<typeof ses.aktar>> | null, olc = olcum({ lufs: w?.lufs ?? null, tepe: s.tepe });
-    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...(s.kirpilan ? [kirpmaNotu(s.tepe)] : []), ...notlar, ...s.notlar, ...w?.uyarilar ?? [], ...olc.not] };
+    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...w?.youtube ? [youtubeNotu(w.youtube, w.lufs ?? null)] : [], ...(s.kirpilan ? [kirpmaNotu(s.tepe)] : []), ...notlar, ...((w?.kuyruk ?? 0) > p.oran / 10 ? ['Yankı videodan uzun sürüyor. Videonun sonunda yumuşakça kısılır.'] : []), ...s.notlar, ...w?.uyarilar ?? [], ...olc.not] };
   };
 });
 
@@ -336,7 +343,7 @@ function ipcKur(): void {
     return tamam;
   });
   k('kayitDur', [], sessiz(() => kayit.dur()));
-  k('wavAktar', [secenek(16, 24, 32)], b => wavAktar(b as 16 | 24 | 32));
+  k('wavAktar', [secenek(16, 24, 32), bosOlur(mantik)], (b, y) => wavAktar(b as 16 | 24 | 32, y ?? false));
   k('izleriAyir', [ayirAyari], izleriAyir);
   k('ayirYeri', [mantik], async sec => {
     const o = acik();
@@ -354,7 +361,7 @@ function ipcKur(): void {
     if (!ortam('RESONA_GIZLI') && await shell.openPath(y)) throw new KullaniciHatasi('acilmadi', 'Klasör açılamadı.');
     return tamam;
   });
-  k('videoAktar', [], videoAktar);
+  k('videoAktar', [bosOlur(mantik)], y => videoAktar(y ?? false));
   k('efektler', [], () => ses.efektler);
   k('guzellestir', [klipListesi, guzelAyari], async (klipler, a) => { const o = kayitsiz(); o.yazilabilir(); return { tamam: true, deger: await guzel.basla(o, klipler, a) }; });
   k('guzelVazgec', [kimlik], async is => { await guzel.vazgec(is); return tamam; });

@@ -5,8 +5,9 @@ import type { Efektler } from './efekt.ts';
 import { gerekenler } from './karistir.ts';
 import { Okuyucu } from './okuyucu.ts';
 import { sarmaAraligi, Tarama, taramaAraligi, taramaKat } from './sarma.ts';
-import { aktar, Vazgecildi } from './aktar.ts';
+import { aktar } from './aktar.ts';
 import { ayir } from './ayir.ts';
+import { Vazgecildi } from './yaz.ts';
 
 const BLOK = 512;
 const ILK_DOLUM_MS = 260;

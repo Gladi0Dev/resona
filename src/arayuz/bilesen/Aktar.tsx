@@ -34,14 +34,17 @@ function SinirlayiciAnahtari({ p, kapali }: { p: Proje; kapali: boolean }) {
   return b && <div className="sinirS"><Anahtar ad={b.ad} acik={anaSinirlayici(p)?.acik === true} kapali={kapali} ipucu="Çalarken de dosyada da geçerlidir" koy={v => { aktarSonucuSil(); void islemUygula(anaSinirlayiciKoy(p, v)); }} /><span className="s2 k">Ses −1 dB’yi geçmez, patlamaz.</span></div>;
 }
 
+const YOUTUBE = 'resona.youtube';
+const youtubeOku = (): boolean => { try { return localStorage.getItem(YOUTUBE) === '1'; } catch { return false; } };
+
 export function Aktar() {
-  const p = useArayuz(projesi)!, { calisiyor, oran, sira, sonuc } = useArayuz(s => s.aktar), istenen = useArayuz(s => s.aktarTuru), d = useRef<HTMLDialogElement>(null), alt = useRef<HTMLDivElement>(null), [bit, bitKoy] = useState<16 | 24 | 32>(24), iz = useIzSecimi(p);
-  const videoVar = etkinVideo(p) !== null, tur: AktarTuru = istenen && (istenen !== 'video' || videoVar) ? istenen : videoVar ? 'video' : 'wav', bos = p.klipler.length === 0, yukseklik = sonuc?.tamam && tur !== 'izler' ? yukseklikCumlesi(sonuc.lufs, sonuc.tepeDb, anaSinirlayici(p)?.acik === true) : null;
+  const p = useArayuz(projesi)!, { calisiyor, oran, sira, sonuc } = useArayuz(s => s.aktar), istenen = useArayuz(s => s.aktarTuru), d = useRef<HTMLDialogElement>(null), alt = useRef<HTMLDivElement>(null), [bit, bitKoy] = useState<16 | 24 | 32>(24), [youtube, youtubeKoy] = useState(youtubeOku), iz = useIzSecimi(p);
+  const videoVar = etkinVideo(p) !== null, tur: AktarTuru = istenen && (istenen !== 'video' || videoVar) ? istenen : videoVar ? 'video' : 'wav', bos = p.klipler.length === 0, yukseklik = sonuc?.tamam && tur !== 'izler' ? yukseklikCumlesi(sonuc.lufs, sonuc.tepeDb, youtube || anaSinirlayici(p)?.acik === true, youtube) : null;
   useEffect(() => { d.current?.showModal(); aktarSonucuSil(); }, []);
   useEffect(() => { const e = d.current; if (e) e.setAttribute('closedby', calisiyor ? 'none' : 'closerequest'); }, [calisiyor]);
   useEffect(() => { if (calisiyor || sonuc) alt.current?.scrollIntoView({ block: 'nearest' }); }, [calisiyor, sonuc]);
   const turKoy = (t: AktarTuru): void => { useArayuz.setState({ aktarTuru: t }); aktarSonucuSil(); };
-  const al = (): void => void (tur === 'video' ? videoAl() : tur === 'wav' ? wavAl(bit) : izleriAl(iz.ayar));
+  const al = (): void => void (tur === 'video' ? videoAl(youtube) : tur === 'wav' ? wavAl(bit, youtube) : izleriAl(iz.ayar));
   return <dialog className="pencere" ref={d} aria-label="Dışa aktar" onClose={() => { if (useArayuz.getState().aktar.calisiyor) d.current?.showModal(); else useArayuz.setState({ aktarAcik: false }); }} onCancel={e => { if (calisiyor) e.preventDefault(); }}>
     <header><h2>Dışa aktar</h2><button className="dg kare duz" aria-label="Kapat" title="Kapat" disabled={calisiyor} onClick={() => d.current?.close()}><Simge ad="kapat" /></button></header>
     <div className="ic">
@@ -50,7 +53,7 @@ export function Aktar() {
         <p className="s2">Uzunluğu {kisaZaman(aktarUzunlugu(p) / p.oran)}, stereo, {oranYaz(p.oran)}.{videoVar ? ' Videonun başıyla aynı anda başlar.' : ''}</p>
         <fieldset className="secenek" disabled={calisiyor}><legend>Dosya türü</legend>{TURLER.map(([b, ad, acik]) => <label key={b} className={bit === b ? 'secili' : ''}><input type="radio" name="bit" checked={bit === b} onChange={() => { bitKoy(b); aktarSonucuSil(); }} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>
       </>}
-      {tur === 'izler' ? <IzleriAyir p={p} s={iz} kapali={calisiyor} /> : <><MiksDenetimi p={p} video={tur === 'video'} kapali={calisiyor} />{!bos && <SinirlayiciAnahtari p={p} kapali={calisiyor} />}</>}
+      {tur === 'izler' ? <IzleriAyir p={p} s={iz} kapali={calisiyor} /> : <><MiksDenetimi p={p} video={tur === 'video'} kapali={calisiyor} />{!bos && <SinirlayiciAnahtari p={p} kapali={calisiyor} />}{!bos && <div className="sinirS"><Anahtar ad="YouTube yüksekliğine getir" acik={youtube} kapali={calisiyor} ipucu="Hedef −14 LUFS. Yalnız alınan dosyaya uygulanır" koy={v => { youtubeKoy(v); aktarSonucuSil(); try { localStorage.setItem(YOUTUBE, v ? '1' : '0'); } catch { } }} /><span className="s2 k">Yalnız dosyanın sesi ayarlanır, projen değişmez.</span></div>}</>}
       {bos && <ul className="denetim"><li className="uyari"><Simge ad="uyar" />Çizelgede ses yok. Önce bir kayıt yap.</li></ul>}
       {(calisiyor || sonuc) && <div className="aktarAlt" ref={alt}>
         {calisiyor && <div className="cubukI" role="progressbar" aria-label="Yazılıyor" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(oran * 100)}><i style={degisken({ '--oran': oran })} /></div>}

@@ -11,7 +11,7 @@ import { kaynakOku } from './mp4-tablo.ts';
 import { planla, sec, videoDenetle, videoYaz, type SesAkisi } from './mp4-yaz.ts';
 
 export interface VideoGirdisi {
-  kaynak: string; hedef: string; mainKlasor: string; projeOrani: number; bas: number; iptal: AbortSignal;
+  kaynak: string; hedef: string; mainKlasor: string; projeOrani: number; bas: number; araKat?: number; iptal: AbortSignal;
   miks(yol: string, bas: number, son: number, ilerle: (oran: number) => void): Promise<{ tamam: boolean; kod?: string }>;
   ilerle(oran: number): void;
 }
@@ -88,7 +88,7 @@ export async function bitmisVideo(g: VideoGirdisi): Promise<VideoSonucu> {
       const k = await kaynakOku(oku, boy), s = sec(k), oran = sesOrani(g.projeOrani), kare = Math.round(s.sureSn * oran), uzunluk = Math.round(s.sureSn * g.projeOrani), bosluk = Math.max(0, -g.bas), aacBoyu = s.sureSn * AAC_BIT / 8 + 8192;
       if (!(kare > 0)) throw new Mp4Hatasi('görüntünün süresi okunamadı');
       await eskileriSil(klasor);
-      await yerDenetle(klasor, aacBoyu + Math.max(uzunluk * 8, boy + aacBoyu));
+      await yerDenetle(klasor, aacBoyu + Math.max(uzunluk * 8 * (g.araKat ?? 1), boy + aacBoyu));
       const isler = [s.sureSn / 250, s.sureSn / 250, boy / 400e6, boy / 800e6], toplam = isler.reduce((a, b) => a + b, 0), pay = isler.map(x => x / toplam);
       const bas = Math.max(0, g.bas), m = await g.miks(wav, bas, Math.max(bas + 1, g.bas + uzunluk), ilerle(pay[0]!));
       dur();

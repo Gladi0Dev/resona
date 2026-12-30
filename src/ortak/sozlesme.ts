@@ -58,7 +58,7 @@ export type MotorKomut =
   | { t: 'goruntu'; goruntu: MiksGoruntusu }
   | { t: 'cal'; nesil: number; konum: Ornek; ufukMs: number; dongu: [Ornek, Ornek] | null }
   | { t: 'dur' }
-  | { t: 'aktar'; is: Kimlik; goruntu: MiksGoruntusu; yol: string; bit: 16 | 24 | 32; bas: Ornek; son: Ornek }
+  | { t: 'aktar'; is: Kimlik; goruntu: MiksGoruntusu; yol: string; bit: 16 | 24 | 32; bas: Ornek; son: Ornek; kuyruk?: 'uzat' | 'sondur'; youtube?: number }
   | { t: 'ayir'; is: Kimlik; goruntu: MiksGoruntusu; klasor: string; dosyalar: AyirDosyasi[]; bit: 24 | 32; islenmis: boolean; son: Ornek }
   | { t: 'aktarVazgec'; is: Kimlik }
   | { t: 'sarma'; nesil: number; konum: Ornek; hiz: number }
@@ -71,7 +71,7 @@ export type MotorOlay =
   | { t: 'eksik'; konum: Ornek; kare: number; neden: 'disk' | 'islemci' }
   | { t: 'olcer'; izler: number[]; ana: [number, number]; kisma?: ZincirKismasi }
   | { t: 'aktarIlerleme'; is: Kimlik; oran: number }
-  | { t: 'aktarBitti'; is: Kimlik; tamam: boolean; kod?: string; ileti?: string; kare?: number; tepe?: number; kirpilan?: number; kirpilanlar?: number[]; lufs?: number | null; olcumler?: IzOlcumu[]; uyarilar?: string[] }
+  | { t: 'aktarBitti'; is: Kimlik; tamam: boolean; kod?: string; ileti?: string; kare?: number; tepe?: number; kirpilan?: number; kirpilanlar?: number[]; lufs?: number | null; olcumler?: IzOlcumu[]; uyarilar?: string[]; kuyruk?: number; youtube?: YoutubeSonucu }
   | { t: 'hata'; kod: string; ileti: string };
 
 export const DERTLER = [
@@ -125,6 +125,7 @@ export interface SesDurumu {
   girisAciliyor: boolean; cikisAciliyor: boolean; girisKoptu: boolean; cikisKoptu: boolean;
   girisKanallar: number[]; girisKanalSayisi: number | null; asio: AsioBilgisi | null; windowsOner: boolean;
 }
+export interface YoutubeSonucu { onceki: number | null; gercekTepeDb: number | null; durum: 'oldu' | 'ezilirdi' | 'cokKisik' | 'sessiz' }
 export interface AktarSonu { lufs?: number | null; tepeDb?: number | null; dosyaAdi?: string; klasorAdi?: string; toplam?: number; vazgecildi?: true; ileti?: string; notlar?: string[] }
 export type KopruOlay =
   | { t: 'durum'; durum: Durum }
@@ -164,8 +165,8 @@ export interface KopruApi {
   provaBasla(replik: Kimlik | null, konum: Ornek, geriSayimSn: number, iz: Kimlik | null, bip: boolean, dongu: boolean): Promise<Sonuc>;
   sar(konum: Ornek, hiz: number): Promise<Sonuc>;
   tara(konum: Ornek, once: Ornek): Promise<Sonuc>;
-  wavAktar(bit: 16 | 24 | 32): Promise<Sonuc>;
-  videoAktar(): Promise<Sonuc>;
+  wavAktar(bit: 16 | 24 | 32, youtube?: boolean): Promise<Sonuc>;
+  videoAktar(youtube?: boolean): Promise<Sonuc>;
   izleriAyir(ayar: AyirAyari): Promise<Sonuc>; ayirYeri(sec: boolean): Promise<Sonuc<string>>; ayirAc(): Promise<Sonuc>;
   aktarVazgec(): Promise<Sonuc>;
   efektler(): Promise<EfektListesi>;

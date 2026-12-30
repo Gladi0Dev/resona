@@ -388,8 +388,8 @@ async function aktarmayaBasla(is: () => Promise<Sonuc>): Promise<void> {
   const y = await is().catch((h: unknown): Sonuc => { console.error(h); return { tamam: false, kod: 'ic', ileti: 'Dosya hazırlanamadı. Bir daha dene.' }; });
   if (!y.tamam) koy({ aktar: { calisiyor: false, oran: 0, sira: null, sonuc: VAZGECTI.has(y.kod) ? null : aktarmaHatasi(y.ileti) } });
 }
-export const wavAl = (bit: 16 | 24 | 32): Promise<void> => aktarmayaBasla(() => kopru().wavAktar(bit));
-export const videoAl = (): Promise<void> => aktarmayaBasla(() => kopru().videoAktar());
+export const wavAl = (bit: 16 | 24 | 32, youtube = false): Promise<void> => aktarmayaBasla(() => kopru().wavAktar(bit, youtube));
+export const videoAl = (youtube = false): Promise<void> => aktarmayaBasla(() => kopru().videoAktar(youtube));
 export const izleriAl = (ayar: AyirAyari): Promise<void> => aktarmayaBasla(() => kopru().izleriAyir(ayar));
 export const aktarVazgec = (): void => void cagir(kopru().aktarVazgec());
 
