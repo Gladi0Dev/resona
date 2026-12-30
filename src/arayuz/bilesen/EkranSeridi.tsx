@@ -1,10 +1,8 @@
-import { boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunumKoy, imleceGit, imlecSuruk, kayitta, konumSimdi, proje, projesi, suruk, tepeAdimi, useArayuz } from '../durum.ts';
-import { EN_SIK } from '../mantik/gorunum.ts';
-import { elleKaydi } from './Cizelge.tsx';
+import { boyKoy, cal, canli, donguCiz, donguSimdi, dur, imleceGit, imlecSuruk, kayitta, konumSimdi, proje, projesi, suruk, tepeAdimi, useArayuz } from '../durum.ts';
 import { SahneSeridi } from './SahneSeridi.tsx';
 import { tepeOku, tepeSurumu } from './tepeler.ts';
 
-export const DUZELT_SERIT_BOY = 64, GUZEL_SERIT_BOY = 56;
+export const GUZEL_SERIT_BOY = 56;
 const { getState: al, setState: koy } = useArayuz;
 let birak: (() => void) | null = null;
 const SERIT = {
@@ -22,8 +20,4 @@ export function KayitSeridi() {
 export function GuzelSeridi() {
   const p = useArayuz(projesi)!, boy = useArayuz(s => s.boylar.seritG);
   return <SahneSeridi {...SERIT_D} p={p} boy={boy} boyKoy={(px, yaz) => boyKoy('seritG', px, yaz)} varsayilanBoy={GUZEL_SERIT_BOY} gorunumOku={() => al().seritGorunum} gorunumKoy={g => koy({ seritGorunum: g })} />;
-}
-export function DuzeltSeridi() {
-  const p = useArayuz(projesi)!, en = useArayuz(s => s.en), boy = useArayuz(s => s.boylar.seritD);
-  return <SahneSeridi {...SERIT_D} p={p} boy={boy} boyKoy={(px, yaz) => boyKoy('seritD', px, yaz)} varsayilanBoy={DUZELT_SERIT_BOY} gorunumOku={() => al().gorunum} gorunumKoy={gorunumKoy} gorunumEn={en} enYakin={EN_SIK} izler={false} elleDegisti={elleKaydi} />;
 }

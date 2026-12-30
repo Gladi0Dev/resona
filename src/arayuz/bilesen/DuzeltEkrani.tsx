@@ -9,9 +9,9 @@ import { paylastir } from '../mantik/yerlesim.ts';
 import { dbYaz, sayiYaz } from '../mantik/yazim.ts';
 import { AlimPaneli } from './AlimPaneli.tsx';
 import { Cizelge, hepsiniGoster, yakinlastirDugme } from './Cizelge.tsx';
-import { DuzeltSeridi } from './EkranSeridi.tsx';
 import { VideoCubugu } from './KayitEkrani.tsx';
 import { Ayrac, degisken, Panel, Simge, Surgu, useBoy } from './ortak.tsx';
+import { ProjeHaritasi } from './ProjeHaritasi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
 
 export const secileniSil = (): void => {
@@ -68,7 +68,7 @@ export function DuzeltEkrani() {
         <button className="dg kare duz" title="Hepsini göster" aria-label="Hepsini göster" onClick={hepsiniGoster}><Simge ad="sigdir" /></button>
       </div>
       <Cizelge baslikEn={{ enAz: BASLIK_EN_AZ, enCok: baslikCok, istenen: boylar.baslik }} />
-      <DuzeltSeridi />
+      <ProjeHaritasi />
     </section>
     <Ayrac ad="Sağ sütunun genişliği" eksen="x" taraf="sonra" sinif="sola" enAz={SAG_EN_AZ} enCok={sag!.enCok} istenen={boylar.sagD} koy={(x, y) => boyKoy('sagD', x, y)} />
     <div className="sutun sagS"><VideoAlani kucuk /><VideoCubugu p={p} />
