@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import { Sirali } from '../cekirdek/sirali.ts';
 import { wavBasligiOku, ornekCoz } from '../cekirdek/wav.ts';
 import type { MiksKaynagi } from '../ortak/sozlesme.ts';
 
 export const PARCA = 32768;
+const EN_COK_ACIK = 1024, AYNI_ANDA = 64;
 interface Kaynak { yol: string; fd: number; kanal: number; kare: number; blok: number; veriBas: number; depo: Parameters<typeof ornekCoz>[1]; parcalar: Map<number, Float32Array>; bekleyen: Map<number, Promise<void>>; tampon: Float32Array; hata: string | null }
 
 function oku(fd: number, hedef: Uint8Array, konum: number): Promise<number> {
@@ -13,20 +15,31 @@ export class Okuyucu {
   private kaynaklar = new Map<string, Kaynak>();
   private acilan = new Map<string, Promise<Kaynak>>();
   private sira = new Map<string, true>();
+  private aciklar = new Map<string, Kaynak>();
+  private acma = new Sirali(AYNI_ANDA);
   private bayt = 0;
-  readonly enCokBayt: number;
-  constructor(enCokBayt = 384 * 1024 * 1024) { this.enCokBayt = enCokBayt; }
+  readonly enCokBayt: number; readonly enCokAcik: number;
+  constructor(enCokBayt = 384 * 1024 * 1024, enCokAcik = EN_COK_ACIK) { this.enCokBayt = enCokBayt; this.enCokAcik = enCokAcik; }
+  get acikSayisi(): number { return this.aciklar.size; }
+
+  private fdAl(k: Kaynak): number {
+    if (k.fd < 0) k.fd = fs.openSync(k.yol, 'r');
+    this.aciklar.delete(k.yol); this.aciklar.set(k.yol, k);
+    if (this.aciklar.size > this.enCokAcik) for (const e of this.aciklar.values()) if (e !== k && !e.bekleyen.size) { this.fdBirak(e); if (this.aciklar.size <= this.enCokAcik) break; }
+    return k.fd;
+  }
+  private fdBirak(k: Kaynak): void { if (k.fd >= 0) fs.closeSync(k.fd); k.fd = -1; if (this.aciklar.get(k.yol) === k) this.aciklar.delete(k.yol); }
 
   async ac(k: MiksKaynagi): Promise<string | null> {
     if (this.kaynaklar.has(k.yol)) return this.kaynaklar.get(k.yol)!.hata;
     let p = this.acilan.get(k.yol);
     if (!p) {
-      p = (async () => {
+      p = this.acma.calistir(async () => {
         const bos: Kaynak = { yol: k.yol, fd: -1, kanal: k.kanal, kare: 0, blok: 1, veriBas: 0, depo: 'f32', parcalar: new Map(), bekleyen: new Map(), tampon: new Float32Array(0), hata: null };
         let fd = -1;
         try {
-          fd = fs.openSync(k.yol, 'r');
-          const boy = fs.fstatSync(fd).size;
+          fd = await new Promise<number>((c, r) => fs.open(k.yol, 'r', (h, n) => h ? r(h) : c(n)));
+          const boy = await new Promise<number>((c, r) => fs.fstat(fd, (h, s) => h ? r(h) : c(s.size)));
           const b = await wavBasligiOku(async (konum, n) => {
             const t = new Uint8Array(Math.max(0, Math.min(n, boy - konum)));
             const o = t.length ? await oku(fd, t, konum) : 0;
@@ -38,12 +51,12 @@ export class Okuyucu {
           if (fd >= 0) fs.closeSync(fd);
           return { ...bos, hata: e instanceof Error ? e.message : String(e) };
         }
-      })();
+      });
       this.acilan.set(k.yol, p);
     }
     const kay = await p;
     this.acilan.delete(k.yol);
-    if (!this.kaynaklar.has(k.yol)) this.kaynaklar.set(k.yol, kay);
+    if (!this.kaynaklar.has(k.yol)) { this.kaynaklar.set(k.yol, kay); if (!kay.hata) this.fdAl(kay); }
     return kay.hata;
   }
 
@@ -53,7 +66,7 @@ export class Okuyucu {
     for (const [yol, k] of this.kaynaklar) {
       if (tutulacak.has(yol) || k.bekleyen.size) continue;
       for (const [i, p] of k.parcalar) { this.bayt -= p.byteLength; this.sira.delete(`${yol}|${i}`); }
-      if (k.fd >= 0) fs.closeSync(k.fd);
+      this.fdBirak(k);
       this.kaynaklar.delete(yol);
     }
   }
@@ -90,7 +103,9 @@ export class Okuyucu {
       let b = k.bekleyen.get(i);
       if (!b) {
         const ham = new Uint8Array(Math.min(PARCA, k.kare - i * PARCA) * k.blok);
-        b = oku(k.fd, ham, k.veriBas + i * PARCA * k.blok).then(n => { this.koy(k, i, this.coz(k, ham.subarray(0, n))); }, h => { k.hata = h.message; })
+        let fd: number;
+        try { fd = this.fdAl(k); } catch (h) { k.hata = (h as Error).message; return null; }
+        b = oku(fd, ham, k.veriBas + i * PARCA * k.blok).then(n => { this.koy(k, i, this.coz(k, ham.subarray(0, n))); }, h => { k.hata = h.message; })
           .finally(() => { k.bekleyen.delete(i); });
         k.bekleyen.set(i, b);
       }
@@ -125,13 +140,14 @@ export class Okuyucu {
 
   private hemen(k: Kaynak, i: number): Float32Array {
     const ham = new Uint8Array(Math.min(PARCA, k.kare - i * PARCA) * k.blok);
+    const fd = this.fdAl(k);
     let n = 0;
-    while (n < ham.length) { const o = fs.readSync(k.fd, ham, n, ham.length - n, k.veriBas + i * PARCA * k.blok + n); if (!o) break; n += o; }
+    while (n < ham.length) { const o = fs.readSync(fd, ham, n, ham.length - n, k.veriBas + i * PARCA * k.blok + n); if (!o) break; n += o; }
     if (n < ham.length) throw new Error(`Ses dosyası beklenenden kısa: ${k.yol}`);
     const p = this.coz(k, ham);
     this.koy(k, i, p);
     return p;
   }
 
-  kapat(): void { this.birak(new Set()); for (const k of this.kaynaklar.values()) if (k.fd >= 0) fs.closeSync(k.fd); this.kaynaklar.clear(); }
+  kapat(): void { this.birak(new Set()); for (const k of this.kaynaklar.values()) this.fdBirak(k); this.kaynaklar.clear(); }
 }

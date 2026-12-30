@@ -9,6 +9,7 @@ import { miksEksikleri, miksGoruntusu, type AralikOlcusu } from '../cekirdek/mik
 import { islenmisBelge } from '../cekirdek/guzellestir.ts';
 import { srtOku } from '../cekirdek/srt.ts';
 import { tepeOku, tepeSorgu, tepeYaz, type TepePiramidi } from '../cekirdek/tepe.ts';
+import { Sirali } from '../cekirdek/sirali.ts';
 import { WavDosya } from '../cekirdek/wavDosya.ts';
 import { dosyaAdi, projeDosyasiMi } from '../cekirdek/yol.ts';
 import { KullaniciHatasi } from './ipc.ts';
@@ -20,12 +21,13 @@ import { jetonVer, jetonlariSil } from './protokol.ts';
 export interface OturumAyari { mainKlasor: string; yedek: string | null; sor?(ileti: string, ayrinti: string, evet: string): Promise<boolean>; yay(o: KopruOlay): void; miks(g: MiksGoruntusu): void; karsilastirma?(): Karsilastirma | null; olcu?: AralikOlcusu; miksKur?(p: Proje, kur: (p: Proje) => MiksGoruntusu): MiksGoruntusu }
 const VIDEO_KOD = new Set(['avc1', 'avc3', 'hvc1', 'hev1', 'av01', 'vp09', 'vp08']);
 const RESIM_KOD = new Set(['jpeg', 'mjpg', 'mjpa', 'mjpb', 'png']);
-const EN_COK_SRT = 10 * 1024 * 1024;
+const EN_COK_SRT = 10 * 1024 * 1024, EN_COK_TEPE = 256;
 const tabanAd = (yol: string): string => path.basename(yol, path.extname(yol)).normalize('NFC').slice(0, 200) || 'Ses';
 
 export class Oturum {
   readonly depo: Depo; private a: OturumAyari; kurtarilan = 0; private kapandi = false;
   private isler = new Set<Promise<unknown>>();
+  private tepeAcma = new Sirali(16);
   private tepeler_ = new Map<Kimlik, Promise<{ t: TepePiramidi; w: WavDosya } | null>>();
   private yazmaUyarildi = false; private acildi = false; private yenidenYaz: NodeJS.Timeout | null = null;
   private eklenen = 0; private iptal = new AbortController();
@@ -225,7 +227,7 @@ export class Oturum {
   private piramit(m: Medya): Promise<{ t: TepePiramidi; w: WavDosya } | null> {
     let p = this.tepeler_.get(m.id);
     if (!p) {
-      p = (async () => {
+      p = this.tepeAcma.calistir(async () => {
         const yol = this.depo.yolCoz(m);
         if (!yol) return null;
         const w = await WavDosya.ac(yol);
@@ -233,10 +235,11 @@ export class Oturum {
         try { t = tepeOku(await fs.promises.readFile(this.onbellekYolu(m.id))); } catch { }
         if (!t || t.kare !== w.bilgi.kare || t.kanal !== w.bilgi.kanal) { t = await w.tepeUret(); if (this.kapandi) { w.kapat(); return null; } this.tepeKoy(m.id, t); }
         return { t, w };
-      })();
-      this.tepeler_.set(m.id, p);
+      });
       p.catch(() => this.tepeler_.delete(m.id));
     }
+    this.tepeler_.delete(m.id); this.tepeler_.set(m.id, p);
+    if (this.tepeler_.size > EN_COK_TEPE) { const [id, eski] = this.tepeler_.entries().next().value!; this.tepeler_.delete(id); eski.then(x => { if (x) setImmediate(() => x.w.kapat()); }, () => {}); }
     return p;
   }
   async tepeler(belge: Kimlik, kanal: number, bas: number, son: number, sutun: number): Promise<Float32Array> {
