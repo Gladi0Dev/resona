@@ -61,7 +61,7 @@ Ekranın üstündeki dört adımı sırayla izle.
 
 ### 1. Kayıt yap
 
-1. **Video seç**'e bas ya da videoyu pencereye bırak. Videon yoksa **Videosuz başla**.
+1. **Video seç**'e bas ya da videoyu pencereye bırak. Altyazıyı ve ses dosyalarını (WAV, MP3, FLAC, M4A, OGG) da birlikte bırakabilirsin. Videon yoksa **Videosuz başla**.
 2. Metnin varsa **Dosya > Altyazı ekle (SRT)**. Replikler solda sıralanır. SRT olmadan da kayıt alabilirsin.
 3. Sağdaki **Giriş** panelinden mikrofonunu ve kulaklığını seç. ASIO aygıtları listenin başındadır.
 4. Konuş, düzey "Tam kararında" bölümüne gelsin.
@@ -71,7 +71,7 @@ Ekranın üstündeki dört adımı sırayla izle.
 
 ![Düzelt: çok izli çizelge](gorsel/duzelt.png)
 
-Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** düğmesi, sıradaki kaydın o ize gitmesini sağlar.
+Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** düğmesi açıkken bütün kayıtlar o ize gider. Kapatmak için yeniden bas.
 
 ### 3. Sesi güzelleştir
 
@@ -111,6 +111,7 @@ Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski
 - Kendi kendine güncelleme
 - MP4 ve MOV dışındaki video biçimleri
 - VST eklentileri
+- İz başına sağ/sol (pan) ayarı ve klibe elle yumuşatma verme
 - Audition projesini (`.sesx`) Resona'da açmak
 - Mac ve Linux sürümü
 
