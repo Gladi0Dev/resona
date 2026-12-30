@@ -25,6 +25,7 @@ import { KOKEN, protokoluKur, semayiTanit } from './protokol.ts';
 import { ayirAyari, bosOlur, dilim, dizge, guzelAyari, islem, kanallar, karsilastirma, kimlik, kip, klipListesi, mantik, ornek, sarmaHizi, secenek, tam, type Denet } from './sema.ts';
 import { Ses } from './ses.ts';
 import { BOS_TERCIH, sesTercihiOku, type SesTercihi } from './ses-tercihi.ts';
+import { yetis } from './yetis.ts';
 
 const TASLAK = !app.isPackaged || SINAMA_DERLEMESI;
 const ortam = (ad: string): string | undefined => TASLAK ? process.env[ad] : undefined;
@@ -47,7 +48,7 @@ let istenen = istenenDosya(process.argv.slice(ILK), process.cwd());
 if (!app.requestSingleInstanceLock({ dosya: istenen })) app.exit(0);
 
 const MAIN = __dirname;
-let pencere: BrowserWindow | null = null, oturum: Oturum | null = null, kapaniyor = false, hazirlaniyor = false;
+let pencere: BrowserWindow | null = null, oturum: Oturum | null = null, kapaniyor = false, hazirlaniyor = false, asama = '';
 const wc = (): WebContents | null => pencere && !pencere.isDestroyed() ? pencere.webContents : null;
 let sayfaVar = false;
 const yay = (o: KopruOlay): void => { const w = wc(); if (sayfaVar && w && !w.isDestroyed()) w.send('resona:olay', o); };
@@ -139,17 +140,27 @@ async function istenenProjeyiAc(): Promise<Sonuc> {
   if (guzel.calisiyor) return bekle(`Ses işleniyor. Bitince “${y.ad}” projesini aç.`);
   return projeyiAc(() => projeyiOku(y.klasor, path.basename(dosya)));
 }
+const KAYIT_BITER_MS = 4000, KAYIT_TOPARLA_MS = 20_000, GUZEL_BITER_MS = 3000, AKTAR_BITER_MS = 5000, CIKIS_MS = 3000;
 async function projeyiKapat(): Promise<void> {
   if (!oturum) return;
+  asama = 'dışa aktarma';
   await aktarimiSor();
   const o = oturum;
   if (!o) return;
-  if (kayit.suruyor) await kayit.dur();
+  asama = 'kayıt';
+  if (kayit.suruyor && !await yetis(kayit.dur(), KAYIT_BITER_MS)) {
+    console.error('Kayıt durmadı, ses aygıtı kapatılıyor.');
+    await ses.kapat();
+    if (!await yetis(kayit.dur(), KAYIT_TOPARLA_MS)) console.error('Kayıt toparlanamadı. Proje yeniden açılınca denenir.');
+  }
+  asama = 'ses işleme';
   ses.dur();
-  await guzel.vazgec(null);
+  const guzelBitti = await yetis(guzel.vazgec(null), GUZEL_BITER_MS);
   guzel.kapat();
+  if (!guzelBitti) await yetis(guzel.vazgec(null), 1000);
+  asama = 'proje';
   await o.kapat();
-  oturum = null;
+  oturum = null; asama = 'ses aygıtı';
   await ses.kapat();
   yay({ t: 'durum', durum: { proje: null, surum: 0, geriAd: null, yineleAd: null, diskte: true, kurtarilan: 0, salt: false } });
 }
@@ -178,9 +189,8 @@ async function aktarimiSor(): Promise<void> {
   if (!aktarimda) return;
   const [ne, neden] = AKTARILAN[aktarilan], s = await soru(`${aktarilan} hâlâ yazılıyor.`, `Şimdi kapatırsan ${ne} oluşmaz. Projeyle ilgili hiçbir şey kaybolmaz.`, ['Bitsin, sonra kapat', `${neden} vazgeç ve kapat`, 'Geri dön'], 0, 1, 2);
   if (s === 2) throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
-  if (s === 0) return aktarim;
-  vazgecme?.abort();
-  await Promise.race([aktarim, new Promise(c => setTimeout(c, 5000))]);
+  if (s === 1) vazgecme?.abort();
+  await yetis(aktarim, AKTAR_BITER_MS, vazgecme?.signal);
 }
 const projeUzunlugu = (p: Proje): number => [...p.klipler.map(k => k.bas + k.uzunluk), ...p.videolar.filter(v => v.goster).map(v => v.bas + v.uzunluk), ...p.replikler.map(x => x.cikis)].reduce((a, b) => Math.max(a, b), 0);
 const aktarUzunlugu = (p: Proje): number => projeUzunlugu({ ...p, replikler: [] });
@@ -464,15 +474,19 @@ let cikan: Promise<void> | null = null;
 const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; istegiHatirlat(); });
 async function kapan(): Promise<void> {
   if (kapaniyor) return;
+  asama = 'başlangıç';
+  const t0 = performance.now(), yokla = setInterval(() => console.error(`Kapanış sürüyor: ${asama}, ${Math.round((performance.now() - t0) / 1000)} sn`), 3000);
+  try { await kapanisi(); } finally { clearInterval(yokla); }
+}
+async function kapanisi(): Promise<void> {
   try { await projeyiKapat(); } catch (e) {
     if (e instanceof KullaniciHatasi && e.kod === 'vazgecildi') { if (!pencere) await pencereAc(); return; }
     console.error('Proje kapatılamadı:', e);
     if (await soru('Son değişiklikler diske yazılamadı.', 'Diskte yer aç ya da diski yeniden tak, sonra bir daha kapat. Şimdi kapatırsan son değişiklikler kaybolur; ses kayıtların durur.', ['Geri dön', 'Yine de kapat'], 0, 0) === 0) return;
   }
-  kapaniyor = true;
+  kapaniyor = true; asama = 'ses aygıtı';
   if (istenen !== null) yenidenAc();
-  await ses.kapat();
-  app.quit();
+  try { await ses.kapat(); } finally { setTimeout(() => { console.error('Pencereler kapanmadı, program sonlandırıldı.'); app.exit(0); }, CIKIS_MS); app.quit(); }
 }
 
 const yenidenAc = (): void => app.relaunch({ args: [...process.argv.slice(1, ILK), ...(istenen === null ? [] : [istenen])] });

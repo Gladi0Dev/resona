@@ -69,10 +69,10 @@ async function tamYaz(d: fs.promises.FileHandle, v: Uint8Array, konum: number): 
   for (let o = 0; o < v.length;) o += (await d.write(v, o, v.length - o, konum + o)).bytesWritten;
 }
 
-export async function ozet(yol: string): Promise<{ sha256: string; boy: number }> {
+export async function ozet(yol: string, iptal?: AbortSignal): Promise<{ sha256: string; boy: number }> {
   const h = createHash('sha256');
   let boy = 0;
-  for await (const p of fs.createReadStream(yol, { highWaterMark: DILIM })) { h.update(p as Buffer); boy += (p as Buffer).length; }
+  for await (const p of fs.createReadStream(yol, { highWaterMark: DILIM })) { birakildiMi(iptal); h.update(p as Buffer); boy += (p as Buffer).length; }
   return { sha256: h.digest('hex'), boy };
 }
 
@@ -96,10 +96,10 @@ class WavYazici {
     await tamYaz(this.d, new Uint8Array(v.buffer, v.byteOffset, v.byteLength), this.bas + this.kare * kanal * 4);
     this.kare += v.length / kanal;
   }
-  async bitir(): Promise<Omit<AcilanSes, 'basSn' | 'eksik'>> {
+  async bitir(iptal?: AbortSignal): Promise<Omit<AcilanSes, 'basSn' | 'eksik'>> {
     await tamYaz(this.d, wavBasligiYaz({ oran: this.oran, kanal: this.kanal, kare: this.kare, depo: 'f32' }), 0);
     await this.d.sync(); await this.d.close();
-    const o = await ozet(this.yol);
+    const o = await ozet(this.yol, iptal);
     await muhurle(this.yol);
     return { kare: this.kare, kanal: this.kanal, ...o };
   }
@@ -268,7 +268,7 @@ export async function sesiAc(kaynak: string, hedef: string, projeOrani: number, 
       await h.bitir();
       if (!w.kare) throw new KullaniciHatasi('bos', 'Bu dosyada ses bulunamadı.');
       if (beklenen && h.cozulen < beklenen - h.kaynakOran / 10) eksik = `${sn(beklenen / h.kaynakOran)} saniyelik dosyanın ${sn(h.cozulen / h.kaynakOran)} saniyesi okunabildi. Dosyanın tamamını bulup yeniden ekle.`;
-      return { ...await w.bitir(), basSn, eksik };
+      return { ...await w.bitir(iptal), basSn, eksik };
     } catch (e) {
       await w.vazgec();
       if (e instanceof KullaniciHatasi || (e as NodeJS.ErrnoException).code) throw e;

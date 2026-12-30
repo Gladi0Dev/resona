@@ -7,6 +7,7 @@ import { AygitSureci, type Yanit } from './aygit-sureci.ts';
 import { ayirTemizle } from '../motor/ayir.ts';
 import { KullaniciHatasi } from './ipc.ts';
 import { ayarAnahtari, ayarKoy, type AygitAyari, type SesTercihi } from './ses-tercihi.ts';
+import { yetis } from './yetis.ts';
 
 export interface SesAyari { exe: string; arg: string[]; motorYolu: string; efektYolu: string; sahte: boolean; tercih: SesTercihi; tercihYaz(t: SesTercihi): void; yay(o: KopruOlay): void }
 interface Calma { nesil: number; konum: number; dongu: [number, number] | null; sonu: number | null; duyulan: number; basladi: boolean; kayit: boolean; aclik: number; hiz: number; tarama: boolean }
@@ -21,7 +22,8 @@ const bekle = (ms: number): Promise<void> => new Promise(c => setTimeout(c, ms))
 type Yon = 'giris' | 'cikis';
 interface YonDurumu { acik: string | null; hata: string | null; aciliyor: boolean; koptu: boolean; deneme: number }
 const TARAMA_BOS_MS = 1500;
-const YOKLA_MS = 2000, EN_COK_DENEME = 5, ASIO_AC_MS = 12000, SURUCU_DONDU = 5, COKME_KODU = 0x80000000, EFEKT_OLUM_MS = 60_000;
+const YOKLA_MS = 2000, EN_COK_DENEME = 5, ASIO_AC_MS = 12000, KAPAT_BEKLE_MS = 1500, SURUCU_DONDU = 5, COKME_KODU = 0x80000000, EFEKT_OLUM_MS = 60_000;
+const KAPANIYOR: Yanit = { t: 'yanit', no: 0, tamam: false, kod: 'kapaniyor', ileti: 'Ses aygıtı kapatılıyor.' };
 const GIRIS_YOK = { girisOran: null, aygitOrani: null, girisKanalSayisi: null, asio: null, windowsOner: false };
 const SUPHELI = 'ASIO sürücüsü sesi durdurdu, bu yüzden kendiliğinden açılmadı.';
 const bosYon = (hata: string | null = null, aciliyor = false): YonDurumu => ({ acik: null, hata, aciliyor, koptu: false, deneme: 0 });
@@ -34,7 +36,7 @@ export const efektKapanir = (o: { kod: number; acildi: boolean; zincirli: boolea
 export class Ses {
   private a: SesAyari;
   private aygit: AygitSureci | null = null; private motor: UtilityProcess | null = null; private motorHazir: Promise<void> = Promise.resolve();
-  private oran = 0; private acikMi = false; private kapaniyor = false;
+  private oran = 0; private acikMi = false; private kapaniyor = false; private kapanis: Promise<void> | null = null;
   private nesil = 0; private c: Calma | null = null;
   private goruntu: MiksGoruntusu | null = null;
   private yenidenZamanlari: number[] = [];
@@ -70,8 +72,10 @@ export class Ses {
   get caliyor(): boolean { return this.c !== null; }
   get duyulanKonum(): number | null { return this.c?.basladi ? this.c.duyulan : null; }
 
-  ac(oran: number): Promise<void> {
+  async ac(oran: number): Promise<void> {
+    while (this.kapanis) await this.kapanis;
     return this.sirala(async () => {
+      if (this.kapaniyor) return;
       this.oran = oran; this.acikMi = true; this.efektKapali = false; this.zincirliOlum = -Infinity;
       this.durum = { ...this.durum, projeOrani: oran };
       this.yon = { giris: bosYon(null, true), cikis: bosYon(null, true) };
@@ -83,22 +87,25 @@ export class Ses {
       await this.hepsiniAc();
     });
   }
-  kapat(): Promise<void> {
+  kapat(): Promise<void> { return this.kapanis ??= this.kapan().finally(() => { this.kapanis = null; }); }
+  private async kapan(): Promise<void> {
     this.dur();
-    return this.sirala(async () => {
-      this.acikMi = false; this.kapaniyor = true;
-      if (this.izleyici) clearInterval(this.izleyici);
-      this.izleyici = null;
-      const a = this.aygit, m = this.motor;
-      this.aygit = null; this.motor = null; this.goruntu = null;
-      if (m) { const cikti = new Promise<void>(c => m.once('exit', () => c())); m.kill(); await Promise.race([cikti, bekle(3000)]); }
-      this.aktarmalariBirak('WAV yazımı durduruldu.');
-      await a?.kapat();
-      this.kapaniyor = false;
-      this.yon = { giris: bosYon(), cikis: bosYon() };
-      this.durum = { ...this.durum, ...GIRIS_YOK };
-      this.duyur();
-    });
+    this.acikMi = false; this.kapaniyor = true;
+    if (this.izleyici) clearInterval(this.izleyici);
+    this.izleyici = null;
+    const takildi = !await yetis(this.sira, KAPAT_BEKLE_MS);
+    const a = this.aygit, m = this.motor;
+    this.aygit = null; this.motor = null; this.goruntu = null;
+    const motorBitti = m ? new Promise<void>(c => m.once('exit', () => c())) : Promise.resolve();
+    m?.kill();
+    await Promise.all([yetis(motorBitti, 3000).then(() => this.aktarmalariBirak('WAV yazımı durduruldu.')), a?.kapat(takildi ? 1000 : undefined)]);
+    for (const b of [...this.bekleyenler]) b.c(null);
+    this.aygitOlayi?.(null);
+    if (!await yetis(this.sira, 1000)) console.error('Ses kapanırken bitmeyen iş bırakıldı.');
+    this.kapaniyor = false;
+    this.yon = { giris: bosYon(), cikis: bosYon() };
+    this.durum = { ...this.durum, ...GIRIS_YOK };
+    this.duyur();
   }
   private aktarmalariBirak(ileti: string): void {
     const l = [...this.aktarmalar];
@@ -112,13 +119,14 @@ export class Ses {
 
   private surecVar(): AygitSureci {
     if (this.aygit && !this.aygit.bitti) return this.aygit;
-    const s: AygitSureci = new AygitSureci(this.a.exe, this.a.arg, o => { if (this.aygit === s) this.gelen(o); }, kod => { if (this.aygit === s) void this.aygitOldu(kod); });
+    const s: AygitSureci = new AygitSureci(this.a.exe, this.a.arg, o => { if (this.aygit === s) this.gelen(o); else if (o.t === 'kayitBitti') this.aygitOlayi?.(o); }, kod => { if (this.aygit === s) void this.aygitOldu(kod); });
     this.aygit = s; this.yuklenen = null;
     return s;
   }
+  private komut(k: Parameters<AygitSureci['komut']>[0], ms?: number): Promise<Yanit> { return this.kapaniyor ? Promise.resolve(KAPANIYOR) : this.surecVar().komut(k, ms); }
 
   async listele(): Promise<boolean> {
-    const y = await this.surecVar().komut({ k: 'listele' }), once = JSON.stringify([this.durum.girisler, this.durum.cikislar]);
+    const y = await this.komut({ k: 'listele' }), once = JSON.stringify([this.durum.girisler, this.durum.cikislar]);
     if (!y.tamam || !y.aygitlar) { this.durum = { ...this.durum, girisler: [], cikislar: [] }; return once !== '[[],[]]'; }
     const w = this.a.sahte && !y.aygitlar.some(x => x.kip === 'sahte') ? SAHTE_AYGITLAR : y.aygitlar.filter(x => (x.kip === 'sahte') === this.a.sahte && x.kip !== 'asio');
     const l = [...w, ...y.aygitlar.filter(x => x.kip === 'asio' && x.id.startsWith('sahte:') === this.a.sahte)];
@@ -127,6 +135,7 @@ export class Ses {
   }
 
   private async hepsiniAc(): Promise<void> {
+    if (this.kapaniyor) return;
     this.yon = { giris: bosYon(null, true), cikis: bosYon(null, true) };
     this.kurulan = this.surecVar();
     await this.listele();
@@ -157,7 +166,7 @@ export class Ses {
   private cikisiAc(): Promise<string | null> {
     return this.yonAc('cikis', async b => {
       const boru = randomBytes(16).toString('hex'), sir = randomBytes(32).toString('hex');
-      const y = await this.surecVar().komut({ k: 'cikisAc', id: this.durum.cikis === null ? null : b.id, kip: this.a.sahte ? 'sahte' : 'paylasimli', oran: this.oran, boru, sir });
+      const y = await this.komut({ k: 'cikisAc', id: this.durum.cikis === null ? null : b.id, kip: this.a.sahte ? 'sahte' : 'paylasimli', oran: this.oran, boru, sir });
       if (!y.tamam) return y.ileti ?? 'Kulaklık açılamadı.';
       await this.motorHazir;
       this.motorKomut({ t: 'baglan', boru, sir });
@@ -172,7 +181,7 @@ export class Ses {
       const oner = (ileti: string): string => { if (asio && no === this.secim.giris) this.durum = { ...this.durum, windowsOner: true }; return ileti; };
       if (this.asioBekler) return oner(SUPHELI);
       if (asio) this.supheliKoy(b.id);
-      const ac = (kanallar: number[]): Promise<Yanit> => { const s = this.surecVar(); this.yuklenen = asio ? b.id : null; return s.komut({ k: 'girisAc', id, kip: b.kip, oran: this.oran, kanallar, ...ipucu }, asio ? ASIO_AC_MS : undefined); };
+      const ac = (kanallar: number[]): Promise<Yanit> => { if (!this.kapaniyor) this.surecVar(); this.yuklenen = asio ? b.id : null; return this.komut({ k: 'girisAc', id, kip: b.kip, oran: this.oran, kanallar, ...ipucu }, asio ? ASIO_AC_MS : undefined); };
       let kanallar = ay?.kanallar ?? [0], y = await ac(kanallar);
       if (!y.tamam && y.kod === 'kanalYok' && ay?.kanallar) {
         kanallar = [0]; y = await ac(kanallar);
@@ -190,7 +199,7 @@ export class Ses {
     this.aygitlar = ayarKoy(this.aygitlar, anahtar, { arabellek: b.arabellek, oneri: b.oneri }); this.tercihYolla();
   }
   private async yenidenAc(y: Yon): Promise<string | null> {
-    const k = await this.surecVar().komut({ k: y === 'giris' ? 'girisKapat' : 'cikisKapat' });
+    const k = await this.komut({ k: y === 'giris' ? 'girisKapat' : 'cikisKapat' });
     if (k.kod === 'surecOldu') { await this.hepsiniAc(); return this.yon[y].hata; }
     return y === 'giris' ? this.girisiAc() : this.cikisiAc();
   }
@@ -320,6 +329,7 @@ export class Ses {
     if (!this.yenidenOlurMu()) { this.a.yay({ t: 'uyari', duzey: 'hata', ileti: 'Ses motoru arka arkaya durdu. Programı kapatıp aç. Kayıtların duruyor.' }); return; }
     this.a.yay({ t: 'uyari', duzey: 'uyari', ileti: `${kayitta ? 'Eşlik sesi kesildi ama kayıt sürüyor.' : 'Ses motoru durdu, yeniden başlatıldı. Kayıtların duruyor.'}${kapat ? ' Efektler kapatıldı, sesler efektsiz çalıyor. Projeyi kapatıp açınca yeniden denenir.' : ''}` });
     await this.sirala(async () => {
+      if (this.kapaniyor) return;
       this.motorBaslat();
       await this.motorHazir;
       if (this.goruntu) this.motorKomut({ t: 'goruntu', goruntu: this.goruntu });
