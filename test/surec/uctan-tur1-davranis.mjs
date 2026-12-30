@@ -110,7 +110,7 @@ async function aktarBolumu() {
   denet('yerinde ses olan replik “sessiz kalır” diye sayılmaz', l.includes('1 replik kaydedilmedi. O yerler sessiz kalır.') && l.some(x => /^1 replik Resona’da kaydedilmedi ama yerinde başka ses var/.test(x)), l.join(' | ')); await u.tikla('dialog [aria-label="Kapat"]');
   await u.dosyaEkle('ses', gelen('uzun', 900)); await u.projede(p => p.klipler.length === 2, 'uzun'); await u.tikla(/^4Dışa aktar$/); await u.tikla('dialog .yan [value="izler"]'); await bekle(200);
   for (const ara of [120, 200]) { await u.js('__o = __o.filter(o => o.t !== "aktar"); true'); await cift(/^Ayır$/, ara); const o = await u.kadar('__o.find(o => o.t === "aktar" && o.bitti)', 60000); denet(`Ayır’a çift tıklayınca iptal olmaz (${ara} ms)`, !!o.klasorAdi, JSON.stringify(o).slice(0, 120)); await bekle(150); }
-  await u.js('__o = __o.filter(o => o.t !== "aktar"); true'); await u.tikla(/^Ayır$/); await bekle(650); await u.tikla(/^Vazgeç$/, 1000).catch(() => {}); const o = await u.kadar('__o.find(o => o.t === "aktar" && o.bitti)', 60000); await bekle(200); await resim('0-vazgecildi');
+  await u.js('__o = __o.filter(o => o.t !== "aktar"); true'); await u.tikla(/^Ayır$/); await u.tikla(/^Vazgeç$/, 1000).catch(() => {}); const o = await u.kadar('__o.find(o => o.t === "aktar" && o.bitti)', 60000); await bekle(200); await resim('0-vazgecildi');
   denet('bilerek vazgeçince söylenir', o.vazgecildi === true && /Vazgeçildi, dosya oluşmadı/.test(await yazi('.sonuc')), `${JSON.stringify(o).slice(0, 80)} ${await yazi('.sonuc')}`); denet('konsol temiz', !u.konsol.length, u.konsol.join('\n'));
 }
 

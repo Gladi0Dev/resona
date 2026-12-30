@@ -416,10 +416,7 @@ export const surucuPaneli = (): Promise<unknown> => cagir(kopru().surucuPaneli()
 export const aygitYenile = (): Promise<unknown> => cagir(kopru().aygitYenile(), 'aygit');
 export const sesAciliyor = (s: SesDurumu | null): boolean => !s || s.girisAciliyor || s.cikisAciliyor;
 
-const CIFT_TIK_MS = 600;
-let aktarBasiMs = 0;
 async function aktarmayaBasla(is: () => Promise<Sonuc>): Promise<void> {
-  aktarBasiMs = simdiMs();
   if (al().caliyor) dur();
   karsiKapat();
   koy({ aktar: { calisiyor: true, oran: 0, sira: null, sonuc: null } });
@@ -430,7 +427,7 @@ export const wavAl = (bit: 16 | 24 | 32, youtube = false): Promise<void> => akta
 export const videoAl = (youtube = false): Promise<void> => aktarmayaBasla(() => kopru().videoAktar(youtube));
 export const izleriAl = (ayar: AyirAyari): Promise<void> => aktarmayaBasla(() => kopru().izleriAyir(ayar));
 export const sesxAl = (): Promise<void> => aktarmayaBasla(() => kopru().sesxAktar());
-export const aktarVazgec = (): void => { if (simdiMs() - aktarBasiMs >= CIFT_TIK_MS) void cagir(kopru().aktarVazgec()); };
+export const aktarVazgec = (): void => { void cagir(kopru().aktarVazgec()); };
 
 export const aktarAc = (tur: AktarTuru | null = null): void => { void taslagiYaz(); koy({ aktarAcik: true, aktarTuru: tur }); };
 export const aktarSonucuSil = (): void => koy(s => ({ aktar: { ...s.aktar, sonuc: null } }));

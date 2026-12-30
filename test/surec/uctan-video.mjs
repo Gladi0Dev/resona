@@ -84,7 +84,7 @@ try {
     await u.tikla(/^Videoyu al$/); const o = await u.kadar(`__o.filter(o => o.t === "aktar" && (o.oran >= ${esik} || o.bitti)).at(-1)?.oran`, 60000);
     const t = Date.now(); await u.js('[...document.querySelectorAll("dialog footer button")].find(b => b.textContent === "Vazgeç")?.click(); true'); await u.kadar('__o.some(o => o.t === "aktar" && o.bitti)'); const son = await u.js('__o.find(o => o.t === "aktar" && o.bitti)');
     await bekle(150);
-    denet(`vazgeç (${ne}): dosya ve kalıntı yok`, son.vazgecildi === true && !fs.existsSync(y('vazgec.mp4')) && !kalinti().length && await u.js('!document.querySelector(".sonuc") && !document.querySelector(".cubukI[role]")'), `yüzde ${Math.round(o * 100)}, ${Date.now() - t} ms`);
+    denet(`vazgeç (${ne}): dosya ve kalıntı yok`, son.vazgecildi === true && !fs.existsSync(y('vazgec.mp4')) && !kalinti().length && await u.js('document.querySelector(".sonuc")?.textContent === "Vazgeçildi, dosya oluşmadı." && !document.querySelector(".cubukI[role]")'), `yüzde ${Math.round(o * 100)}, ${Date.now() - t} ms`);
   }
   await resim('v3-96');
   const c2 = y('yuksek.mp4'), s6 = await al(c2), r2 = ses(c2, wavOku(buyuk.wav).v, [1.5, 898.5]);

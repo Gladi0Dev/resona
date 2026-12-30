@@ -70,7 +70,7 @@ export function Aktar() {
         : tur === 'izler' ? <><span className="es s2 k kirp" title={iz.yer}>Yer: {iz.yer}, yeni klasör</span><button className="dg duz cizgili" onClick={iz.yerSec}>Değiştir</button></>
         : tur === 'sesx' ? <span className="es s2 k">Projenin içindeki Audition klasörüne yazılır.</span>
         : <span className="es s2 k">Yeri bir sonraki pencerede seçersin.</span>}
-      {calisiyor ? <button className="dg" onClick={aktarVazgec}>Vazgeç</button> : <button className="dg asil" disabled={bos || (tur === 'izler' && !iz.ayar.izler.length)} onClick={al}>{DUGME[tur]}</button>}
+      {calisiyor ? <button className="dg" onClick={e => { if (e.detail < 2) aktarVazgec(); }}>Vazgeç</button> : <button className="dg asil" disabled={bos || (tur === 'izler' && !iz.ayar.izler.length)} onClick={al}>{DUGME[tur]}</button>}
     </footer>
   </dialog>;
 }
