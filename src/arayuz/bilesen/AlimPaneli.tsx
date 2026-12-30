@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Alim, Proje, Replik } from '../../ortak/proje.ts';
 import { alimBagla, alimKonumu, alimSec, metinsizMi, sahipsizAlimlar } from '../../cekirdek/islemler.ts';
-import { alimDinle, islemUygula, kayitDugmesi, kayitta, proje, projesi, replikSec, useArayuz } from '../durum.ts';
+import { alimDinle, duzenlemeAc, ekranKoy, islemUygula, kayitDugmesi, kayitta, proje, projesi, replikSec, useArayuz } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { panelRepligi } from '../mantik/dongu.ts';
 import { alimlari, karakteri, kullanilan, repligiCalan, replikAdi } from '../mantik/replik.ts';
@@ -73,7 +73,7 @@ export function AlimPaneli() {
     <div className="liste">{l.length === 0 ? <p className="not buyuk">Bu replik daha kaydedilmedi. Alttaki kırmızı Kayıt düğmesine bas.</p>
       : <ul>{l.map((a, i) => <Satir key={a.id} p={p} r={r} a={a} no={i + 1} kullaniliyor={a.id === kul} renk={renk} />).reverse()}
         {l.length > 1 && <li className="not">Dinle, en beğendiğinde “Kullan”a bas.</li>}
-        {son && <li className="not"><button className="dg kck" disabled={kapali} onClick={() => replikSec(r)}>Bu kaydı seç, metin yaz</button></li>}</ul>}
+        {son && <li className="not"><button className="dg kck" disabled={kapali} onClick={() => { replikSec(r); ekranKoy('kayit'); duzenlemeAc(r); }}>Bu kaydı seç, metin yaz</button></li>}</ul>}
       <Sahipsizler p={p} r={son ? null : r} /></div>
   </Panel>;
 }

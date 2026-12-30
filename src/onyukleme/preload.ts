@@ -16,6 +16,7 @@ const api: KopruApi = {
   projeAc: (kimlik: string | null) => c('projeAc', kimlik),
   istenenProje: () => c('istenenProje'),
   projeKapat: () => c('projeKapat'),
+  kapanisHazir: () => c('kapanisHazir'),
   surum: () => c('surum'),
   kaynakAc: (ne: 'kod' | 'lisans') => c('kaynakAc', ne),
   uygula: (islem: Islem) => c('uygula', islem),

@@ -122,6 +122,7 @@ export function sahteKopru(): KopruApi {
     },
     istenenProje: async () => tamam, surum: async () => '0.0.0', kaynakAc: async () => tamam,
     projeKapat: async () => { durdur(); proje = null; geri = []; ileri = []; bildir(); return tamam; },
+    kapanisHazir: async () => tamam,
     uygula: async i => { await bekle(15); return isle(i); },
     geriAl: async () => { const i = geri.pop(); if (i && proje) { proje = uygula(proje, i, 'geri'); ileri.push(i); bildir(); } return tamam; },
     yinele: async () => { const i = ileri.pop(); if (i && proje) { proje = uygula(proje, i, 'ileri'); geri.push(i); bildir(); } return tamam; },

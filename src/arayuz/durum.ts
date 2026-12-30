@@ -9,7 +9,7 @@ import { goster, kis, sigdir, sinirla, type Gorunum } from './mantik/gorunum.ts'
 import { cizilenAralik, donguAraligi, donguBasi, sonrakiHiz, type Aralik } from './mantik/dongu.ts';
 import { anlikKonum, type SaatAni } from './mantik/esleme.ts';
 import { ayarBos, dinlemeYeri, hepsininAyari, izAyari, oyuncuSesleri, seciliSes, sesHali, tamHam } from './mantik/guzel.ts';
-import { alimlari, hedefBul, imlecSiniri, kullanilan, projeUzunlugu, repligiCalan, replikAdi, siradakiEksik, sirali } from './mantik/replik.ts';
+import { alimlari, hedefBul, imlecSiniri, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali } from './mantik/replik.ts';
 import { mikrofonOlu, sessizligiIzle, TAKIP_YOK } from './mantik/seviye.ts';
 import { IZ_BOY } from './mantik/yerlesim.ts';
 
@@ -24,6 +24,7 @@ const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null
 export type BoyAdi = 'sol' | 'sag' | 'giris' | 'metin' | 'serit' | 'sagD' | 'videoD' | 'ozellik' | 'baslik' | 'seritD' | 'sesler' | 'videoG' | 'seritG';
 const BOY_ADLARI: readonly BoyAdi[] = ['sol', 'sag', 'giris', 'metin', 'serit', 'sagD', 'videoD', 'ozellik', 'baslik', 'seritD', 'sesler', 'videoG', 'seritG'];
 
+export interface Taslak { replik: Kimlik; metin: string; kisi: string }
 export type AktarTuru = 'video' | 'wav' | 'izler' | 'sesx';
 interface AktarmaSonucu { tamam: boolean; ileti: string; notlar: string[]; klasor: boolean; lufs?: number | null; tepeDb?: number | null }
 export interface GuzelIsi { no: number; is: Kimlik | null; ad: string; klipler: ReadonlySet<Kimlik>; oran: number; vazgeciliyor: boolean }
@@ -33,7 +34,7 @@ interface ArayuzDurumu {
   durum: Durum | null; onizleme: Proje | null; ses: SesDurumu | null; son: ProjeOzeti[] | null;
   mesgul: string | null;
   ekran: Ekran; aktarAcik: boolean; aktarTuru: AktarTuru | null; noktaAcik: boolean; hakkindaAcik: boolean; aktar: { calisiyor: boolean; oran: number; sira: [number, number] | null; sonuc: AktarmaSonucu | null };
-  replik: Kimlik | null; karakter: Kimlik | null; secili: ReadonlySet<Kimlik>; arac: 'sec' | 'kes';
+  replik: Kimlik | null; duzenlenen: Taslak | null; karakter: Kimlik | null; secili: ReadonlySet<Kimlik>; arac: 'sec' | 'kes';
   imlec: number; caliyor: boolean; dinlenen: Kimlik | null;
   hiz: number; dongu: { acik: boolean; cizilen: Aralik | null }; prova: { kalanSn: number; replik: Kimlik | null; bas: number } | null;
   kayit: SurenKayit;
@@ -67,7 +68,7 @@ function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
 
 export const useArayuz = create<ArayuzDurumu>(() => ({
   durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null },
-  replik: null, karakter: null, secili: new Set(), arac: 'sec', imlec: 0, caliyor: false, dinlenen: null,
+  replik: null, duzenlenen: null, karakter: null, secili: new Set(), arac: 'sec', imlec: 0, caliyor: false, dinlenen: null,
   hiz: 1, dongu: { acik: false, cizilen: null }, prova: null,
   kayit: KAYIT_YOK, kayitIz: null, sonKayit: null, seciliIz: null, gorunum: { bas: 0, sik: 480 }, en: 1000, izBoy: IZ_BOY_VARSAYILAN, dikey: 0, seritGorunum: null, acikAlimlar: null, boylar: {}, izBoylari: {},
   altyazi: true, geriSayim: 3, bip: true, suruklerkenSes: true, paneller: VARSAYILAN_PANEL, uyarilar: [],
@@ -149,11 +150,13 @@ export const projeAc = (kimlik: string | null): Promise<void> => mesgulken('Proj
 async function istenenProjeyiAc(): Promise<void> {
   const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };
   if (kayitta() || al().mesgul) return ac();
+  if (!(await taslagiYaz())) return;
   surukIptal(); dur();
   await mesgulken('Proje açılıyor', ac);
 }
 export async function projeKapat(): Promise<void> {
   if (kayitta()) return void uyar('bilgi', 'Önce kaydı durdur.');
+  if (!(await taslagiYaz())) return;
   surukIptal(); dur();
   await cagir(kopru().projeKapat());
 }
@@ -164,10 +167,12 @@ export async function dosyalariBirak(dosyalar: File[], yeniIz = false): Promise<
   for (const d of dosyalar) await mesgulken(`${d.name} ekleniyor`, () => cagir(kopru().birakilan(d, yeniIz)));
 }
 export const noktaKoy = async (): Promise<void> => {
+  if (!(await taslagiYaz())) return;
   if (await basardi(kopru().noktaKoy('Elle kaydedildi'))) uyar('bilgi', 'Dönüş noktası kondu. Yaptıkların zaten kendiliğinden kaydediliyor.');
 };
 export async function noktayaDon(kimlik: string, ad: string): Promise<boolean> {
   if (kayitta()) { uyar('bilgi', 'Önce kaydı durdur.'); return false; }
+  if (!(await taslagiYaz())) return false;
   surukIptal(); dur();
   if ((await cagir(kopru().noktayaDon(kimlik))) === undefined) return false;
   uyar('bilgi', `“${ad}” noktasına dönüldü. Geri al ile şimdiki hâle dönebilirsin.`);
@@ -188,6 +193,21 @@ export async function islemUygula(islem: Islem | null): Promise<boolean> {
   const oldu = await basardi(kopru().uygula(islem));
   if (--bekleyen === 0) { if (!oldu || al().durum?.surum !== surum) koy({ onizleme: null }); else temizle = true; }
   return oldu;
+}
+export function duzenlemeAc(r: Replik): void {
+  const p = proje();
+  if (p && !kayitta() && !al().durum?.salt) koy({ duzenlenen: { replik: r.id, metin: r.metin, kisi: karakteri(p, r)?.ad ?? '' } });
+}
+export const taslakKoy = (t: Partial<Taslak>): void => koy(s => s.duzenlenen ? { duzenlenen: { ...s.duzenlenen, ...t } } : {});
+export const duzenlemeBirak = (): void => koy({ duzenlenen: null });
+export async function taslagiYaz(): Promise<boolean> {
+  const t = al().duzenlenen, p = proje(), r = t && p?.replikler.find(x => x.id === t.replik);
+  if (!t) return true;
+  koy({ duzenlenen: null });
+  const i = r && replikYaz(p!, r.id, t.metin, t.kisi);
+  if (!i || await islemUygula(i)) return true;
+  if (al().duzenlenen === null && proje()?.replikler.some(x => x.id === t.replik) && !kayitta()) koy({ ekran: 'kayit', replik: t.replik, duzenlenen: t });
+  return false;
 }
 export const geriAl = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.geriAd) await cagir(kopru().geriAl()); };
 export const yinele = async (): Promise<void> => { surukIptal(); if (!kayitta() && al().durum?.yineleAd) await cagir(kopru().yinele()); };
@@ -246,6 +266,7 @@ export async function sarCal(yon: 1 | -1): Promise<void> {
 }
 export async function provaDugmesi(): Promise<void> {
   surukIptal();
+  void taslagiYaz();
   const p = proje();
   if (!p || kayitta()) return;
   if (al().prova) return dur();
@@ -284,6 +305,7 @@ export function imlecKoy(ornek: number): void {
 }
 export function imleceGit(ornek: number): void {
   if (kayitta()) return;
+  void taslagiYaz();
   if (al().replik !== null) koy({ replik: null });
   imlecSuruk(ornek);
 }
@@ -312,11 +334,11 @@ export function imleciGoster(): void {
 
 export function replikSec(r: Replik, imlecle = true): void {
   if (kayitta()) return;
-  if (al().replik !== r.id) { soruKapat(); if (al().dongu.cizilen) koy({ dongu: { acik: al().dongu.acik, cizilen: null } }); }
+  if (al().replik !== r.id) { void taslagiYaz(); soruKapat(); if (al().dongu.cizilen) koy({ dongu: { acik: al().dongu.acik, cizilen: null } }); }
   koy({ replik: r.id });
   if (imlecle) { if (al().caliyor) dur(); imlecKoy(r.giris); imleciGoster(); }
 }
-export const secimiKaldir = (): void => { if (!kayitta()) koy({ replik: null, secili: new Set(), seciliIz: null }); };
+export const secimiKaldir = (): void => { if (kayitta()) return; void taslagiYaz(); koy({ replik: null, secili: new Set(), seciliIz: null }); };
 export function karakterSec(karakter: Kimlik | null): void {
   const p = proje();
   if (!p || kayitta()) return;
@@ -345,9 +367,10 @@ let oncekiAlimlar: ReadonlySet<Kimlik> = new Set(), oncekiAlim: Kimlik | null = 
 export const izinKaydi = (iz: Kimlik): void => { if (!kayitta()) koy(s => ({ kayitIz: s.kayitIz === iz ? null : iz })); };
 export async function kayitDugmesi({ imlecten = false, replik }: { imlecten?: boolean; replik?: Kimlik } = {}): Promise<void> {
   surukIptal();
-  const p = proje();
   if (kayitta()) return kaydiDurdur();
-  if (!p) return;
+  if (al().duzenlenen && !(await taslagiYaz())) return;
+  const p = proje();
+  if (!p || kayitta()) return;
   if (al().durum?.salt) return uyar('uyari', 'Bu proje salt okunur açıldı, kayıt yapılamaz.');
   if (al().mesgul) return uyar('bilgi', 'Dosya ekleniyor. Bitince kaydedebilirsin.');
   const ses = al().ses;
@@ -400,7 +423,7 @@ export const izleriAl = (ayar: AyirAyari): Promise<void> => aktarmayaBasla(() =>
 export const sesxAl = (): Promise<void> => aktarmayaBasla(() => kopru().sesxAktar());
 export const aktarVazgec = (): void => void cagir(kopru().aktarVazgec());
 
-export const aktarAc = (tur: AktarTuru | null = null): void => koy({ aktarAcik: true, aktarTuru: tur });
+export const aktarAc = (tur: AktarTuru | null = null): void => { void taslagiYaz(); koy({ aktarAcik: true, aktarTuru: tur }); };
 export const aktarSonucuSil = (): void => koy(s => ({ aktar: { ...s.aktar, sonuc: null } }));
 function aktarmaSonucu(o: Extract<KopruOlay, { t: 'aktar' }>): AktarmaSonucu | null {
   if (!o.bitti || o.vazgecildi) return null;
@@ -436,6 +459,7 @@ export function olayIsle(o: KopruOlay): void {
       return;
     }
     case 'projeIstendi': return void istenenProjeyiAc();
+    case 'kapaniyor': return void taslagiYaz().then(() => kopru().kapanisHazir()).catch(h => console.error(h));
     case 'uyari':
       if (kayitta() && o.ileti.startsWith('Mikrofon bağlantısı koptu')) return;
       return uyar(o.duzey, o.ileti, o.oneri === 'kayitlariTasi' ? { ad: 'Kayıtları da taşı', ipucu: 'Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir', yap: () => {
@@ -444,7 +468,7 @@ export function olayIsle(o: KopruOlay): void {
       } } : undefined, o.konu);
   }
 }
-const IZSIZ = { kayitIz: null, sonKayit: null, seciliIz: null, seritGorunum: null, acikAlimlar: null, guzelIz: null, guzelIsi: null, guzelNotlar: null, karsi: null, oneri: null } as const;
+const IZSIZ = { duzenlenen: null, kayitIz: null, sonKayit: null, seciliIz: null, seritGorunum: null, acikAlimlar: null, guzelIz: null, guzelIsi: null, guzelNotlar: null, karsi: null, oneri: null } as const;
 const metinliVar = (l: readonly Replik[]): boolean => l.some(r => !metinsizMi(r));
 function durumIsle(d: Durum): void {
   const s = al(), yeni = d.proje, ayni = s.durum?.proje?.id === yeni?.id;
@@ -475,6 +499,7 @@ function durumIsle(d: Durum): void {
       ek.replik = ilk?.id ?? null;
       if (ilk && !s.caliyor && s.imlec === 0) { ek.imlec = ilk.giris; canli.saat = { caliyor: false, konum: ilk.giris, anMs: 0 }; }
     }
+    if (s.duzenlenen !== null && !idler.has(s.duzenlenen.replik)) ek.duzenlenen = null;
     if (s.sonKayit !== null && !idler.has(s.sonKayit)) ek.sonKayit = null;
     if (s.acikAlimlar !== null && !idler.has(s.acikAlimlar)) ek.acikAlimlar = null;
     const izVar = (id: Kimlik | null): Kimlik | null => (yeni.izler.some(z => z.id === id) ? id : null);
@@ -552,6 +577,7 @@ export const odak: { klip: Kimlik | null } = { klip: null };
 export function ekranKoy(ekran: Ekran): void {
   const s = al(), p = proje();
   if (kayitta(s)) return;
+  void taslagiYaz();
   if (ekran === 'duzelt' && s.ekran !== 'duzelt' && p) { const r = p.replikler.find(x => x.id === (s.replik ?? s.sonKayit)); odak.klip = r ? repligiCalan(p, r)?.id ?? null : null; }
   if (ekran === 'guzel' && s.ekran !== 'guzel' && p) {
     const klip = s.ekran === 'duzelt' ? p.klipler.find(k => s.secili.has(k.id))?.iz ?? s.seciliIz : null, r = p.replikler.find(x => x.id === (s.replik ?? s.sonKayit)), iz = klip ?? (r ? repligiCalan(p, r)?.iz : null);
