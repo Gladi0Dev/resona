@@ -33,6 +33,7 @@ const ortam = (ad: string): string | undefined => TASLAK ? process.env[ad] : und
 const UZAKTAN = ['remote-debugging-port', 'remote-debugging-pipe'];
 if (!TASLAK && [...UZAKTAN, 'no-sandbox', 'disable-web-security', 'load-extension', 'inspect', 'inspect-brk', 'gpu-launcher', 'renderer-cmd-prefix', 'utility-cmd-prefix', 'browser-subprocess-path', 'js-flags'].some(a => app.commandLine.hasSwitch(a))) app.exit(1);
 if (UZAKTAN.some(a => app.commandLine.hasSwitch(a))) app.exit(1);
+app.commandLine.appendSwitch('disable-audio-output');
 if (ortam('RESONA_CDP') === '1') app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 if (ortam('RESONA_GIZLI')) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
