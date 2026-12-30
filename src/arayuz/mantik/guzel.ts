@@ -18,7 +18,10 @@ export const DERT_CUMLESI: Record<Dert, string> = {
 };
 export const dertAdi = (d: string): string => DERTLER.find(x => x.kimlik === d)?.ad ?? d;
 
-export const izAyari = (z: Iz): GuzelAyar => guzelAyar(z) ?? GUZEL_VARSAYILAN;
+export function izAyari(p: Proje, z: Iz): GuzelAyar {
+  const a = guzelAyar(z) ?? p.klipler.reduce<GuzelAyar | null>((v, k) => v ?? (k.iz === z.id ? klipGuzeli(k) : null), null);
+  return a ? { dertler: a.dertler, guc: a.guc, duzey: a.duzey } : GUZEL_VARSAYILAN;
+}
 export function dertCevir(a: GuzelAyar, dert: Dert): GuzelAyar {
   if (a.dertler.includes(dert)) return { ...a, dertler: a.dertler.filter(d => d !== dert) };
   const mikrofon = DERTLER.find(d => d.kimlik === dert)?.mikrofon ?? false, dusen = new Set<string>(mikrofon ? DERTLER.filter(d => d.mikrofon).map(d => d.kimlik) : []);
@@ -33,7 +36,7 @@ export function sesler(p: Proje): Iz[] {
   return p.izler.filter(z => z.rol !== 'kilavuz' && !oz.has(z.id) && dolu.has(z.id));
 }
 export const oyuncuSesleri = (p: Proje): Iz[] => sesler(p).filter(z => z.rol === 'diyalog' || z.rol === 'diger');
-export function seciliSes(p: Proje, istenen: Kimlik | null): Iz | null { const l = sesler(p); return l.find(z => z.id === istenen) ?? l[0] ?? null; }
+export function seciliSes(p: Proje, istenen: Kimlik | null): Iz | null { const l = sesler(p); return l.find(z => z.id === istenen) ?? l.find(z => !z.sustur) ?? l[0] ?? null; }
 export function komsuSes(p: Proje, simdiki: Kimlik | null, yon: 1 | -1): Iz | null {
   const l = sesler(p), i = l.findIndex(z => z.id === simdiki);
   return l[Math.min(l.length - 1, Math.max(0, i + yon))] ?? null;
@@ -41,7 +44,7 @@ export function komsuSes(p: Proje, simdiki: Kimlik | null, yon: 1 | -1): Iz | nu
 
 export interface SesHali { klipler: Klip[]; islenmis: Kimlik[]; bekleyen: Kimlik[]; hal: 'ham' | 'hazir' | 'degisti'; neden: 'ayar' | 'yeni' | 'kayip' | null }
 export function sesHali(p: Proje, z: Iz, kayip: readonly Kimlik[] = []): SesHali {
-  const klipler = sesKlipleri(p, z.id), belgeler = new Map(p.belgeler.map(b => [b.id, b])), ayar = izAyari(z), bos = ayarBos(ayar), islenmis: Kimlik[] = [], bekleyen: Kimlik[] = [];
+  const klipler = sesKlipleri(p, z.id), belgeler = new Map(p.belgeler.map(b => [b.id, b])), ayar = izAyari(p, z), bos = ayarBos(ayar), islenmis: Kimlik[] = [], bekleyen: Kimlik[] = [];
   let isaretli = 0, eksik = false, ayarli = false;
   for (const k of klipler) {
     const g = klipGuzeli(k), medya = islenmisBelge(k, belgeler)?.kanallar[0]?.[0]?.medya, yok = !!medya && kayip.includes(medya), var_ = !!medya && !yok;
@@ -55,11 +58,11 @@ export function sesHali(p: Proje, z: Iz, kayip: readonly Kimlik[] = []): SesHali
 }
 export function hamKalan(p: Proje, z: Iz, kayip: readonly Kimlik[] = []): number {
   const h = sesHali(p, z, kayip), islenmis = new Set(h.islenmis), bekleyen = new Set(h.bekleyen);
-  return ayarBos(izAyari(z)) ? 0 : h.klipler.filter(k => !k.sustur && bekleyen.has(k.id) && !islenmis.has(k.id)).length;
+  return ayarBos(izAyari(p, z)) ? 0 : h.klipler.filter(k => !k.sustur && bekleyen.has(k.id) && !islenmis.has(k.id)).length;
 }
 export function isinHami(p: Proje, isteki: ReadonlySet<Kimlik>, kayip: readonly Kimlik[] = []): number {
   const l = p.klipler.filter(k => isteki.has(k.id)), izler = new Set(l.map(k => k.iz)), belgeler = new Set(l.map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null));
-  return p.izler.filter(z => izler.has(z.id)).reduce((n, z) => n + (ayarBos(izAyari(z)) ? sesKlipleri(p, z.id).filter(k => k.kaynak.tur === 'belge' && belgeler.has(k.kaynak.belge) && !k.sustur && !klipGuzeli(k)).length : hamKalan(p, z, kayip)), 0);
+  return p.izler.filter(z => izler.has(z.id)).reduce((n, z) => n + (ayarBos(izAyari(p, z)) ? sesKlipleri(p, z.id).filter(k => k.kaynak.tur === 'belge' && belgeler.has(k.kaynak.belge) && !k.sustur && !klipGuzeli(k)).length : hamKalan(p, z, kayip)), 0);
 }
 const gucsuzMu = (a: GuzelAyar): boolean => a.guc === 0 && a.dertler.length > 0;
 export function sesYazisi(h: SesHali, a: GuzelAyar, canli: boolean): string {
@@ -79,7 +82,7 @@ export function guzelIpucu(h: SesHali, a: GuzelAyar, otekiDuzeysiz: boolean): st
   return bos ? gucsuz ? 'Güç 0, ses ham kalır. Gücü artır.' : 'Yukarıdan bir dert seç.' : gucsuz ? yalnizDuzey : 'Seçtin. Duymak için Uygula’ya bas.';
 }
 export const hepsininAyari = (p: Proje, z: Iz): Islem | null => {
-  const a = izAyari(z), l = oyuncuSesleri(p).filter(x => x.id !== z.id).flatMap(x => izGuzelAyari(p, x.id, a)?.ileri ?? []);
+  const a = izAyari(p, z), l = oyuncuSesleri(p).filter(x => x.id !== z.id).flatMap(x => izGuzelAyari(p, x.id, a)?.ileri ?? []);
   return l.length ? islemKur(p, 'Hepsine uygula', l) : null;
 };
 const acikEfekt = (e: Efekt): boolean => e.acik && e.konum === 'faderOnce';

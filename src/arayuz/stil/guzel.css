@@ -46,7 +46,7 @@ p.oneriS{min-height:0}
 .onceS button:first-child{border-radius:8px 0 0 8px}.onceS button:last-child{border-radius:0 8px 8px 0;box-shadow:-1px 0 var(--kenar)}
 .onceS button:hover:not(:disabled){background:var(--uzeri)}.onceS button[aria-pressed=true]{background:var(--vurgu)!important;color:#17181A}.onceS button:disabled{color:var(--metin3)}.onceS button:disabled .ik{opacity:.5}
 .ipucu{flex:1;min-width:0;color:var(--metin2);font-size:13px;line-height:18px;max-height:36px;overflow:hidden}
-.islemS{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 8px}
+.islemY{display:flex;gap:5px;white-space:nowrap}.islemS{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 8px}
 
 .ayr{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--cizgi);padding-top:6px}
 .ayrA{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 4px;text-align:left;min-width:0}.ayrA b{font-weight:600}.ayrA span{color:var(--metin2);font-size:13px}.ayrA:hover{background:var(--yuksek)}

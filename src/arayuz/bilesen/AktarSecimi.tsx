@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import type { Kimlik, Proje } from '../../ortak/proje.ts';
-import { guzeleGit, kayipSesler, useArayuz, type AktarTuru } from '../durum.ts';
+import { kayitlariTasi, yerindeKalanlar } from '../../cekirdek/islemler.ts';
+import { guzeleGit, islemUygula, kayipSesler, useArayuz, type AktarTuru } from '../durum.ts';
 import { hamKalan, sesler } from '../mantik/guzel.ts';
 import { etkinVideo } from '../mantik/replik.ts';
 import { oranYaz, sayiYaz } from '../mantik/yazim.ts';
@@ -14,6 +16,11 @@ export function AktarSecimi({ tur, koy, videoVar, kapali }: { tur: AktarTuru; ko
 export function HamKalanlar({ p, izler, kapali }: { p: Proje; izler: ReadonlySet<Kimlik> | null; kapali: boolean }) {
   const kayip = useArayuz(kayipSesler), l = sesler(p).filter(z => izler ? izler.has(z.id) : !z.sustur && z.kazanc !== '-inf').flatMap(z => { const n = hamKalan(p, z, kayip); return n ? [{ z, n }] : []; });
   return l.map(({ z, n }) => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” sesinde {n} kayıt güzelleştirilmedi, ham çıkar.</span><button className="dg kck" disabled={kapali} onClick={() => guzeleGit(z.id)}>Sesi güzelleştir</button></li>);
+}
+
+export function KayanKayitlar({ p, kapali }: { p: Proje; kapali: boolean }) {
+  const l = useMemo(() => yerindeKalanlar(p), [p]);
+  return l.size > 0 && <li className="uyari"><Simge ad="uyar" /><span>{l.size} kaydın sesi, altyazı değişince eski yerinde kalmış.</span><button className="dg kck" disabled={kapali} title="Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir" onClick={() => void islemUygula(kayitlariTasi(p, l))}>Kayıtları da taşı</button></li>;
 }
 
 export const tasanSes = (p: Proje): number => {

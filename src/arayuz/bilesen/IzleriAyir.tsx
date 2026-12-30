@@ -8,7 +8,7 @@ import { aktarSonucuSil, cagir } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { aktarUzunlugu } from '../mantik/replik.ts';
 import { kisaZaman } from '../mantik/yazim.ts';
-import { HamKalanlar } from './AktarSecimi.tsx';
+import { HamKalanlar, KayanKayitlar } from './AktarSecimi.tsx';
 import { degisken } from './ortak.tsx';
 
 const ANAHTAR = 'resona.ayir';
@@ -43,9 +43,9 @@ export function IzleriAyir({ p, s, kapali }: { p: Proje; s: IzSecimi; kapali: bo
     <label className="satirS"><span>Dosya türü</span><select disabled={kapali} value={bit} onChange={e => s.sec({ bit: Number(e.target.value) as Bit })}><option value={24}>24 bit</option><option value={32}>32 bit float</option></select>{!islenmis && bit === 24 && <span className="s2 k">Kayıtla birebir aynı kalması için 32 bit seç.</span>}</label>
     <fieldset className="izSec" disabled={kapali}><legend>İzler</legend>
       <label className="hepsiS"><input type="checkbox" checked={n === toplam && n > 0} ref={e => { if (e) e.indeterminate = n > 0 && n < toplam; }} onChange={s.hepsi} /><b>Hepsi</b><span>{n} / {toplam}</span></label>
-      <ul>{s.izler.map(({ iz, klip, sustu }) => <li key={iz.id}><label><input type="checkbox" checked={secili.has(iz.id)} onChange={() => s.isaretle(iz.id)} /><i style={degisken({ '--renk': iz.renk })} /><b className="kirp">{iz.ad}</b><span>{[oz.has(iz.id) && iz.ad !== 'Özgün ses' && 'özgün ses', klip === 0 ? 'boş' : sustu && 'susturulmuş'].filter(Boolean).join(', ')}</span></label></li>)}</ul>
+      <ul>{s.izler.map(({ iz, klip, sustu }) => <li key={iz.id}><label><input type="checkbox" checked={secili.has(iz.id)} onChange={() => s.isaretle(iz.id)} /><i style={degisken({ '--renk': iz.renk })} /><b className="kirp" title={iz.ad}>{iz.ad}</b><span>{[oz.has(iz.id) && iz.ad !== 'Özgün ses' && 'özgün ses', klip === 0 ? 'boş' : sustu && 'susturulmuş'].filter(Boolean).join(', ')}</span></label></li>)}</ul>
     </fieldset>
-    {islenmis && <ul className="denetim"><HamKalanlar p={p} izler={secili} kapali={kapali} /></ul>}
+    <ul className="denetim"><KayanKayitlar p={p} kapali={kapali} />{islenmis && <HamKalanlar p={p} izler={secili} kapali={kapali} />}</ul>
     {p.izler.some(z => z.solo) && <p className="s2 k">Solo burada sayılmaz, işaretli izlerin hepsi yazılır.</p>}
   </>;
 }

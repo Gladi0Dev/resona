@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { donusecekVideo, donusturIletisi, projeDosyasiMi } from '../../cekirdek/yol.ts';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
-import { projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { dosyaUyarisiSil, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
 import { dosyadanAd, kisaYol, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
 
@@ -16,10 +16,11 @@ export function Acilis({ ustu }: { ustu: boolean }) {
   const birak = (e: DragEvent): void => {
     const l = [...e.dataTransfer?.files ?? []], proje = l.find(f => projeDosyasiMi(f.name)), d = l.find(f => VIDEO.test(f.name)), oteki = l.find(f => donusecekVideo(f.name));
     if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
+    dosyaUyarisiSil();
     if (proje) void projeBirak(proje);
     else if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
-    else if (oteki) uyar('uyari', donusturIletisi(oteki.name));
-    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.');
+    else if (oteki) uyar('uyari', donusturIletisi(oteki.name), undefined, 'dosya');
+    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.', undefined, 'dosya');
   };
   const birakR = useRef(birak);
   useEffect(() => { birakR.current = birak; });

@@ -61,7 +61,7 @@ export class Oturum {
   get bosKuruldu(): boolean { return this.kuruldu && !this.kapandi && !this.ekleniyor && this.depo.surum === 0 && this.depo.diskte && !this.depo.noktalar().length; }
   get proje(): Proje { return this.depo.proje; }
   get klasor(): string { return this.depo.klasor; }
-  uyar(duzey: 'bilgi' | 'uyari' | 'hata', ileti: string, oneri?: 'kayitlariTasi'): void { this.a.yay({ t: 'uyari', duzey, ileti, ...(oneri ? { oneri } : {}) }); }
+  uyar(duzey: 'bilgi' | 'uyari' | 'hata', ileti: string, ek: { oneri?: 'kayitlariTasi'; konu?: 'altyazi' } = {}): void { this.a.yay({ t: 'uyari', duzey, ileti, ...ek }); }
   yazilabilir(): void { if (this.depo.salt !== null) throw new KullaniciHatasi('salt', this.depo.salt); if (this.kapandi) throw new KullaniciHatasi('kapali', 'Proje kapandı.'); }
 
   private kayipSes(): Kimlik[] {
@@ -147,9 +147,9 @@ export class Oturum {
     if (!satirlar.length) throw new KullaniciHatasi('srt', 'Bu altyazıda okunabilen satır yok. Dosya SRT olmalı.');
     const id = randomUUID(), goreli = `medya/altyazi/${id}.srt`, k = await kopyala(yol, path.join(this.klasor, goreli));
     await muhurle(path.join(this.klasor, goreli));
-    const { islem: i, atlanan, eklenen, kalanKayit, ezilen, ileti } = srtBirlestir(this.proje, satirlar, { id, ad: tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'altyazi' });
+    const { islem: i, atlanan, eklenen, kalanKayit, ezilen, disSes, ileti } = srtBirlestir(this.proje, satirlar, { id, ad: tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'altyazi' });
     if (i && this.proje.replikler.length) this.otoNokta('Altyazı eklemeden önce');
-    const soyle = (): void => kalanKayit ? this.uyar('uyari', ileti, 'kayitlariTasi') : this.uyar(ezilen ? 'uyari' : 'bilgi', ileti);
+    const soyle = (): void => kalanKayit ? this.uyar('uyari', ileti, { oneri: 'kayitlariTasi' }) : this.uyar(ezilen || disSes ? 'uyari' : 'bilgi', ileti, { konu: 'altyazi' });
     if (!i) {
       await this.sil(path.join(this.klasor, goreli));
       if (!atlanan) throw new KullaniciHatasi('srt', 'Replikler eklenemedi. Altyazı çok uzun olabilir.');

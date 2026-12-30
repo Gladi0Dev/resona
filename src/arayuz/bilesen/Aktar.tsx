@@ -7,7 +7,7 @@ import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
 import { aktarUzunlugu, eksikler, eksikReplikler, etkinVideo, ilerleme, OLCU_SUTUN, sesPayi, videoKaymasi, type SesYeri } from '../mantik/replik.ts';
 import { kisaZaman, oranYaz, sayiYaz } from '../mantik/yazim.ts';
-import { AktarSecimi, HamKalanlar, VideoDenetimi } from './AktarSecimi.tsx';
+import { AktarSecimi, HamKalanlar, KayanKayitlar, VideoDenetimi } from './AktarSecimi.tsx';
 import { IzleriAyir, useIzSecimi } from './IzleriAyir.tsx';
 import { Anahtar, degisken, Simge } from './ortak.tsx';
 import '../stil/guzel.css';
@@ -37,13 +37,15 @@ function useEksikler(p: Proje): { sessiz: number; sesli: number } {
 function MiksDenetimi({ p, video, kapali }: { p: Proje; video: boolean; kapali: boolean }) {
   const { tamam, toplam } = ilerleme(p.replikler), eksik = useEksikler(p), solo = p.izler.filter(z => z.solo);
   const kayan = videoKaymasi(p), calan = new Set(p.klipler.map(k => k.iz)), oz = ozgunSes(p), sessiz = p.izler.filter(z => z.rol !== 'kilavuz' && !oz?.izler.includes(z) && calan.has(z.id) && (z.sustur || z.kazanc === '-inf'));
+  const ozDuyulur = !!oz?.acik && (!solo.length || oz.klipler.some(k => solo.some(z => z.id === k.iz)));
   return <ul className="denetim">
     {toplam > 0 && tamam === toplam && <li className="iyi"><Simge ad="tik" />Bütün replikler kaydedildi.</li>}
     {eksik.sessiz > 0 && <li className="uyari"><Simge ad="uyar" />{eksik.sessiz} replik kaydedilmedi. O yerler sessiz kalır.</li>}
     {eksik.sesli > 0 && <li className="uyari"><Simge ad="uyar" />{eksik.sesli} replik kaydedilmedi. {eksik.sesli === 1 ? 'Yerinde' : 'Yerlerinde'} başka ses var, dinleyip denetle.</li>}
-    {oz?.acik && <li className="uyari"><Simge ad="uyar" /><span>Özgün ses açık, dosyada o da duyulur.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(ozgunDegistir(p, { sustur: true }, 'Özgün sesi sustur'))}>Sustur</button></li>}
-    {oz?.acik && kayan.map(({ klip: k, fark }) => <li key={k.id} className="uyari"><Simge ad="uyar" /><span>Özgün ses videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Yerine koy</button></li>)}
+    {ozDuyulur && <li className="uyari"><Simge ad="uyar" /><span>Özgün ses açık, dosyada o da duyulur.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(ozgunDegistir(p, { sustur: true }, 'Özgün sesi sustur'))}>Sustur</button></li>}
+    {ozDuyulur && kayan.map(({ klip: k, fark }) => <li key={k.id} className="uyari"><Simge ad="uyar" /><span>Özgün ses videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Yerine koy</button></li>)}
     {sessiz.map(z => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” izi {z.sustur ? 'susturulmuş' : 'sonuna kadar kısılmış'}, dosyada duyulmaz.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(izDegistir(p, z.id, z.sustur ? { sustur: false } : { kazanc: 0 }, 'İzin sesini aç'))}>Aç</button></li>)}
+    <KayanKayitlar p={p} kapali={kapali} />
     <HamKalanlar p={p} izler={null} kapali={kapali} />
     {solo.length > 0 && <li className="uyari"><Simge ad="uyar" />Solo açık: yalnız {solo.map(z => z.ad).join(', ')} duyulur.</li>}
     {video && <VideoDenetimi p={p} />}

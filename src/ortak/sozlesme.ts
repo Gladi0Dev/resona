@@ -146,7 +146,7 @@ export type KopruOlay =
   | ({ t: 'efektler' } & EfektListesi)
   | { t: 'guzel'; is: Kimlik; klipler: Kimlik[]; oran: number; bitti: boolean; vazgecildi?: true; ileti?: string; notlar?: string[] }
   | { t: 'projeIstendi' } | { t: 'kapaniyor' }
-  | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit' | 'kayit'; oneri?: 'kayitlariTasi' };
+  | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit' | 'kayit' | 'altyazi'; oneri?: 'kayitlariTasi' };
 
 export type Sonuc<T = null> = { tamam: true; deger: T } | { tamam: false; kod: string; ileti: string };
 export interface DonusNoktasi { ad: string; zaman: string; kimlik: string; oto: boolean }

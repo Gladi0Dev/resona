@@ -52,7 +52,7 @@ describe('ses hâli', () => {
   });
   it('yeni kayıt, kayıp dosya ve değişen ayar ayrı söylenir', () => {
     let p = kur(1);
-    const id = g.sesler(p)[0]!.id, iz = () => p.izler.find(z => z.id === id)!, yazi = (kayip: string[] = []) => { const h = g.sesHali(p, iz(), kayip); return [h.neden, g.sesYazisi(h, g.izAyari(iz()), false), g.guzelIpucu(h, g.izAyari(iz()), false)]; };
+    const id = g.sesler(p)[0]!.id, iz = () => p.izler.find(z => z.id === id)!, yazi = (kayip: string[] = []) => { const h = g.sesHali(p, iz(), kayip); return [h.neden, g.sesYazisi(h, g.izAyari(p, iz()), false), g.guzelIpucu(h, g.izAyari(p, iz()), false)]; };
     p = uygula(p, izGuzelAyari(p, id, AYAR)!, 'ileri'); expect([yazi()[1], g.hamKalan(p, iz())]).toEqual(['Ham ses, ayar uygulanmadı', 1]); p = isle(p, id, AYAR);
     expect([g.sesHali(p, iz()).neden, g.hamKalan(p, iz())]).toEqual([null, 0]);
     const m = p.medya.find(x => x.tur === 'islenmis')!.id, h = g.sesHali(p, iz(), [m]);
@@ -68,6 +68,17 @@ describe('ses hâli', () => {
     const isli = (l: string[]) => ({ ...p, klipler: p.klipler.map(x => l.includes(x.id) ? { ...x, ekler: { 'resona.guzellestir': { ...AYAR, belge: null } } } : x) }) as unknown as typeof p;
     expect(g.isinHami(isli([k]), new Set([k]))).toBe(1); expect(g.isinHami(isli([k, b]), new Set([k]))).toBe(0);
   });
+  it('işlenmiş ses ayarsız ize geçince ayarı da gelir; seçim elle kaldırılınca ham denir', () => {
+    let p = kur(1); const id = g.sesler(p)[0]!.id; p = isle(uygula(p, izGuzelAyari(p, id, AYAR)!, 'ileri'), id, AYAR);
+    p = uygula(p, klipTasiYeniIze(p, [p.klipler[0]!.id], 0)!, 'ileri'); const iz = () => p.izler.find(z => z.id === p.klipler[0]!.iz)!; expect(iz().id).not.toBe(id);
+    expect(g.izAyari(p, iz())).toEqual(AYAR); expect(g.sesHali(p, iz())).toMatchObject({ hal: 'hazir', bekleyen: [] });
+    p = uygula(p, izGuzelAyari(p, iz().id, { ...AYAR, dertler: [] })!, 'ileri'); expect(g.sesHali(p, iz())).toMatchObject({ hal: 'degisti', neden: 'ayar' });
+  });
+  it('susturulmuş ses kendiliğinden seçilmez, istenirse seçilir', () => {
+    const p = kur(), [a, b] = g.sesler(p), q = { ...p, izler: p.izler.map(z => z.id === a!.id ? { ...z, sustur: true } : z) };
+    expect([g.seciliSes(p, null)!.id, g.seciliSes(q, null)!.id, g.seciliSes(q, a!.id)!.id]).toEqual([a!.id, b!.id, a!.id]);
+    expect(g.seciliSes({ ...q, izler: q.izler.map(z => ({ ...z, sustur: true })) }, null)!.id).toBe(a!.id);
+  });
   it('güç 0 yazıları ve düzey ipucu', () => {
     const p = kur(1), h = g.sesHali(p, g.sesler(p)[0]!), S = { ...AYAR, guc: 0 }, y = (hal: 'ham' | 'hazir' | 'degisti', a: GuzelAyar, oteki = false) => g.guzelIpucu({ ...h, hal, neden: hal === 'degisti' ? 'ayar' : null }, a, oteki);
     for (const hal of ['ham', 'degisti'] as const) { expect(y(hal, S)).toMatch(/^Güç 0/); expect(y(hal, { ...S, duzey: true })).toMatch(/^Güç 0, yalnız düzey/); }
@@ -81,7 +92,7 @@ describe('ses hâli', () => {
     expect(g.oyuncuSesleri(p)).toHaveLength(2);
     p = uygula(p, izGuzelAyari(p, z.id, AYAR)!, 'ileri');
     p = uygula(p, g.hepsininAyari(p, p.izler.find(x => x.id === z.id)!)!, 'ileri');
-    expect(g.sesler(p).map(x => g.izAyari(x).dertler.length)).toEqual([2, 2, 0]);
+    expect(g.sesler(p).map(x => g.izAyari(p, x).dertler.length)).toEqual([2, 2, 0]);
     expect(g.hepsininAyari(p, p.izler.find(x => x.id === z.id)!)).toBeNull();
   });
   it('ham hâline dön tek işlemdir, geri alınır, kaynak değişmez', () => {

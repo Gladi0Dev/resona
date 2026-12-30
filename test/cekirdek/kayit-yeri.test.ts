@@ -216,3 +216,18 @@ test('Y11: özgün ses kayıtların izine taşınınca yalnız kendi klibi susar
   for (const q of [s, d]) { expect(q.izler).toEqual(p.izler); expect(klibi(q, a)).toEqual(klibi(p, a)); }
   expect(bul(s).sustur).toBe(true); expect(I.ozgunSes(s)!.acik).toBe(false); expect(bul(d).kazanc).toBe(-6); expect(I.ozgunSes(uygula(s, I.ozgunDegistir(s, { sustur: false }, 'Aç')))!.acik).toBe(true);
 });
+test('kaymış kayıt projeden de bilinir; elle yerine çekilen yeniden taşınmaz', () => {
+  const l = [satir(1, 1, 2, 'bir'), satir(2, 10, 12, 'iki kişi geldi')], kay = l.map(x => ({ ...x, basMs: x.basMs + 600, sonMs: x.sonMs + 600 })); let p = srt(bosProje('x', 48000), ...l); const [r1, r2] = p.replikler.map(r => r.id) as [string, string];
+  p = kaydet(kaydet(p, r1, 0.5, 1), r2, 9.5, 2); expect(I.yerindeKalanlar(p).size).toBe(0);
+  const t = dosyadan(uygula(p, I.srtBirlestir(p, kay).islem)); expect(I.yerindeKalanlar(t).size).toBe(2);
+  const e = uygula(t, I.klipTasi(t, [t.klipler[0]!.id], 0.6 * SN)), s = I.yerindeKalanlar(e); expect([...s]).toEqual([e.alimlar[1]!.id]);
+  const u = uygula(e, I.kayitlariTasi(e, s)); expect(u.klipler.map(k => k.bas / SN)).toEqual([1.1, 10.1]); expect(I.yerindeKalanlar(u).size).toBe(0);
+  const g = { ...t, alimlar: t.alimlar.map(a => ({ ...a, gecikme: 480 })), klipler: t.klipler.map(k => ({ ...k, icerikBas: k.icerikBas + 480 })) }; expect(I.yerindeKalanlar(g).size).toBe(2);
+});
+test('SRT kayınca dışarıdan eklenen ses söylenir; özgün ses, susturulmuş iz ve değişmeyen yer söylenmez', () => {
+  const l = [satir(1, 1, 2, 'bir'), satir(2, 10, 12, 'iki kişi geldi')], kay = (x: SrtSatiri): SrtSatiri => ({ ...x, basMs: x.basMs + 600, sonMs: x.sonMs + 600 }), m = sesMedyasi(20 * SN);
+  let p = srt(bosProje('x', 48000), ...l); expect(I.srtBirlestir(p, l.map(kay)).disSes).toBe(false);
+  p = uygula(p, I.sesEkle(p, m, I.belgeKur(m), '02 Ayşe', 'diger', 0)); expect(I.srtBirlestir(p, l.map(kay))).toMatchObject({ disSes: true, ileti: 'Altyazı: 2 satır güncellendi. Dışarıdan eklediğin sesler yerinde kaldı, dinleyip denetle.' });
+  expect(I.srtBirlestir(p, [satir(1, 1, 2, 'başka bir'), l[1]!]).disSes).toBe(false); expect(I.srtBirlestir(p, l).disSes).toBe(false);
+  const z = p.klipler[0]!.iz; expect(I.srtBirlestir(uygula(p, I.izDegistir(p, z, { sustur: true }, 'x')), l.map(kay)).disSes).toBe(false);
+});

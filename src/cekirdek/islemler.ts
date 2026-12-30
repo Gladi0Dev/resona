@@ -289,7 +289,7 @@ export function replikSil(p: Proje, ids: Kimlik[]): Islem | null {
     ...p.alimlar.flatMap(a => a.replik !== null && giris.has(a.replik) ? alanlar('alimlar', a, { replik: null, ankraj: alimKonumu(p, a) }) : []),
     ...sil('replikler', p.replikler, s)]);
 }
-export interface SrtSonucu { islem: Islem | null; eklenen: number; guncellenen: number; atlanan: number; kalanKayit: number; ezilen: number; ileti: string }
+export interface SrtSonucu { islem: Islem | null; eklenen: number; guncellenen: number; atlanan: number; kalanKayit: number; ezilen: number; disSes: boolean; ileti: string }
 const sozler = (s: string): string[] => katla(s).match(/[\p{L}\p{N}]+/gu) ?? [];
 function benzer(a: string, b: string): boolean {
   const x = new Set(sozler(a)), y = new Set(sozler(b));
@@ -297,6 +297,7 @@ function benzer(a: string, b: string): boolean {
   for (const s of x) if (y.has(s)) ortak++;
   return ortak > 0 && ortak * 2 >= Math.max(x.size, y.size);
 }
+export const SRT_ISLERI = ['Altyazı ekle', 'Altyazıyı güncelle'] as const;
 export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): SrtSonucu {
   interface Yeni { s: SrtSatiri; giris: Ornek; cikis: Ornek }
   const bosta = new Set(p.replikler), eslesen = new Map<Yeni, Replik>(), yeniler = satirlar.map((s): Yeni => { const giris = msOrnek(s.basMs, p.oran); return { s, giris, cikis: Math.max(giris + 1, msOrnek(s.sonMs, p.oran)) }; });
@@ -364,11 +365,22 @@ export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): S
   });
   const eskiGiris = new Map(p.replikler.map(r => [r.id, r.giris])), yeniGiris = new Map(l.map(r => [r.id, r.giris])), calan = new Set(p.klipler.map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null));
   const n = { eklenen: kalan.length, guncellenen: eslesen.size, atlanan, ezilen, kalanKayit: p.alimlar.filter(a => a.replik !== null && calan.has(a.belge) && yeniGiris.get(a.replik) !== (kayitYeri(a).giris ?? eskiGiris.get(a.replik))).length };
+  const kendi = new Set(p.alimlar.map(a => a.belge)), haric = new Set([...ozgunSes(p)?.klipler ?? [], ...p.klipler.filter(k => k.sustur)].map(k => k.id)), susan = new Set(p.izler.filter(z => z.sustur).map(z => z.id));
+  const dis = p.klipler.filter(k => k.kaynak.tur === 'belge' && !kendi.has(k.kaynak.belge) && !haric.has(k.id) && !susan.has(k.iz)), disSes = dis.length > 0 && [...eslesen].some(([y, r]) => y.giris !== r.giris && dis.some(k => k.bas < r.cikis && k.bas + k.uzunluk > r.giris));
   const parca = [n.eklenen && `${n.eklenen} satır eklendi`, n.guncellenen && `${n.guncellenen} satır güncellendi`, n.atlanan && `${n.atlanan} satır zaten vardı, atlandı`].filter(Boolean).join(', ');
-  const islem = d.length ? kur(p, n.eklenen ? 'Altyazı ekle' : 'Altyazıyı güncelle', [...(altyazi ? [ekle('medya', kaynak!), ekle('altyazilar', altyazi)] : []), ...k.ekler, ...d]) : null;
-  return d.length && !islem ? { islem, eklenen: 0, guncellenen: 0, atlanan, kalanKayit: 0, ezilen: 0, ileti: `Altyazı eklenemedi. Bir projede en çok ${SINIR.replik.toLocaleString('tr')} replik olabilir.` } : { ...n, islem, ileti: [parca && `Altyazı: ${parca}.`, ezilen && `Elle düzelttiğin ${ezilen} satırın yerine altyazıdaki yazıldı.`, n.kalanKayit && `${n.kalanKayit} kaydın sesi eski yerinde kaldı.`].filter(Boolean).join(' ') };
+  const islem = d.length ? kur(p, SRT_ISLERI[n.eklenen ? 0 : 1], [...(altyazi ? [ekle('medya', kaynak!), ekle('altyazilar', altyazi)] : []), ...k.ekler, ...d]) : null;
+  return d.length && !islem ? { islem, eklenen: 0, guncellenen: 0, atlanan, kalanKayit: 0, ezilen: 0, disSes: false, ileti: `Altyazı eklenemedi. Bir projede en çok ${SINIR.replik.toLocaleString('tr')} replik olabilir.` } : { ...n, disSes, islem, ileti: [parca && `Altyazı: ${parca}.`, ezilen && `Elle düzelttiğin ${ezilen} satırın yerine altyazıdaki yazıldı.`, n.kalanKayit && `${n.kalanKayit} kaydın sesi eski yerinde kaldı.`, disSes && 'Dışarıdan eklediğin sesler yerinde kaldı, dinleyip denetle.'].filter(Boolean).join(' ') };
 }
-export function kayitlariTasi(p: Proje): Islem | null {
+export function yerindeKalanlar(p: Proje): Set<Kimlik> {
+  const giris = new Map(p.replikler.map(r => [r.id, r.giris])), klipleri = new Map<Kimlik, Klip[]>();
+  for (const k of p.klipler) if (k.kaynak.tur === 'belge') { const e = klipleri.get(k.kaynak.belge); if (e) e.push(k); else klipleri.set(k.kaynak.belge, [k]); }
+  const belgeler = new Map(p.belgeler.map(b => [b.id, b.oran]));
+  return new Set(p.alimlar.filter(a => {
+    const simdi = a.replik === null ? undefined : giris.get(a.replik), eski = kayitYeri(a).giris, l = klipleri.get(a.belge) ?? [];
+    return simdi !== undefined && eski !== null && eski !== simdi && l.length > 0 && l.every(k => k.kilit === 'yok' && k.bas - k.icerikBas + Math.round(((a.dosyaBas + a.gecikme) * p.oran) / (belgeler.get(a.belge) ?? p.oran)) === a.ankraj + simdi);
+  }).map(a => a.id));
+}
+export function kayitlariTasi(p: Proje, yalniz?: ReadonlySet<Kimlik>): Islem | null {
   const replikler = new Map(p.replikler.map(r => [r.id, r])), klipleri = new Map<Kimlik, Klip[]>(), comp = new Map<Kimlik, number>(), d: Degisiklik[] = [];
   for (const k of p.klipler) if (k.kaynak.tur === 'belge') { const e = klipleri.get(k.kaynak.belge); if (e) e.push(k); else klipleri.set(k.kaynak.belge, [k]); }
   const kaydir = (k: Klip, fark: Ornek): Klip | null => {
@@ -379,7 +391,7 @@ export function kayitlariTasi(p: Proje): Islem | null {
   };
   for (const a of p.alimlar) {
     const r = a.replik === null ? undefined : replikler.get(a.replik), { giris, iz } = kayitYeri(a), fark = r && giris !== null ? r.giris - giris : 0, l = klipleri.get(a.belge) ?? [];
-    if (!r || !fark || l.some(k => k.kilit !== 'yok')) continue;
+    if (!r || !fark || (yalniz && !yalniz.has(a.id)) || l.some(k => k.kilit !== 'yok')) continue;
     const yeni = l.map(k => kaydir(k, fark));
     if (yeni.includes(null)) continue;
     d.push(...l.flatMap((k, i) => alanlar('klipler', k, { bas: yeni[i]!.bas, uzunluk: yeni[i]!.uzunluk, icerikBas: yeni[i]!.icerikBas, girisFade: yeni[i]!.girisFade, cikisFade: yeni[i]!.cikisFade })));
