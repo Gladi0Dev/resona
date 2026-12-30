@@ -12,7 +12,7 @@ import { IsciSureci, vazgecildi } from './isci.ts';
 import type { Oturum } from './oturum.ts';
 
 export interface GuzelAyari { isciYolu: string; efektYolu: string; yay(o: KopruOlay): void; kayitta(): boolean }
-const COZUM_SURUMU = 2, BOGUK_DB = -6, COZUM_PAYI = 0.2, YAY_MS = 80, DUZEY_PAYI_DB = 1, ESKI_DUZEY_DB = 2, YER_PAYI = 200e6, EN_COK_KANAL = 2, ESKI_YARIM_MS = 3600_000;
+const COZUM_SURUMU = 3, BOGUK_DB = -6, PARLAK_DB = 6, KISMA_NOTU_DB = 1, COZUM_PAYI = 0.2, YAY_MS = 80, DUZEY_PAYI_DB = 1, ESKI_DUZEY_DB = 2, YER_PAYI = 200e6, EN_COK_KANAL = 2, ESKI_YARIM_MS = 3600_000;
 const ISLENMIS = 'medya/islenmis';
 
 interface Is { id: Kimlik; klipler: Kimlik[]; iptal: AbortController; bitti: Promise<void> }
@@ -162,7 +162,11 @@ export class Guzellestirici {
       const ornek = l.filter(x => ornekOlur(x.cozum)).sort((a, b) => sessizligi(b.cozum) - sessizligi(a.cozum));
       grupBilgisi.set(g, { ...grupOzeti(c), lufs, duzeyDb, ornek: ornek[0] ?? null, panYasasi: p.panYasasi });
     }
-    const bogukMu = (tizDb: number | null | undefined, s: Ses): void => { if (typeof tizDb === 'number' && tizDb < BOGUK_DB) notEkle('Ses biraz boğuklaşmış olabilir. Öyle geldiyse Gücü azalt.', s); };
+    const sonucNotu = (x: { tizDb?: number | null; kismaDb?: number } | null, s: Ses): void => {
+      const tiz = x?.tizDb ?? 0;
+      if (tiz < BOGUK_DB) notEkle('Ses biraz boğuklaşmış olabilir. Öyle geldiyse Gücü azalt.', s); else if (tiz > PARLAK_DB) notEkle('İnce sesler ve nefes öne çıkmış olabilir. Öyle geldiyse Gücü azalt.', s);
+      if ((x?.kismaDb ?? 0) > KISMA_NOTU_DB) notEkle('Geri gelen tepeler sığsın diye bu ses biraz kısıldı.', s);
+    };
     interface Yapilacak { s: Ses; medya: Medya; param: UretimParam; hedef: string; ornek: string | null; ham: SesCozumu }
     const bos: Kimlik[] = [], hazir: IslenmisSes[] = [], l: Yapilacak[] = [], yeniler: string[] = [];
     const ekle = (s: Ses, medya: Medya): void => { for (const b of s.belgeler.values()) hazir.push({ hamBelge: b.id, medya, belge: p.belgeler.find(x => x.onceki === b.id && x.kanallar.every((k, i) => k.length === 1 && k[0]!.medya === medya.id && k[0]!.kaynakKanal === i && k[0]!.bas === b.kanallar[i]![0]!.bas && k[0]!.boy === b.kanallar[i]![0]!.boy)) ?? islenmisBelgeKur(b, medya) }); };
@@ -178,7 +182,7 @@ export class Guzellestirici {
       let eski: Medya | null = null;
       for (const m of adaylar) if (!eski && await saglamMi(o.depo.yolCoz(m), m)) eski = m;
       if (iptal.aborted) throw vazgecildi();
-      if (eski) { bogukMu(param(eski)?.tizDb, s); ekle(s, eski); continue; }
+      if (eski) { sonucNotu(param(eski), s); ekle(s, eski); continue; }
       const id = randomUUID(), goreli = `${ISLENMIS}/${id}.wav`, ornek = plan.ornek === null ? null : hepsi.find(x => x.medya.id === plan.ornek)!.yol;
       l.push({ s, ham, ornek, hedef: path.join(o.klasor, goreli), param: { dertler: ayar.dertler, guc: ayar.guc, duzey: ayar.duzey, duzeyDb: g.duzeyDb, lufsHam: ham.lufs, lufs: null, adimlar: plan.adimlar, surum: PLAN_SURUMU, ornek: plan.ornek }, medya: { id, ad: s.medya.ad, konum: { tur: 'proje', yol: goreli }, boy: 0, sha256: null, tur: 'islenmis', ses: { ...s.medya.ses!, depo: 'f32' } } });
     }
@@ -192,8 +196,8 @@ export class Guzellestirici {
         yeniler.push(x.hedef);
         try {
           const f = await this.isci.calistir({ t: 'isle', is: randomUUID(), kaynak: x.s.yol, hedef: x.hedef, adimlar: x.param.adimlar, ornek: x.ornek }, iptal, her);
-          bogukMu(f.tizDb, x.s);
-          ekle(x.s, { ...x.medya, boy: f.boy, sha256: f.sha256, ses: { oran: f.oran, kanal: f.kanal, ornekSayisi: f.kare, depo: 'f32' }, uretim: { islem: 'guzellestir', kaynaklar: [x.s.medya.id, ...(x.param.ornek === null ? [] : [x.param.ornek])], param: { ...x.param, lufs: f.lufs, tizDb: f.tizDb } as unknown as Record<string, Json> } });
+          sonucNotu(f, x.s);
+          ekle(x.s, { ...x.medya, boy: f.boy, sha256: f.sha256, ses: { oran: f.oran, kanal: f.kanal, ornekSayisi: f.kare, depo: 'f32' }, uretim: { islem: 'guzellestir', kaynaklar: [x.s.medya.id, ...(x.param.ornek === null ? [] : [x.param.ornek])], param: { ...x.param, lufs: f.lufs, tizDb: f.tizDb, kismaDb: f.kismaDb } as unknown as Record<string, Json> } });
         } catch (h) {
           if (h instanceof KullaniciHatasi || (h as NodeJS.ErrnoException).code === 'ENOSPC') { is.iptal.abort(h); throw h; }
           console.error('Ses işlenemedi:', h); await sil(x.hedef); notEkle('İşlenemedi, ham hâliyle kaldı.', x.s);

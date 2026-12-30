@@ -2,9 +2,9 @@ import type { Kimlik, Proje } from '../ortak/proje.ts';
 import { DERTLER, type Dert, type GuzelAyar, type IslemAdimi, type SesCozumu, type SesOnerisi } from '../ortak/sozlesme.ts';
 
 export const HAZIR_DERTLER: readonly Dert[] = DERTLER.map(d => d.kimlik);
-export const PLAN_SURUMU = 3;
+export const PLAN_SURUMU = 4;
 export const DUZEY_HEDEFI = -23;
-const EN_COK_KAZANC = 30, SESSIZ_EN_AZ_SN = 0.3, TEMIZ_FARK = 55, KAPI_FARK = 60, KISMA_BUTCESI = 18, SESLI_EN_AZ = 0.35, FISILTI_AZALTMA = 6, KALIN_CARPAN = 0.75, KALIN_EN_AZ = 50, TASMA_PAYI = 6;
+const EN_COK_KAZANC = 30, SESSIZ_EN_AZ_SN = 0.3, TEMIZ_FARK = 55, KAPI_FARK = 60, KISMA_BUTCESI = 18, SESLI_EN_AZ = 0.35, SESLI_AZ = 0.55, NEFESLI_GUC = 0.5, BASTAN_SONA = 100, FISILTI_AZALTMA = 6, KALIN_CARPAN = 0.75, KALIN_EN_AZ = 50, TASMA_PAYI = 6;
 const YANKI_GURULTU = 9, YANKI_ORAN = 1.5, YANKI_EN_AZ = 0.25, YANKI_AGIR = 0.8, SONUM_EN_AZ = 4, SONUM_KISA_EN_AZ = 3, SONUM_YETER = 12, SONUM_CARPAN = 1.3, FAN_DENGE = 2, TINI_EN_KISIK = -95, S_ESIGI = -10, S_EN_AZ = 2, TIZ_EN_COK_KISMA = 2;
 const OKTAV_HZ = [125, 250, 500, 1000, 2000, 4000, 8000] as const, KONUSMA_RENGI = [-6.5, -7.3, -4.8, -11.1, -14.4, -18.8, -21.9] as const, RENK_FARK = 12, RENK_OLU = 2, RENK_EN_AZ_BANT = 4;
 
@@ -55,14 +55,14 @@ const duyulanFark = (renk: readonly number[], egri: readonly number[]): number =
 export function guzelPlani(ayar: GuzelAyar, c: SesCozumu, grup: PlanGrubu): GuzelPlani {
   if (c.tepeDb === null) return { adimlar: [], ornek: null, notlar: ['Kayıt boş, içinde hiç ses yok.'] };
   const s: GuzelPlani = { adimlar: [], ornek: null, notlar: [] }, g = ayar.guc / 100, secili = new Set(ayar.dertler), l = g > 0 ? DERTLER.filter(d => secili.has(d.kimlik)).map(d => TARIFLER[d.kimlik]) : [];
-  const enCok = (ad: 'kirpik' | 'patlama' | 'tini' | 'gurultu' | 'yanki' | 'yankiKat' | 'kapi' | 'denge' | 'dengeSinir' | 'renk' | 'renkSinir' | 's' | 'sEsik'): number => Math.max(0, ...l.map(t => ara(t[ad], g)));
+  const nefesli = c.sesli < SESLI_AZ, gd = nefesli ? Math.min(g, NEFESLI_GUC) : g, enCok = (ad: 'kirpik' | 'patlama' | 'tini' | 'gurultu' | 'yanki' | 'yankiKat' | 'kapi' | 'denge' | 'dengeSinir' | 'renk' | 'renkSinir' | 's' | 'sEsik'): number => Math.max(0, ...l.map(t => ara(t[ad], ad === 'denge' || ad === 'dengeSinir' ? gd : g)));
   const adim = (efekt: string, ayar: Record<string, number>, ek: Partial<IslemAdimi> = {}): void => { s.adimlar.push({ efekt, ayar: Object.fromEntries(Object.entries(ayar).map(([k, v]) => [k, yuvarla(v)])), karisim: 1, ...ek }); };
   const fark = c.farkDb, sesli = c.sesli >= SESLI_EN_AZ, kazanc = yuvarla(ayar.duzey ? grup.duzeyDb : 0), seviye = grup.lufs === null ? null : grup.lufs + kazanc - DUZEY_HEDEFI, temiz = fark !== null && fark > TEMIZ_FARK;
   const tavan = ayar.duzey ? c.kanal === 1 ? Math.min(-1, TAVAN - (grup.panYasasi ?? 0)) : TAVAN : -1, sonumler = c.sonum.length >= SONUM_YETER ? c.sonum : sonumSec(grup.sonum ? { sonum: grup.sonum, sonumKisa: grup.sonumKisa ?? [] } : c), sonum = dortte(sonumler), yankiSecili = g > 0 && secili.has('banyo');
 
   const kirpik = enCok('kirpik');
   if (kirpik && !c.kirpik) s.notlar.push('Patlamış yer bulunamadı, o adım atlandı.');
-  if (kirpik && c.kirpik) { adim('kirpik-onar', { buyume: kirpik }); if (c.kirpikAsan) s.notlar.push('Bazı yerler çok uzun patlamış, onlar düzelmez. En iyisi yeniden kaydet.'); }
+  if (kirpik && c.kirpik) { adim('kirpik-onar', { buyume: kirpik }); if (c.kirpik > BASTAN_SONA * c.konusmaSn) s.notlar.push('Ses neredeyse baştan sona patlamış, tam düzelmez. En iyisi yeniden kaydet.'); else if (c.kirpikAsan) s.notlar.push('Bazı yerler çok uzun patlamış, onlar düzelmez. En iyisi yeniden kaydet.'); }
   const patlama = enCok('patlama');
   if (patlama && c.patlama) adim('patlama-gider', { azaltma: patlama }); else if (patlama) s.notlar.push('Patlama bulunamadı, o adım atlandı.');
   if (l.some(t => t.tik)) adim('citirti-temizle', { esik: 400, genislik: Math.min(40, Math.round(20 * c.oran / 48000)) });
@@ -109,9 +109,11 @@ export function guzelPlani(ayar: GuzelAyar, c: SesCozumu, grup: PlanGrubu): Guze
   if (secili.has('teneke') && g > 0 && c.bantHz > 0 && c.bantHz < DAR_BANT) s.notlar.push('Mikrofon ince sesleri hiç almamış, onlar geri gelmez.');
   if (yumusat) adim('s-yumusat', { azaltma: yumusat, esik: S_ESIGI - enCok('sEsik') });
   if (seviye === null) { if (l.length || ayar.duzey) s.notlar.push('Ses çok kısık, düzeyi ayarlanamadı.'); } else {
-    const oran = Math.min(Math.max(1, ...l.map(t => ara(t.oran, g, 1))), yanki ? YANKI_ORAN : Infinity, ...l.map(t => (temiz && t === TARIFLER.roket ? undefined : t.oranEnCok) ?? Infinity));
+    const oran = Math.min(Math.max(1, ...l.map(t => ara(t.oran, gd, 1))), yanki ? YANKI_ORAN : Infinity, ...l.map(t => (temiz && t === TARIFLER.roket ? undefined : t.oranEnCok) ?? Infinity));
     if (oran > 1) adim('kompresor', { esik: Math.max(-60, Math.min(0, Math.min(...l.map(t => t.esik ?? 0)) + seviye)), makyaj: MAKYAJ * (1 - 1 / oran), diz: 6, oran, 'on-bakis': 0, atak: 10, birakma: 120 });
   }
+  if (gd < g && c.konusmaSn >= 1 && l.some(t => t.denge ?? t.oran)) s.notlar.push('Fısıltı ve nefes çok. Öne çıkmasınlar diye dengeleme orta güçte bırakıldı.');
+  if (!ayar.duzey && s.adimlar.some(x => x.efekt === 'kirpik-onar')) adim('tepe-indir', { tavan });
   const buyuyen = s.adimlar.some(x => ['kompresor', 'dengele', 'egri-eq'].includes(x.efekt)), tepe = c.tepeDb + kazanc + (s.adimlar.some(x => x.efekt === 'kirpik-onar') ? kirpik : 0);
   if (buyuyen || (s.adimlar.length > 0 && tepe > tavan - TASMA_PAYI)) adim('limiter', { esik: tavan, tavan, diz: 0, 'on-bakis': 5, birakma: 100 });
   return s;

@@ -24,13 +24,14 @@ export class Tavan {
 export interface KirpikOzeti { sayi: number; enUzun: number; asan: number; yerler: { bas: number; son: number }[] }
 export function kirpikOzeti(t: Tavan, oran: number): KirpikOzeti {
   const l = t.yerler.filter(x => x.koseli).sort((a, b) => a.duzey - b.duzey);
-  let bas = 0, enCok = 0, enUzun = 0, alt = 0, ust = 0;
+  let bas = 0, enCok = 0, ilk = 0;
   for (let i = 0; i < l.length; i++) {
     while (l[i]!.duzey > l[bas]!.duzey * (1 + 2 * PAY)) bas++;
-    if (i - bas + 1 > enCok) { enCok = i - bas + 1; alt = l[bas]!.duzey; ust = l[i]!.duzey; enUzun = l.slice(bas, i + 1).reduce((a, x) => Math.max(a, x.boy), 0); }
+    if (i - bas + 1 > enCok) { enCok = i - bas + 1; ilk = bas; }
   }
+  const enUzun = l.slice(ilk, ilk + enCok).reduce((a, x) => Math.max(a, x.boy), 0);
   if (enCok < EN_AZ || enUzun < UZUN) return { sayi: 0, enUzun: 0, asan: 0, yerler: [] };
-  const sinir = enUzunOnarim(oran), yerler = t.yerler.filter(x => x.duzey >= alt * (1 - GENIS_PAY) && x.duzey <= ust * (1 + GENIS_PAY));
+  const sinir = enUzunOnarim(oran), alt = l[ilk]!.duzey, ust = l[ilk + enCok - 1]!.duzey, yerler = t.yerler.filter(x => x.duzey >= alt * (1 - GENIS_PAY) && x.duzey <= ust * (1 + GENIS_PAY));
   return { sayi: enCok, enUzun, asan: yerler.filter(x => x.boy > sinir).length, yerler: yerler.map(x => ({ bas: x.bas, son: x.bas + x.boy })) };
 }
 export async function tavanlariBul(w: WavDosya, ust: Float64Array, alt: Float64Array, iptal: AbortSignal): Promise<{ kanal: number; t: Tavan }[]> {
@@ -40,10 +41,13 @@ export async function tavanlariBul(w: WavDosya, ust: Float64Array, alt: Float64A
 }
 
 interface Yama { bas: number; ham: Float32Array; yeni: Float32Array }
-export async function kirpikOnarimi(e: Efektler, w: WavDosya, enCokDb: number, iptal: AbortSignal): Promise<Yama[][]> {
+export interface KirpikOnarimi { yamalar: Yama[][]; tepe: number }
+export async function kirpikOnarimi(e: Efektler, w: WavDosya, enCokDb: number, iptal: AbortSignal, ilerle: (biten: number, toplam: number) => void = () => {}): Promise<KirpikOnarimi> {
   const { oran, kanal, kare } = w.bilgi, ust = new Float64Array(kanal), alt = new Float64Array(kanal), sinir = enUzunOnarim(oran), tavan = 10 ** (enCokDb / 20), s: Yama[][] = Array.from({ length: kanal }, () => []);
   for await (const k of kaynakAkisi(w, PARCA, iptal)) k.forEach((x, c) => { for (const v of x) { if (v > ust[c]!) ust[c] = v; if (-v > alt[c]!) alt[c] = -v; } });
   for (const { kanal: c, t } of await tavanlariBul(w, ust, alt, iptal)) for (const y of kirpikOzeti(t, oran).yerler) if (y.son - y.bas <= sinir && y.bas > 0 && y.son < kare) { const ham = w.kanal(c, y.bas, y.son); s[c]!.push({ bas: y.bas, ham, yeni: ham }); }
+  const toplam = s.reduce((n, l) => n + l.length, 0) * TUR;
+  let biten = 0;
   for (const [c, l] of s.entries()) {
     l.sort((a, b) => a.bas - b.bas);
     for (let tur = 0; tur < TUR; tur++) {
@@ -53,6 +57,8 @@ export async function kirpikOnarimi(e: Efektler, w: WavDosya, enCokDb: number, i
         while (sira < l.length) {
           const no = sira++, y = l[no]!, n = y.ham.length, yan = Math.max(2 * n, 128) + YAN - 128, o = Math.max(0, y.bas - yan), b = Math.min(kare, y.bas + n + yan);
           if (no % 64 === 0) await iptalBak(iptal);
+          ilerle(++biten, toplam);
+          if (tur && !(no && l[no - 1]!.bas + l[no - 1]!.ham.length > o) && !(no + 1 < l.length && l[no + 1]!.bas < b)) continue;
           const x = w.kanal(c, o, b);
           for (let j = no; j >= 0 && l[j]!.bas + EN_UZUN_KARE > o; j--) yamala(x, o, l[j]!);
           for (let j = no + 1; j < l.length && l[j]!.bas < b; j++) yamala(x, o, l[j]!);
@@ -63,7 +69,7 @@ export async function kirpikOnarimi(e: Efektler, w: WavDosya, enCokDb: number, i
       l.forEach((y, i) => { y.yeni = sonuc[i]!; });
     }
   }
-  return s;
+  return { yamalar: s, tepe: s.reduce((a, l) => l.reduce((b, y) => y.yeni.reduce((d, v) => Math.max(d, Math.abs(v)), b), a), Math.max(...ust, ...alt)) };
 }
 function yamala(x: Float32Array, o: number, y: Yama): void { for (let i = Math.max(0, o - y.bas); i < y.yeni.length && y.bas + i - o < x.length; i++) x[y.bas + i - o] = y.yeni[i]!; }
 export async function* kirpikYaz(a: Akis, yamalar: readonly Yama[][]): AsyncGenerator<Kanallar> {
