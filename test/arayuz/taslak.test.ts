@@ -50,3 +50,14 @@ it('dosya hatası bir sonraki eklemede kalkar, aynı bıraktaki ötekinin hatas�
   await D.dosyalariBirak(dosya('kötü 3')); await D.dosyaEkle('srt'); expect(iletiler()).toEqual(['başka']);
   const ilk = D.dosyalariBirak(dosya('kötü 4', 'iyi')); await new Promise<void>(c => { const b = D.useArayuz.subscribe(() => { if (iletiler().includes('kötü 4')) { b(); c(); } }); }); await Promise.all([ilk, D.dosyalariBirak(dosya('iyi'))]); expect(iletiler()).toEqual(['başka', 'kötü 4']);
 });
+it('yazılan metin kaydedilirken proje kapatılır ya da başkası istenirse, kayıt olmazsa proje kalır ve metin geri gelir', async () => {
+  const asil = kopru['uygula'], gecti: string[] = []; let birak = (): void => {};
+  kopru['uygula'] = () => new Promise(c => { birak = () => c({ tamam: false, kod: 'yazilamadi', ileti: 'Yazılamadı.' }); }); kopru['projeKapat'] = async () => { gecti.push('kapandı'); return T; }; kopru['istenenProje'] = async () => { gecti.push('açıldı'); return T; };
+  try {
+    for (const git of [() => void D.projeKapat(), () => D.olayIsle({ t: 'projeIstendi' })]) {
+      D.duzenlemeAc(r(0)); D.taslakKoy({ metin: 'Uzun yazı' }); void D.taslagiYaz(); git(); await bekle(); expect(gecti).toEqual([]); birak(); await bekle();
+      expect(gecti).toEqual([]); expect(D.useArayuz.getState().duzenlenen?.metin).toBe('Uzun yazı'); D.duzenlemeBirak();
+    }
+    await D.projeKapat(); expect(gecti).toEqual(['kapandı']);
+  } finally { kopru['uygula'] = asil; }
+});
