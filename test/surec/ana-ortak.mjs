@@ -93,10 +93,27 @@ export class Uygulama {
   async resim(yol) { const r = await this.cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(yol, Buffer.from(r.data, 'base64')); }
   async kapat(yol = 'carpi') {
     if (this.oldu) return;
-    if (yol === 'carpi') spawn('taskkill', ['/PID', String(this.s.pid)], { windowsHide: true, stdio: 'ignore' }); else this.js('window.close()').catch(() => {});
-    const t0 = Date.now(), z = setTimeout(() => { this.zorla = true; this.s.kill(); }, 15000);
-    await this.cikis; clearTimeout(z);
+    const t0 = Date.now(); let ileti = 'window.close', son = t0, islenen = 0, enUzun = 0;
+    if (yol === 'carpi') ileti = await this.kapatIletisi(); else this.js('window.close()').catch(() => {});
+    while (!this.oldu && islenen < 15000) { await Promise.race([this.cikis, bekle(100)]); const s = Date.now(), ara = s - son; son = s; enUzun = Math.max(enUzun, ara); islenen += Math.min(ara, 500); }
+    if (!this.oldu) { console.log(await this.kapanmamaDokumu(ileti, Date.now() - t0, enUzun)); this.zorla = true; this.s.kill(); await this.cikis; }
     denet('program kendi kapanır', !this.zorla, `${Date.now() - t0} ms`);
+  }
+  async kapatIletisi() {
+    const l = [];
+    for (let i = 0; i < 3 && !this.oldu; i++) {
+      const t0 = Date.now(), [kod, yazi] = await new Promise(c => { let y = ''; const p = spawn('taskkill', ['/PID', String(this.s.pid)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); p.stdout.on('data', d => { y += d; }); p.stderr.on('data', d => { y += d; }); p.on('error', e => c([-1, e.message])); p.on('close', k => c([k, y.trim()])); });
+      l.push(`taskkill ${kod}, ${Date.now() - t0} ms: ${yazi}`);
+      if (kod === 0) break;
+      await bekle(300);
+    }
+    return l.join(' | ');
+  }
+  async kapanmamaDokumu(ileti, ms, enUzun) {
+    const sor = async (ad, is) => { const t0 = Date.now(), y = await Promise.race([is().then(v => `${v}`, e => e.message), bekle(3000).then(() => 'YANIT YOK')]); return `${ad}: ${y} (${Date.now() - t0} ms)`; }, asama = this.cikti.match(/Kapanış sürüyor: .*/g)?.at(-1);
+    const surecler = () => new Promise(c => { let y = ''; const p = spawn('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${this.s.pid} OR ProcessId=${this.s.pid}' | ForEach-Object { '{0} {1} {2} sn' -f $_.ProcessId, ([regex]::Match($_.CommandLine, '--(type|utility-sub-type)=\\S+').Value + ' ' + $_.Name), [math]::Round(($_.KernelModeTime + $_.UserModeTime) / 1e7, 1) }`], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); p.stdout.on('data', d => { y += d; }); p.on('error', e => c(e.message)); p.on('close', () => c(y.trim().replace(/\s*\n\s*/g, '; '))); });
+    return ['--- program kapanmadı', `kapatma iletisi: ${ileti}`, asama ?? 'program kapanışa başladığını yazmadı: ileti ulaşmadı ya da ana süreç takılı', await sor('arayüz', () => this.js('document.readyState')), await sor('ana süreç', () => this.js('resona.surum()')),
+      `sınama ${ms} ms bekledi, en uzun duraksama ${enUzun} ms`, `boş bellek ${(os.freemem() / 1e9).toFixed(1)} / ${(os.totalmem() / 1e9).toFixed(1)} GB`, await sor('süreçler', surecler), `çıktının sonu: ${this.cikti.slice(-1500)}`, '---'].join('\n  ');
   }
   async oldur() { this.s.kill('SIGKILL'); await this.cikis; }
 }

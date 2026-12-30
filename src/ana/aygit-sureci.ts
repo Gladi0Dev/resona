@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { AygitKomut, AygitOlay } from '../ortak/sozlesme.ts';
+import { yetis } from './yetis.ts';
 
 export type Yanit = Extract<AygitOlay, { t: 'yanit' }>;
 type NosuzKomut = AygitKomut extends infer K ? K extends { no: number } ? Omit<K, 'no'> : never : never;
@@ -30,7 +31,7 @@ export function cerceveOkuyucu(f: (o: unknown) => void): (d: Buffer) => void {
 export class AygitSureci {
   private s: ChildProcessWithoutNullStreams; private no = 0;
   private bekleyen = new Map<number, { c: (y: Yanit) => void; z: NodeJS.Timeout }>();
-  bitti = false;
+  bitti = false; private kapaniyor = false; private olduruldu = false;
   readonly cikis: Promise<void>;
   constructor(exe: string, arg: string[], olay: (o: AygitOlay) => void, oldu: (kod: number | null) => void, ortam: NodeJS.ProcessEnv = process.env) {
     this.s = spawn(exe, arg, { detached: true, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: ortam });
@@ -47,7 +48,7 @@ export class AygitSureci {
     this.son = kod => {
       if (this.bitti) return;
       this.bitti = true;
-      for (const [no, b] of this.bekleyen) { clearTimeout(b.z); b.c({ t: 'yanit', no, tamam: false, kod: 'surecOldu', ileti: 'Ses aygıtı süreci durdu.' }); }
+      for (const [no, b] of this.bekleyen) { clearTimeout(b.z); b.c({ t: 'yanit', no, tamam: false, kod: this.kapaniyor && !this.olduruldu ? 'kapaniyor' : 'surecOldu', ileti: 'Ses aygıtı süreci durdu.' }); }
       this.bekleyen.clear();
       oldu(kod); cik();
     };
@@ -68,8 +69,13 @@ export class AygitSureci {
   }
   async kapat(): Promise<void> {
     if (this.bitti) return;
+    this.kapaniyor = true;
     void this.komut({ k: 'kapat' }, 3000);
-    await Promise.race([this.cikis, new Promise(c => setTimeout(c, 3000))]);
-    if (!this.bitti) { this.s.stdin.end(); await Promise.race([this.cikis, new Promise(c => setTimeout(c, 2000))]); }
+    if (await yetis(this.cikis, 3000)) return;
+    this.s.stdin.end();
+    if (await yetis(this.cikis, 1500)) return;
+    console.error('Aygıt süreci kapanmadı, durduruldu.');
+    this.olduruldu = true; this.s.kill();
+    if (!await yetis(this.cikis, 1000)) this.son(null);
   }
 }

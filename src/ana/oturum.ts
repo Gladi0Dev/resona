@@ -17,11 +17,12 @@ import { bekleyenKayit, kurtar } from './kayit.ts';
 import { bayrakla, kopyala, mp4Ac, muhurle, sesBoyu, sesiAc, turBul, wavBilgisi } from './medya.ts';
 import { sunumSn, type Mp4 } from './mp4.ts';
 import { jetonVer, jetonlariSil } from './protokol.ts';
+import { yetis } from './yetis.ts';
 
 export interface OturumAyari { mainKlasor: string; yedek: string | null; sor?(ileti: string, ayrinti: string, evet: string): Promise<boolean>; yay(o: KopruOlay): void; miks(g: MiksGoruntusu): void; karsilastirma?(): Karsilastirma | null; olcu?: AralikOlcusu; miksKur?(p: Proje, kur: (p: Proje) => MiksGoruntusu): MiksGoruntusu }
 const VIDEO_KOD = new Set(['avc1', 'avc3', 'hvc1', 'hev1', 'av01', 'vp09', 'vp08']);
 const RESIM_KOD = new Set(['jpeg', 'mjpg', 'mjpa', 'mjpb', 'png']);
-const EN_COK_SRT = 10 * 1024 * 1024, EN_COK_TEPE = 256;
+const EN_COK_SRT = 10 * 1024 * 1024, EN_COK_TEPE = 256, IS_BEKLE_MS = 4000;
 const tabanAd = (yol: string): string => path.basename(yol, path.extname(yol)).normalize('NFC').slice(0, 200) || 'Ses';
 
 export class Oturum {
@@ -184,6 +185,7 @@ export class Oturum {
     else if (!v.hiz) this.uyar('uyari', 'Videonun kare hızı değişken. Dudak eşlemesinde kayma görürsen sabit kare hızlı bir kopya kullan.');
   }
 
+  private async sor(yanit: Promise<boolean>): Promise<boolean> { return await yetis(yanit, 0, this.iptal.signal) && await yanit; }
   private async sil(kopya: string): Promise<void> { await fs.promises.chmod(kopya, 0o666).then(() => fs.promises.unlink(kopya)).catch(() => {}); }
   private async yerDenetle(gereken: number): Promise<void> {
     const d = await fs.promises.statfs(this.klasor);
@@ -207,7 +209,7 @@ export class Oturum {
     await this.yerDenetle(boy + (t === 'wav' ? 0 : t === 'mp4' ? await bayrakla(yol, mp4Ac).then(m => { const z = m.izler.find(i => i.tur === 'ses' && i.paketler.length); return z ? sesBoyu(sunumSn(z), z.kanal, this.proje.oran) : 0; }) : 0));
     const k = await kopyala(yol, hedef, this.iptal.signal);
     const ikiz = this.proje.medya.find(m => m.sha256 === k.sha256 && m.tur === 'iceAlinan');
-    if (ikiz && this.a.sor && !await this.a.sor('Bu ses zaten ekli.', `“${ikiz.ad}” ile aynı dosya. Bir kopyası daha eklensin mi?`, 'Yine de ekle')) { await this.sil(hedef); throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); }
+    if (ikiz && this.a.sor && !await this.sor(this.a.sor('Bu ses zaten ekli.', `“${ikiz.ad}” ile aynı dosya. Bir kopyası daha eklensin mi?`, 'Yine de ekle'))) { await this.sil(hedef); throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); }
     await muhurle(hedef);
     const asil: Medya = { id, ad, konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'iceAlinan', ...(b ? { ses: { oran: b.oran, kanal: b.kanal, ornekSayisi: b.kare, depo: b.depo } } : {}) };
     const cozulen = b ? { m: asil, bas: 0 } : await this.sesiCoz(hedef, id, ad).catch(async (e: unknown) => { await this.sil(hedef); throw e; });
@@ -256,10 +258,9 @@ export class Oturum {
 
   async kapat(): Promise<void> {
     this.iptal.abort();
-    await Promise.allSettled([...this.isler]);
-    this.iptal = new AbortController();
+    if (!await yetis(Promise.allSettled([...this.isler]), IS_BEKLE_MS)) console.error('Proje kapanırken bitmeyen dosya işi bırakıldı.');
     const { proje } = this;
-    this.depo.kapat();
+    try { this.depo.kapat(); } catch (e) { this.iptal = new AbortController(); throw e; }
     this.kapandi = true;
     if (this.yenidenYaz) clearTimeout(this.yenidenYaz);
     if (this.depo.salt === null) ozetYaz(this.klasor, proje);

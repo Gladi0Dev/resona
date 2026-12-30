@@ -8,6 +8,8 @@ type Sonuc = SesCozumu | IslenmisDosya | BasvuruVerisi | number | null;
 interface Bekleyen { c(s: Sonuc): void; r(h: Error): void; ilerle(oran: number): void }
 export const vazgecildi = (): KullaniciHatasi => new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
 
+const hazirOl = (hazir: Promise<string | null>, iptal: AbortSignal): Promise<string | null> => new Promise((c, r) => { const birak = (): void => r(vazgecildi()); iptal.addEventListener('abort', birak, { once: true }); void hazir.then(h => { iptal.removeEventListener('abort', birak); c(h); }); });
+
 export class IsciSureci {
   private yol: string; private efektYolu: string; private s: UtilityProcess | null = null; private hazir: Promise<string | null> = Promise.resolve(null);
   private bekleyen = new Map<string, Bekleyen>(); private suren = 0; private sira: (() => void)[] = []; private bos: NodeJS.Timeout | null = null;
@@ -52,7 +54,7 @@ export class IsciSureci {
     try {
       if (iptal.aborted) throw vazgecildi();
       this.baslat();
-      const s = this.s!, hata = await this.hazir;
+      const s = this.s!, hata = await hazirOl(this.hazir, iptal);
       if (iptal.aborted) throw vazgecildi();
       if (k.t === 'isle' && hata !== null) throw new KullaniciHatasi('efektYok', 'Efektler açılamadı, ses işlenemiyor.');
       if (this.s !== s) throw new KullaniciHatasi('isciDurdu', 'Ses işleme başlatılamadı. Kayıtların duruyor, bir daha dene.');

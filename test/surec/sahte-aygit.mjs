@@ -117,6 +117,7 @@ function kayitBitir(neden) {
 }
 
 function komut(o) {
+  if (process.env.SAHTE_TAKIL && fs.existsSync(process.env.SAHTE_TAKIL) && fs.readFileSync(process.env.SAHTE_TAKIL, 'utf8').trim() === o.k) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
   const y = (ek = {}) => yolla({ t: 'yanit', no: o.no, tamam: true, ...ek }), ret = (kod, ileti) => yolla({ t: 'yanit', no: o.no, tamam: false, kod, ileti });
   switch (o.k) {
     case 'listele': return y({ aygitlar: ['giris', 'cikis'].map(yon => ({ id: `sahte-${yon}`, ad: yon === 'giris' ? 'Sahte mikrofon' : 'Sahte kulaklık', yon, varsayilan: true, kip: 'sahte', oran: 48000, kanal: yon === 'giris' ? 1 : 2, bluetooth: false })) });
