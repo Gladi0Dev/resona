@@ -7,7 +7,7 @@ import type { GuzelAyar, Islem } from '../../src/ortak/sozlesme.ts';
 import { ayirGoruntusu } from '../../src/cekirdek/ayir.ts';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { Depo } from '../../src/cekirdek/depo.ts';
-import { GUZEL_EKI, guzelAyar, guzelAyarOku, hamaDon, hamSes, islenmisBelgeKur, islenmisKoy, izGuzelAyari, klipGuzeli, notYazilari } from '../../src/cekirdek/guzellestir.ts';
+import { GUZEL_EKI, guzelAyar, guzelAyarOku, hamaDon, hamSes, islenecekKlipler, islenmisBelgeKur, islenmisKoy, izGuzelAyari, klipGuzeli, notYazilari } from '../../src/cekirdek/guzellestir.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
 import { butunMu, kiyasAraligi, miksGoruntusu, zincirKur } from '../../src/cekirdek/miks.ts';
 import { sesMedyasi } from './uretec.ts';
@@ -25,6 +25,12 @@ function hazir(): { p: Proje; ham: Medya; belge: SesBelgesi; klip: string } {
 const kur = (x: ReturnType<typeof hazir>, yeni = islenmis(x.ham)): { i: Islem | null; yeni: Medya; belge: SesBelgesi } => { const belge = islenmisBelgeKur(x.belge, yeni); return { yeni, belge, i: islenmisKoy(x.p, [x.klip], [{ hamBelge: x.belge.id, medya: yeni, belge }], AYAR) }; };
 const kaynak = (p: Proje, secenek = {}, y: (m: Medya) => string | null = yol): string | undefined => miksGoruntusu(p, 1, y, secenek).klipler[0]?.kaynak;
 
+test('iş sürerken kesilen klibin yeni parçası da işlenir; silinen, ayarı değişen ve istenmeyen klip işlenmez', () => {
+  const x = hazir(), m = sesMedyasi(48000), p = uygula(x.p, I.sesEkle(x.p, m, I.belgeKur(m), 'Öteki', 'diyalog', 0)), istenen = new Set([x.klip]), kesik = uygula(p, I.klipBol(p, [x.klip], 24000)), yeniler = kesik.klipler.filter(k => !p.klipler.some(q => q.id === k.id)).map(k => k.id);
+  expect(islenecekKlipler(p, p, istenen)).toEqual([x.klip]); expect(yeniler).toHaveLength(1); expect(new Set(islenecekKlipler(p, kesik, istenen))).toEqual(new Set([x.klip, ...yeniler]));
+  expect(islenecekKlipler(p, uygula(kesik, I.klipSil(kesik, [x.klip])), istenen)).toEqual(yeniler);
+  const ayarli = { ...kesik, klipler: kesik.klipler.map(k => k.id === yeniler[0] ? { ...k, ekler: { [GUZEL_EKI]: { ...AYAR, belge: null } } } : k) } as unknown as Proje; expect(islenecekKlipler(p, ayarli, istenen)).toEqual([x.klip]);
+});
 test('ayar okuma: bozuk ayar yok sayılır, iki mikrofon seçilmez', () => {
   expect(guzelAyarOku(AYAR)).toEqual(AYAR);
   expect(guzelAyarOku({ dertler: ['teneke', 'roket', 'iyi', 'roket'], guc: 0, duzey: false })!.dertler).toEqual(['roket', 'iyi']);
