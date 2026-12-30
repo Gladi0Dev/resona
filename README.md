@@ -12,10 +12,11 @@
 
 - **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez.
 - **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
-- **Sesi güzelleştir:** Derdini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, bir alçalıp bir yükselen ses. Önce ve Sonra'yı eşit yükseklikte dinle.
-- **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit.
+- **Sesi güzelleştir:** On dertten seninkini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, yankılı oda, vızıltı, sertçe çıkan S. Önce ve Sonra'yı eşit yükseklikte dinle.
+- **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit. İstersen sesi YouTube yüksekliğine getirir.
 - **Ham kayda dokunmaz:** Efekt uygulayınca yeni dosya oluşur, kaydettiğin ses olduğu gibi kalır.
 - **Kayıt kaybolmasın diye:** Ses kayıt sürerken diske yazılır. Program kapanırsa yarım kalan kayıt sonraki açılışta kurtarılır.
+- **Dünkü hâline dön:** Çalıştıkça tarihli dönüş noktaları konur. Programı kapatmış olsan bile istediğine dönersin.
 
 ## Kurulum
 
@@ -85,7 +86,7 @@ Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** dü�
 
 **Bitmiş video** görüntüye dokunmaz, sesi miksinle değiştirir. **İzleri ayır** her izi aynı uzunlukta ayrı WAV yapar; başka programda üst üste koyunca yerli yerine oturur.
 
-Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir.
+Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski bir hâle dönmek için **Dosya > Dönüş noktasına dön**.
 
 ## Kısayollar
 
