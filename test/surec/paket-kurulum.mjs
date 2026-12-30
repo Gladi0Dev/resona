@@ -50,6 +50,10 @@ if (d.status !== 0) { console.error(d.stdout + d.stderr); process.exit(1); }
 const kos = (is, yer = kur) => new Promise(c => { const t = Date.now(), s = spawn(exe, [`/is=${is} /yer=${yer}`], { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true }), z = setTimeout(() => s.kill(), 30000); s.on('exit', kod => { clearTimeout(z); c({ kod, ms: Date.now() - t }); }); });
 const hazirla = () => { fs.rmSync(kur, { recursive: true, force: true, maxRetries: 10 }); for (const a of [...DOSYA, 'Resona.exe', 'Uninstall Resona.exe']) { const y = path.join(kur, a); fs.mkdirSync(path.dirname(y), { recursive: true }); if (/(Resona|resona-\w+)\.exe$/.test(a) && !/Uninstall/.test(a)) fs.copyFileSync(YEREL, y); else fs.writeFileSync(y, 'x'); } };
 const calistir = async a => { const s = spawn(path.join(kur, a), [], { windowsHide: true, detached: true, stdio: ['overlapped', 'overlapped', 'pipe'] }); s.stdout.resume(); s.stderr.resume(); s.cikis = new Promise(c => s.on('exit', () => { s.oldu = true; c(); })); await bekle(400); if (s.oldu) throw new Error(`${a} açık kalmadı`); return s; };
+const tut = (a, ms = 60000) => new Promise((c, r) => {
+  const s = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "$f = [IO.File]::Open($env:TUTULAN, 'Open', 'Read', 'ReadWrite'); [Console]::Out.WriteLine('tuttu'); Start-Sleep -Milliseconds $env:TUTMA; $f.Close()"], { env: { ...process.env, TUTULAN: path.join(kur, a), TUTMA: String(ms) }, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+  s.cikis = new Promise(x => s.on('exit', x)); s.birak = async () => { s.kill(); await s.cikis; }; s.stdout.once('data', () => c(s)); s.cikis.then(() => r(new Error(`${a} tutulamadı`)));
+});
 const varlik = () => fs.readdirSync(kur, { recursive: true }).length;
 const yer = async y => { fs.rmSync(sonuc, { force: true }); await kos('yer', y); const [ne, klasor, belge, yerel] = fs.readFileSync(sonuc, 'utf16le').split('|'); return { ne, klasor, belge, yerel }; };
 
@@ -63,6 +67,15 @@ try {
     s.stdin.end(); if (!s.oldu) { await Promise.race([s.cikis, bekle(5000)]); if (!s.oldu) { s.kill(); await s.cikis; } }
   }
   hazirla(); { const s = await calistir('resources/yerel/resona-aygit.exe'), p = kos('bak'); await bekle(1000); s.stdin.end(); r = await p; denet('son kaydı kapatan aygıt beklenir, sonra kurulum sürer', r.kod === 0, `${r.ms} ms`); await s.cikis; }
+  for (const a of ['Resona.exe', 'resources/yerel/resona-aygit.exe', 'resources/yerel/resona-yazici.exe']) {
+    hazirla(); const once = varlik(), s = await tut(a);
+    r = await kos('bak'); denet(`${path.basename(a)} başka programdayken kurulum durur`, r.kod === 2, `çıkış ${r.kod}, ${r.ms} ms`);
+    r = await kos('sil'); denet(`${path.basename(a)} başka programdayken kaldırma hiçbir şeyi silmez`, r.kod === 2 && varlik() === once && fs.existsSync(path.join(kur, 'Resona.exe')), `çıkış ${r.kod}, ${varlik()} / ${once}`);
+    await s.birak(); if (fs.existsSync(path.join(kur, 'Resona.exe'))) { r = await kos('sil'); denet(`${path.basename(a)} bırakılınca kaldırma tamamlanır`, r.kod === 0 && !fs.existsSync(kur)); }
+  }
+  hazirla(); { fs.writeFileSync(path.join(kur, 'kaldiriliyor.exe'), 'x'); const once = varlik(), s = await tut('kaldiriliyor.exe'); r = await kos('sil'); denet('yarım kalmış kaldırmanın dosyası tutuluyorsa hiçbir şey silinmez', r.kod === 2 && varlik() === once, `çıkış ${r.kod}, ${varlik()} / ${once}`); await s.birak(); }
+  hazirla(); { const s = await tut('Resona.exe', 1500); r = await kos('sil'); denet('kısa süre tutulan dosya beklenir, sonra kaldırma sürer', r.kod === 0 && !fs.existsSync(kur), `çıkış ${r.kod}, ${r.ms} ms`); await s.cikis; }
+  hazirla(); fs.rmSync(path.join(kur, 'Resona.exe')); r = await kos('sil'); denet('Resona.exe zaten yoksa kalanlar silinir', r.kod === 0 && !fs.existsSync(kur), `çıkış ${r.kod}`);
   hazirla(); fs.mkdirSync(path.join(kur, 'Projem/medya'), { recursive: true }); fs.writeFileSync(path.join(kur, 'Projem/medya/kayit.wav'), 'ses'); fs.writeFileSync(path.join(kur, 'resources/not.txt'), 'x');
   r = await kos('sil'); denet('kaldırma yalnız kendi dosyalarını siler', r.kod === 0 && fs.readdirSync(kur, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => e.name).sort().join() === 'kayit.wav,not.txt');
   hazirla(); r = await kos('sil'); denet('yabancı dosya yoksa klasör de gider', r.kod === 0 && !fs.existsSync(kur));

@@ -3,7 +3,7 @@
 !include "${NSISDIR}\Include\WinMessages.nsh"
 
 !define RESONA_SINIF "Resona.Proje"
-!define RESONA_ACIK "Resona hâlâ açık ya da son kaydı diske yazıyor.$\r$\n$\r$\nKayıt yapıyorsan önce durdur. Sonra Resona’yı kapat ve Yeniden Dene’ye bas.$\r$\n$\r$\nBu pencere Resona’yı kendiliğinden kapatmaz."
+!define RESONA_ACIK "Resona hâlâ açık, son kaydı diske yazıyor ya da dosyalarını başka bir program kullanıyor.$\r$\n$\r$\nKayıt yapıyorsan önce durdur. Sonra Resona’yı kapat ve Yeniden Dene’ye bas. Kapalıysa biraz bekleyip yeniden dene.$\r$\n$\r$\nBu pencere hiçbir programı kendiliğinden kapatmaz."
 
 !macro resonaDosyaKilidi DOSYA SONUC
   ${If} ${FileExists} "${DOSYA}"
@@ -13,6 +13,12 @@
       StrCpy ${SONUC} "1"
     ${Else}
       FileClose $R9
+    ${EndIf}
+    System::Call 'kernel32::CreateFileW(w "${DOSYA}", i 0x10000, i 7, p 0, i 3, i 0x80, p 0) p .R9'
+    ${If} $R9 == -1
+      StrCpy ${SONUC} "1"
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p R9)'
     ${EndIf}
   ${EndIf}
   ClearErrors
@@ -160,15 +166,31 @@
 !macroend
 
 !macro resonaKaldir
-  Delete "$INSTDIR\kaldiriliyor.exe"
+  StrCpy $R8 0
   resonaAyir:
-    ClearErrors
-    Rename "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\kaldiriliyor.exe"
-    ClearErrors
     StrCpy $R7 ""
-    !insertmacro resonaKilidi "$INSTDIR" "kaldiriliyor.exe" $R7
+    ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      Delete "$INSTDIR\kaldiriliyor.exe"
+      ClearErrors
+      Rename "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\kaldiriliyor.exe"
+      ${If} ${Errors}
+        StrCpy $R7 "1"
+      ${EndIf}
+    ${EndIf}
+    ${If} $R7 == ""
+      !insertmacro resonaKilidi "$INSTDIR" "kaldiriliyor.exe" $R7
+      ${If} $R7 != ""
+        Rename "$INSTDIR\kaldiriliyor.exe" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
     ${If} $R7 != ""
-      Rename "$INSTDIR\kaldiriliyor.exe" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      IntOp $R8 $R8 + 1
+      ${If} $R8 < 8
+        Sleep 500
+        Goto resonaAyir
+      ${EndIf}
+      StrCpy $R8 0
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${RESONA_ACIK}" /SD IDCANCEL IDRETRY resonaAyir
       SetErrorLevel 2
       Quit
