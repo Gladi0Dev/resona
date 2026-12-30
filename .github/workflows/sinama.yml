@@ -28,6 +28,9 @@ jobs:
       - run: npm run tip
       - run: npm run derle
       - run: npm run sina
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Ses aygıtı ve kayıt yazıcısı
         run: |
           foreach ($ad in 'kayit', 'calma', 'bozuk', 'oldur', 'asio') {

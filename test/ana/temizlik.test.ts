@@ -66,7 +66,7 @@ describe('kullanılmayan işlenmiş dosyalar', () => {
     const s = Depo.ac(d.klasor, { salt: true }); expect(await islenmisTemizle(s, hic)).toBeNull(); expect(islenmisler(s)).toEqual(once); s.kapat();
     const dis = path.join(kok, 'dis'); fs.renameSync(path.join(d.klasor, 'medya', 'islenmis'), dis); fs.symlinkSync(dis, path.join(d.klasor, 'medya', 'islenmis'), 'junction');
     const j = Depo.ac(d.klasor); expect(await islenmisTemizle(j, hic)).toBeNull(); expect(fs.readdirSync(dis)).toHaveLength(once.length); j.kapat(); fs.rmdirSync(path.join(d.klasor, 'medya', 'islenmis')); fs.renameSync(dis, path.join(d.klasor, 'medya', 'islenmis'));
-  }, 60000);
+  });
   test('tarama sürerken yapılan değişiklik ve kapanış gözetilir', async () => {
     let d = kur(); kayitEkle(d); const klip = d.proje.klipler[0]!.id, a = guzel(d, klip), ek = d.proje.klipler[0]!.ekler; d.uygula(hamaDon(d.proje, [klip])!); d = eskit(d);
     const is = islenmisTemizle(d, hic); d.uygula({ ad: 'x', geri: [], ileri: [{ tablo: 'klipler', id: klip, alan: 'ekler', deger: ek as never }] }); expect(await is).toMatchObject({ tasinan: 0 }); expect(varMi(d, a)).toBe(true);
