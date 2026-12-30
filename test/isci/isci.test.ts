@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { DERTLER, type GuzelAyar, type IslemAdimi, type SesCozumu } from '../../src/ortak/sozlesme.ts';
-import { duzeyKazanci, grupYuksekligi, guzelPlani, guzelTarifi, HAZIR_DERTLER, sesOnerisi } from '../../src/cekirdek/guzelPlan.ts';
+import { duzeyKazanci, grupYuksekligi, guzelPlani, HAZIR_DERTLER, sesOnerisi } from '../../src/cekirdek/guzelPlan.ts';
 import { WavDosya } from '../../src/cekirdek/wavDosya.ts';
 import { Iptal } from '../../src/isci/akis.ts';
 import { cozumle } from '../../src/isci/cozumle.ts';
@@ -46,20 +46,20 @@ test('öneri: belirgin derdi söyler, sorun yoksa dokunmaz, az konuşmada söyle
   expect(sesOnerisi([await coz(yaz(konusma(2)))])).toMatchObject({ dertler: [], emin: false });
   expect(sesOnerisi([await coz(yaz(new Float32Array(96000)))])).toMatchObject({ dertler: [], emin: false });
   const kirpik = konusma(12, { duzey: 0.4 }).map(v => Math.max(-0.45, Math.min(0.45, v))), c = await coz(yaz(kirpik));
-  expect(c.kirpik).toBeGreaterThan(3); expect(sesOnerisi([c]).ileti).toContain('kırpılmış');
+  expect(c.kirpik).toBeGreaterThan(3); expect(sesOnerisi([c]).ileti).toContain('patlamış');
 });
 test('plan: güç 0 boş, sıra ve tekrar önemsiz, her adım en çok bir kez, eldeki sesin ayarları', async () => {
   const g = await coz(gurultulu), t = await coz(temiz);
   expect(plan(g, ayar(HEPSI, 0, false))).toEqual([]); expect(plan(g, ayar([], 80, false))).toEqual([]);
   expect(adlar(plan(g, ayar(HEPSI, 0)))).toEqual(expect.arrayContaining(['kazanc'])); expect(adlar(plan(g, ayar(HEPSI, 0))).every(x => x === 'kazanc' || x === 'limiter')).toBe(true);
   expect(plan(g, ayar(HEPSI))).toEqual(plan(g, ayar([...HEPSI, ...HEPSI].reverse())));
-  const l = adlar(plan(g, ayar(HEPSI, 100))).filter(x => x !== 'kompresor'); expect(new Set(l).size).toBe(l.length);
+  const l = adlar(plan(g, ayar(HEPSI, 100))); expect(new Set(l).size).toBe(l.length);
   expect(adlar(plan(t, ayar(['roket'])))).not.toContain('gurultu-azalt'); expect(adlar(plan(t, ayar(['ufleme'])))).not.toContain('patlama-gider');
   expect(plan({ ...g, sessizlikler: [] }, ayar(['roket'])).some(x => x.efekt === 'gurultu-azalt')).toBe(false);
   expect(plan({ ...g, sesli: 0.1 }, ayar(['roket'], 100)).find(x => x.efekt === 'gurultu-azalt')!.ayar['azaltma']).toBe(6);
   expect(plan({ ...g, temelHz: 88 }, ayar(['roket'], 100)).find(x => x.efekt === 'klasik-suzgec')!.ayar['frekans']).toBe(66);
-  const canli = guzelTarifi(ayar(HEPSI, 100), g, { lufs: g.lufs, duzeyDb: 0, ornek: null }).canli.map(d => d.kimlik);
-  expect(canli.every(x => ['klasik-suzgec', 'bas-tiz', 'gurultu-kapisi', 'kazanc', 'kompresor', 'limiter'].includes(x))).toBe(true);
+  const SIRA = ['kirpik-onar', 'patlama-gider', 'citirti-temizle', 'klasik-suzgec', 'tini-centik', 'gurultu-azalt', 'yanki-azalt', 'gurultu-kapisi', 'kazanc', 'dengele', 'egri-eq', 's-yumusat', 'kompresor', 'limiter'], yerler = l.map(x => SIRA.indexOf(x));
+  expect(yerler).not.toContain(-1); expect([...yerler].sort((a, b) => a - b)).toEqual(yerler);
   expect(HAZIR_DERTLER.every(d => DERTLER.some(x => x.kimlik === d))).toBe(true);
 });
 test('sessiz yeri olmayan kayıt örneği aynı oyuncunun başka kaydından alır', async () => {
@@ -106,10 +106,10 @@ describe.skipIf(!fs.existsSync(URUN))('işleme', () => {
 });
 
 test('düzey: temiz seste Roket öteki derdin dengesini kısmaz; gürültülüde kısar ve söyler', async () => {
-  const t = await coz(temiz), g = await coz(gurultulu), bak = (c: SesCozumu, d: string[], guc = 50) => guzelPlani(ayar(d, guc, false), c, { lufs: c.lufs, duzeyDb: 0, ornek: null }), denge = (l: IslemAdimi[]): IslemAdimi[] => l.filter(x => x.efekt === 'kompresor');
+  const t = await coz(temiz), g = await coz(gurultulu), bak = (c: SesCozumu, d: string[], guc = 50) => guzelPlani(ayar(d, guc, false), c, { lufs: c.lufs, duzeyDb: 0, ornek: null }), denge = (l: IslemAdimi[]): IslemAdimi[] => l.filter(x => x.efekt === 'kompresor' || x.efekt === 'dengele');
   expect(denge(bak(t, ['fisilti', 'roket']).adimlar)).toEqual(denge(bak(t, ['fisilti']).adimlar)); expect(bak(t, ['fisilti', 'roket']).notlar).toEqual(['Ses zaten temiz, gürültü azaltma atlandı.']);
-  expect(denge(bak(g, ['fisilti', 'roket']).adimlar).map(x => x.ayar['oran'])).toEqual([1.2, 1.5]); expect(bak(g, ['fisilti', 'roket']).notlar).toEqual(['Fan sesi yükselmesin diye düzey dengeleme hafif tutuldu.']);
-  for (const d of [['roket'], ['fisilti'], ['iyi', 'roket']]) expect(bak(g, d).notlar).toEqual([]);
+  expect(denge(bak(g, ['fisilti', 'roket']).adimlar).map(x => [x.ayar['oran'], x.ayar['enCok']])).toEqual([[0.5, 2], [1.5, undefined]]); expect(bak(g, ['fisilti', 'roket']).notlar).toEqual(['Arkadaki gürültü yükselmesin diye düzey dengeleme hafif tutuldu.']);
+  for (const d of [['roket'], ['iyi', 'roket']]) expect(bak(g, d).notlar).toEqual([]);
 });
 describe.skipIf(!fs.existsSync(URUN))('mikste duyulan', () => {
   const e = fs.existsSync(URUN) ? new Efektler(URUN) : null!, isler = async (y: string, adimlar: IslemAdimi[]): Promise<Float32Array> => { const hedef = path.join(kok, `m${no++}.wav`); await isle(e, { kaynak: y, hedef, adimlar, ornek: null }, hic); return oku(hedef); };

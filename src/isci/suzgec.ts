@@ -8,6 +8,10 @@ function ikinciDerece(yuksek: boolean, f: number, oran: number, q: number): Kats
 const DORT = [0.5412, 1.3066];
 export const altKes = (f: number, oran: number, dort = true): Katsayi[] => (dort ? DORT : [Math.SQRT1_2]).map(q => ikinciDerece(true, f, oran, q));
 export const ustKes = (f: number, oran: number, dort = true): Katsayi[] => (dort ? DORT : [Math.SQRT1_2]).map(q => ikinciDerece(false, f, oran, q));
+export function bantGecir(f: number, oran: number, q: number): Katsayi {
+  const w = 2 * Math.PI * Math.min(f, oran * 0.49) / oran, a = Math.sin(w) / (2 * q), n = 1 + a;
+  return [a / n, 0, -a / n, -2 * Math.cos(w) / n, (1 - a) / n];
+}
 export function kAgirlik(oran: number): Katsayi[] {
   const K1 = Math.tan(Math.PI * 1681.974450955533 / oran), Q1 = 0.7071752369554196, V = 10 ** (3.999843853973347 / 20), B = V ** 0.4996667741545416, a = 1 + K1 / Q1 + K1 * K1;
   const K2 = Math.tan(Math.PI * 38.13547087602444 / oran), Q2 = 0.5003270373238773, c = 1 + K2 / Q2 + K2 * K2;

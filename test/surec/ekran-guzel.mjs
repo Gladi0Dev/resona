@@ -32,6 +32,10 @@ try {
   await u.js('[...document.querySelectorAll(".kart")].find(b => b.textContent.startsWith("İdare")).focus()'); await u.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await u.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); await bekle(60);
   denet('kart klavyeyle seçilir', (await ayar('Nehir')).dertler.join() === 'idare,banyo');
 
+  await u.cdp('Accessibility.enable'); const agac = (await u.cdp('Accessibility.getFullAXTree')).nodes.filter(n => n.role?.value === 'checkbox').map(n => [n.name.value, n.description?.value ?? '', n.properties.find(p => p.name === 'checked')?.value.value]); await u.cdp('Accessibility.disable');
+  denet('ekran okuyucu her derdin adını, cümlesini ve seçili olduğunu söyler', agac.length === 10 && agac.every(([ad, cumle]) => ad.length > 2 && cumle.length > 10 && !cumle.includes(ad)) && agac.filter(x => x[2] === 'true').map(x => x[0]).join() === 'İdare Eder,Banyoda mı Kaydettin?', JSON.stringify(agac.slice(0, 2)));
+  await u.js('[...document.querySelectorAll(".kart")][0].focus()'); const gezilen = []; for (let i = 0; i < 10; i++) { gezilen.push(await u.js('document.activeElement.getAttribute("aria-label")')); await u.tus('Tab'); }
+  denet('Tab on dertten sırayla geçer', gezilen.join() === agac.map(x => x[0]).join(), gezilen.join());
   const g = await u.kutu('.guc input'); await u.surukle(g.ox, g.oy, g.x + g.en * 0.8, g.oy); await bekle(60);
   const guc = (await ayar('Nehir')).guc;
   denet('güç sürgüsü çekilir', guc > 74 && guc < 86, String(guc));
@@ -49,7 +53,7 @@ try {
   denet('vazgeçince ses ham kalır', (await klipler('Nehir')).every(x => x === null));
   await u.js('__sahte.guzelHata = true'); await u.tikla(/^Uygula$/); await bekle(100); await bitsin();
   denet('hata söylenir, ses ham kalır', await u.js('!!document.querySelector(".uyariS.hata")') && (await klipler('Nehir')).every(x => x === null));
-  const NOTLAR = ['Nehir (12 kayıttan 3): Kayıtta sessiz yer yok, gürültü azaltılamadı.', 'Nehir, Rıza Kaptan, Sarp ve 2 ses daha: Ses zaten temiz, gürültü azaltma atlandı.', 'Sarp: Patlama bulunamadı, o adım atlandı.', 'Telsiz: Fan sesi yükselmesin diye düzey dengeleme hafif tutuldu.', 'Mualla: Ses çok kısık, düzeyi ayarlanamadı.', 'Mualla: Bu oyuncunun öteki klipleri eski düzeyde. Hepsini seçip yeniden uygula.'];
+  const NOTLAR = ['Nehir (12 kayıttan 3): Kayıtta sessiz yer yok, gürültü azaltılamadı.', 'Nehir, Rıza Kaptan, Sarp ve 2 ses daha: Ses zaten temiz, gürültü azaltma atlandı.', 'Sarp: Patlama bulunamadı, o adım atlandı.', 'Telsiz: Bazı yerler çok uzun patlamış, onlar düzelmez. En iyisi yeniden kaydet.', 'Mualla: Ses çok kısık, düzeyi ayarlanamadı.', 'Mualla: Bu oyuncunun öteki klipleri eski düzeyde. Hepsini seçip yeniden uygula.'];
   await u.js(`__sahte.guzelHata = false; __sahte.guzelNotlar = ${JSON.stringify(NOTLAR)}; true`); await u.tikla('.uyariS.hata [aria-label="Kapat"]');
   await u.tikla(/^Uygula$/); await bekle(100); await bitsin();
   denet('notlar listede bütün, alt satır kısa', await u.js('[...document.querySelectorAll(".guzelN li")].map(e => e.textContent).join("|")') === NOTLAR.join('|') && await u.js('document.querySelector(".bilgiY span").textContent') === 'Nehir hazır. Notlar yukarıda.' && await u.js('(() => { const r = document.querySelector(".guzelN").getBoundingClientRect(), k = document.querySelector(".guzelK").getBoundingClientRect(); return r.top >= k.top - 1 && r.bottom <= k.bottom + 1; })()')); await resim('notlar');
@@ -91,16 +95,21 @@ try {
   denet('sıra: süzgeç kompresörden önce', await u.js(`${izi('Rıza Kaptan')}.efektler.map(e => e.tur).join()`) === 'klasik-suzgec,kompresor');
   denet('her bölümde en çok 3 ayar', await u.js('[...document.querySelectorAll(".ayrB")].length === 4 && [...document.querySelectorAll(".ayrB")].every(b => b.querySelectorAll(".prm").length <= 3)'));
 
-  for (const [en, boy] of [[1100, 700], [1366, 768], [1920, 1080], [2560, 1080]]) {
+  for (const [en, boy] of [[1024, 700], [1100, 700], [1366, 768], [1600, 900], [1920, 1080], [2560, 1080]]) {
     await u.boyut(en, boy);
     for (const ad of ['acik', 'kapali']) { if ((ad === 'acik') !== await u.js('!!document.querySelector(".ayrI")')) await u.tikla('.ayrA'); await u.js('document.querySelector(".guzelK").scrollTop = 0'); await bekle(80); const l = await tasan(); denet(`${en}x${boy} taşma ve kesik yazı yok, ayrıntı ${ad === 'acik' ? 'açık' : 'kapalı'}`, l.length === 0, l.join(' | ')); await resim(`${ad}-${en}`); }
     await u.tikla('.ayrA');
+    const duzen = await u.js(`[...document.querySelectorAll('.kartK')].map(k => { const l = [...k.querySelectorAll('.kart')].map(e => e.getBoundingClientRect()), r = k.getBoundingClientRect(); return { sayi: l.length, tasan: l.some(x => x.left < r.left - 1 || x.right > r.right + 1), en: new Set(l.map(x => Math.round(x.width))).size, ust: l.some((a, i) => l.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; })`);
+    denet(`${en}x${boy} on dert iki soruda düzgün durur`, duzen.map(x => x.sayi).join() === '3,7' && duzen.every(x => !x.tasan && x.en === 1 && !x.ust), JSON.stringify(duzen));
     const kesik = await u.js(`(() => { const e = document.querySelector('.ipucu'), asil = e.textContent, l = []; for (const y of ${JSON.stringify(IPUCLARI)}) { e.firstChild.data = y; if (e.scrollHeight > e.clientHeight + 2) l.push(y); } e.firstChild.data = asil; return l; })()`);
     denet(`${en}x${boy} ipuçlarının hepsi sığar`, kesik.length === 0, kesik.join(' | '));
   }
+  const SONUCLAR = [{ dertler: ['teneke', 'banyo', 'roket', 'vizilti'], emin: true, ileti: 'Mikrofonun sesi epey bozuyor. Odada yankı var. Arkada sürekli bir gürültü var. Arkada hep aynı tonda öten bir ses var. Bazı yerler çok patlak, orayı yeniden kaydet.' }, { dertler: ['idare', 'banyo', 'ufleme', 'vizilti', 'yilan'], emin: false, ileti: 'Emin değilim. Mikrofon sesi biraz bozuyor olabilir. Odada yankı olabilir. Yer yer hafif patlama olabilir. Arkada hafif bir ötme olabilir. S ve Ş harfleri keskin olabilir.' }];
+  for (const [en, boy] of [[1024, 700], [1100, 700], [1366, 768], [1600, 900]]) for (const [i, s] of SONUCLAR.entries()) {
+    await u.boyut(en, boy); await u.js(`__durum.useArayuz.setState({ oneri: { iz: ${izi('Rıza Kaptan')}.id, sonuc: ${JSON.stringify(s)} } })`); await u.js('document.querySelector(".guzelK").scrollTop = 0'); await bekle(80);
+    const uzun = await tasan(); denet(`${en}x${boy} ${s.emin ? 'dört dertli' : 'emin olunmayan'} öneri sığar`, uzun.length === 0, uzun.join(' | ')); await resim(`oneri-${en}-${i}`);
+  }
   await u.boyut(1100, 700);
-  await u.js(`__durum.useArayuz.setState({ oneri: { iz: ${izi('Rıza Kaptan')}.id, sonuc: { dertler: ['idare', 'banyo', 'ufleme', 'vizilti', 'fisilti'], emin: false, ileti: '' } } })`); await bekle(80);
-  const uzun = await tasan(); denet('dar pencerede uzun öneri sığar', uzun.length === 0, uzun.join(' | ')); await resim('oneri-1100');
   await u.js('__durum.oneriKapat()');
   await u.js(`__durum.guzelAyarla({ duzey: true, guc: 0 })`); await bekle(80); const ip = await tasan(); denet('dar pencerede güç 0 ipucu sığar', ip.length === 0 && /^Güç 0, yalnız düzey/.test(await u.js('document.querySelector(".ipucu").textContent')), ip.join(' | ')); await u.tus('ctrl+z'); await bekle(80);
   await u.boyut(1366, 768);

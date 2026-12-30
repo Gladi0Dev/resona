@@ -93,11 +93,13 @@ export interface SesOlcumu { konusmaDb: number; farkDb: number | null; tepeDb: n
 export interface SesOnerisi { dertler: string[]; emin: boolean; ileti: string; olcum?: SesOlcumu }
 export interface Karsilastirma { klipler: Kimlik[]; taraf: 'once' | 'sonra' }
 
-export interface IslemAdimi { efekt: string; ayar: Record<string, number>; karisim: number; ogren?: { bas: KOrnek; son: KOrnek }[] }
-export interface SesCozumu { oran: number; kanal: number; kare: KOrnek; lufs: number | null; tepeDb: number | null; gurultuDb: number | null; sessizlikler: { bas: KOrnek; son: KOrnek }[];
-  konusmaDb: number | null; konusmaSn: number; temelHz: number | null; sesli: number; patlama: number; patlamaDb: number | null; kirpik: number; kirpikUzun: number; dagilim: [number, number][] }
-export interface IslenmisDosya { boy: number; sha256: string; oran: number; kanal: number; kare: KOrnek; lufs: number | null; tepeDb: number | null }
-export interface UretimParam { dertler: string[]; guc: number; duzey: boolean; duzeyDb: number; lufsHam: number | null; lufs: number | null; adimlar: IslemAdimi[]; surum: number; ornek: Kimlik | null }
+export interface Tini { hz: number; cikinti: number; duzeyDb: number }
+export interface IslemAdimi { efekt: string; ayar: Record<string, number>; karisim: number; ogren?: { bas: KOrnek; son: KOrnek }[]; tinilar?: Tini[] }
+export interface SesCozumu { oran: number; kanal: number; kare: KOrnek; lufs: number | null; tepeDb: number | null; gurultuDb: number | null; farkDb: number | null; sessizlikler: { bas: KOrnek; son: KOrnek }[];
+  konusmaDb: number | null; konusmaSn: number; temelHz: number | null; sesli: number; patlama: number; patlamaDb: number | null; kirpik: number; kirpikUzun: number; kirpikAsan: number; dagilim: [number, number][];
+  tinilar: Tini[]; tiniPencere: number; tinisizPay: number; sonum: number[]; sonumKisa: number[]; renk: number[]; renkFark: number[]; bantHz: number; sTepeDb: number | null; sBaskin: number }
+export interface IslenmisDosya { boy: number; sha256: string; oran: number; kanal: number; kare: KOrnek; lufs: number | null; tepeDb: number | null; tizDb: number | null; kismaDb: number }
+export interface UretimParam { dertler: string[]; guc: number; duzey: boolean; duzeyDb: number; lufsHam: number | null; lufs: number | null; adimlar: IslemAdimi[]; surum: number; ornek: Kimlik | null; tizDb?: number | null; kismaDb?: number }
 export interface BasvuruVerisi { kokler: Set<string>; baglar: Map<string, Set<string>>; medya: Map<Kimlik, Medya> }
 export type IsciKomut =
   | { t: 'cozumle'; is: Kimlik; kaynak: string }
