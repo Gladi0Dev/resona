@@ -5,7 +5,7 @@ import { bekle, bitir, denet, klasorAc, YEREL } from './ana-ortak.mjs';
 import { Kullanici, sayac, yuzde } from './kullanici.mjs';
 import { boyu, klasorSil, O, uzunProje, wavYaz } from './uzun-uret.mjs';
 
-const SN = Number(process.env.UZUN_SN ?? 3600), REPLIK = Number(process.env.UZUN_REPLIK ?? Math.round(SN / 6)), YALNIZ = process.env.UZUN_YALNIZ?.split(',') ?? null, ADIM = ['cal', 'surukle', 'islem', 'kayit', 'guzel', 'wav', 'youtube', 'izler', 'video', 'dev'].filter(a => !YALNIZ || YALNIZ.includes(a));
+const SN = Number(process.env.UZUN_SN ?? 3600), REPLIK = Number(process.env.UZUN_REPLIK ?? Math.round(SN / 6)), YALNIZ = process.env.UZUN_YALNIZ?.split(',') ?? null, ADIM = ['cal', 'surukle', 'islem', 'dayan', 'kayit', 'guzel', 'wav', 'youtube', 'izler', 'video', 'dev'].filter(a => !YALNIZ || YALNIZ.includes(a));
 const hazir = process.env.UZUN_KLASOR, k = hazir ? path.resolve(hazir) : klasorAc('uzun'), P = path.join(k, 'projeler', 'Uzun'), yaz = (ad, v) => console.log(`  ölçü   ${ad}: ${v}`), sn = x => `${(x / 1000).toFixed(2)} sn`;
 if (!fs.existsSync(P)) { const t = Date.now(); fs.mkdirSync(P, { recursive: true }); const p = uzunProje(P, { sn: SN, replik: REPLIK, ...(process.env.UZUN_KISI ? { kisi: Number(process.env.UZUN_KISI), video: false, muzik: false } : {}) }); yaz('proje üretildi', `${sn(Date.now() - t)}, ${(boyu(P) / 1e9).toFixed(1)} GB, ${p.izler.length} iz, ${p.klipler.length} klip, ${p.replikler.length} replik`); }
 
@@ -67,6 +67,18 @@ try {
     let en = 0; for (let i = 0; i < 520; i++) { const s = saat(); await u.k_('uygula', { ad: 'Düzey', geri: [], ileri: [{ tablo: 'izler', id: z.id, alan: 'kazanc', deger: -1 - i % 7 }] }); en = Math.max(en, saat() - s); }
     const son_ = kl => { const l = fs.readdirSync(path.join(P, kl)).filter(x => /^\d{6}/.test(x)).sort(); return { sayi: l.length, mb: (fs.statSync(path.join(P, kl, l.at(-1))).size / 1e6).toFixed(2), toplam: (boyu(path.join(P, kl)) / 1e6).toFixed(1) }; }, ne = son_('nesil'), is = son_('islem');
     yaz('520 değişiklik', `en uzunu (içinde kendiliğinden tam kayıt) ${en.toFixed(0)} ms; proje dosyası ${ne.mb} MB, ${ne.sayi} nesil ${ne.toplam} MB, günlükler ${is.toplam} MB`); bellek('520 değişiklik');
+  }
+  if (ADIM.includes('dayan')) {
+    const n = aclik().length, z = p.izler[2], olcu = []; let atlama = 0, islem = 0;
+    for (let tur = 0; tur < 8; tur++) {
+      for (let i = 0; i < 40; i++) {
+        await u.k_('cal', Math.round(SN * O * ((atlama++ * 0.618) % 1) * 0.97));
+        for (let j = 0; j < 3; j++, islem++) await u.k_(j === 2 ? 'geriAl' : 'uygula', ...(j === 2 ? [] : [{ ad: 'Düzey', geri: [], ileri: [{ tablo: 'izler', id: z.id, alan: 'kazanc', deger: -1 - (islem % 9) }] }]));
+        await bekle(60);
+      }
+      await u.cagir('dur'); await u.cdp('HeapProfiler.collectGarbage'); await bekle(300); const s = surecler(); olcu.push(Object.values(s).reduce((t, x) => t + x.mb, 0)); if (tur === 7) bellek(`${atlama} atlama ve ${islem} değişiklik sonunda`);
+    }
+    denet('uzun kullanımda bellek büyümeyi sürdürmez', olcu.at(-1) - olcu[3] < 100, `turlar boyunca toplam ${olcu.join(', ')} MB`); denet('atlayıp değiştirirken ses hiç kesilmedi', aclik().length === n, aclik().slice(n, n + 3).join(' '));
   }
   if (ADIM.includes('kayit')) {
     p = await u.p(); const n = aclik().length, konum = Math.round(SN * O * 0.985), once = p.alimlar.length, l = [];
