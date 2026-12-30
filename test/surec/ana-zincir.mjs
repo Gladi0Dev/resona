@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bekle, bitir, denet, klasorAc, Uygulama, wavOku, YEREL } from './ana-ortak.mjs';
+import { bekle, bitir, denet, klasorAc, PAKET, Uygulama, wavOku, YEREL } from './ana-ortak.mjs';
 import { ornekKodla, wavBasligiYaz } from '../../src/cekirdek/wav.ts';
 
 const SN = Number(process.env.ZINCIR_SN ?? 32), IZ = 25, AGIR = process.env.AGIR === '1', k = klasorAc('zincir'), O = 48000, sha = y => createHash('sha256').update(fs.readFileSync(y)).digest('hex');
