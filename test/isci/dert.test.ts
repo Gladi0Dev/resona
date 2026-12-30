@@ -6,6 +6,7 @@ import { duzeyKazanci, grupOzeti, grupYuksekligi, guzelPlani, HAZIR_DERTLER, ren
 import { WavDosya } from '../../src/cekirdek/wavDosya.ts';
 import { cozumle } from '../../src/isci/cozumle.ts';
 import { isle } from '../../src/isci/isle.ts';
+import { kirpikOzeti, Tavan } from '../../src/isci/kirpik.ts';
 import { bantGecir, Suzgec } from '../../src/isci/suzgec.ts';
 import { sonumler } from '../../src/isci/yanki.ts';
 import { Efektler } from '../../src/motor/efekt.ts';
@@ -52,7 +53,7 @@ test('kendini kapatan adımlar: derdi olmayan seste adım yok, neden söylenir',
 });
 test('dürüst notlar: uzun patlama, ağır yankı, dar mikrofon, yankıda dengeleme', async () => {
   const uzun = await cozum(kirp(konusma(12, { duzey: 0.8 }), 0.3)), y = await cozum(yankili), k = await cozum(konusma(12, { renk: hz => telefon(hz) - (hz > 5000 ? 60 : 0) }));
-  expect(uzun.kirpikAsan).toBeGreaterThan(0); expect(plan(uzun, ['kirmizi']).notlar.join(' ')).toContain('onlar düzelmez');
+  expect(uzun.kirpikAsan).toBeGreaterThan(0); expect(plan(uzun, ['kirmizi']).notlar.join(' ')).toContain('baştan sona patlamış, tam düzelmez'); expect(plan({ ...uzun, kirpik: 20 }, ['kirmizi']).notlar.join(' ')).toContain('onlar düzelmez');
   expect(plan(await cozum(oda(temiz, 1.4)), ['banyo']).notlar.join(' ')).toContain('yalnız azalır');
   const p = plan(y, ['banyo', 'fisilti'], 100); expect(adim(p, 'dengele')).toBeUndefined(); expect(p.notlar.join(' ')).toContain('Yankı yükselmesin'); expect(adim(p, 'kompresor')!.ayar['oran']).toBeLessThanOrEqual(1.5);
   expect(k.bantHz).toBeLessThan(8000); expect(plan(k, ['teneke']).notlar.join(' ')).toContain('geri gelmez');
@@ -75,6 +76,26 @@ test('güç arttıkça hiçbir adım zayıflamaz; güç 0 hiçbir dert adımı k
   expect(plan(c, [...HAZIR_DERTLER], 0)).toEqual({ adimlar: [], ornek: null, notlar: [] });
   for (const [ad, k] of [['kirpik-onar', 'buyume'], ['tini-centik', 'derinlik'], ['yanki-azalt', 'azaltma'], ['s-yumusat', 'azaltma'], ['klasik-suzgec', 'frekans']] as const) { const l = [1, 25, 50, 75, 100].map(g => bak(ad, k, g)); expect(l[4], ad).toBeGreaterThan(l[2]!); expect([...l].sort((a, b) => a - b)).toEqual(l); }
 });
+test('44,1 kHz: beş dakikalık kayıtta ölçüm 48 kHz ile aynı yere bakar', async () => {
+  const [a, b] = await Promise.all([48000, 44100].map(async oran => cozum(konusma(300, { oran, renk: telefon, s: 1.2 }), oran))) as [SesCozumu, SesCozumu];
+  b.renkFark.forEach((v, i) => expect(Math.abs(v - a.renkFark[i]!), `${i}`).toBeLessThan(2)); b.renk.forEach((v, i) => expect(Math.abs(v - a.renk[i]!), `${i}`).toBeLessThan(1));
+  expect(b.bantHz).toBe(Math.min(a.bantHz, 22000)); expect(Math.abs(b.temelHz! - a.temelHz!)).toBeLessThan(1); expect(Math.abs(b.sesli - a.sesli)).toBeLessThan(0.05); expect(Math.abs(b.konusmaSn / a.konusmaSn - 1)).toBeLessThan(0.01);
+  expect(Math.abs(b.sTepeDb! - a.sTepeDb!)).toBeLessThan(1); expect(Math.abs(b.sBaskin - a.sBaskin)).toBeLessThan(0.02);
+  expect(sesOnerisi([b])).toMatchObject({ dertler: sesOnerisi([a]).dertler, emin: true }); expect(sesOnerisi([b]).dertler).toContain('teneke');
+  expect(plan(b, ['teneke']).adimlar.map(x => x.efekt)).toEqual(plan(a, ['teneke']).adimlar.map(x => x.efekt)); expect(adim(plan(b, ['teneke']), 'egri-eq')).toBeDefined();
+});
+test('nefesli seste dengeleme orta güçte kalır, nedeni söylenir', async () => {
+  const c = await cozum(temiz), nefes = { ...c, sesli: 0.5 }, bak = (x: SesCozumu, d: string, g: number): unknown[] => ['dengele', 'kompresor'].map(ad => adim(plan(x, [d], g), ad)?.ayar);
+  for (const d of ['fisilti', 'teneke', 'idare', 'iyi']) { expect(bak(nefes, d, 100), d).toEqual(bak(c, d, 50)); expect(bak(nefes, d, 30), d).toEqual(bak(c, d, 30)); expect(bak(c, d, 100), d).not.toEqual(bak(c, d, 50)); }
+  expect(plan(nefes, ['fisilti'], 100).notlar.join(' ')).toContain('orta güçte'); expect([...plan(nefes, ['fisilti'], 50).notlar, ...plan(c, ['fisilti'], 100).notlar, ...plan(nefes, ['yilan'], 100).notlar].join(' ')).not.toContain('orta güçte');
+});
+test('kırpılma özeti: yüz binlerce tepede de hızlı, baştan sona patlak kayıt söylenir', async () => {
+  const t = new Tavan(1, 1), r = rastgele(11);
+  t.yerler = Array.from({ length: 200_000 }, (_, i) => ({ duzey: 0.99 + r() * 1e-4, bas: i * 50, boy: i === 77 ? 9 : 5, koseli: true }));
+  const bas = performance.now(), o = kirpikOzeti(t, SN); expect(performance.now() - bas).toBeLessThan(3000); expect(o).toMatchObject({ sayi: 200_000, enUzun: 9, asan: 0 });
+  const c = await cozum(kirp(dolu, 0.12)); expect(c.kirpik / c.konusmaSn).toBeGreaterThan(100); expect(plan(c, ['kirmizi']).notlar.join(' ')).toContain('baştan sona patlamış');
+  expect(plan(await cozum(patlak), ['kirmizi']).notlar).toEqual([]);
+});
 test('sönüm: bilinen odada süreyi bulur', async () => {
   for (const [rt, enAz, enCok] of [[0.5, 0.3, 0.6], [1, 0.6, 1.2]] as const) { const c = await cozum(oda(temiz, rt)), l = (c.sonum.length >= 4 ? c.sonum : c.sonumKisa).toSorted((a, b) => a - b), v = l[Math.round(0.25 * (l.length - 1))]!; expect(v).toBeGreaterThan(enAz); expect(v).toBeLessThan(enCok); }
   expect(sonumler(new Float32Array(400))).toEqual([]); expect(sonumler(new Float32Array(0))).toEqual([]);
@@ -93,6 +114,39 @@ describe.skipIf(!fs.existsSync(URUN))('işleme', () => {
     expect(z.every((v, i) => Math.abs(patlak[i]!) < 0.6 * 0.985 ? v === patlak[i] : Math.abs(v) >= Math.abs(patlak[i]!))).toBe(true);
     expect(z.reduce((a, v) => Math.max(a, Math.abs(v)), 0)).toBeLessThanOrEqual(0.6 * 10 ** (12 / 20) + 1e-6);
     expect(await yap(yaz(temiz), tek('kirpik-onar', { buyume: 12 }))).toEqual(temiz);
+  });
+  test('kırpılma: zincirin sonu onarımı ezmez, tek sabit kısmayla tavana sığar', async () => {
+    const ozgun = dolu.slice(0, 3 * SN), tepe = ozgun.reduce((a, v) => Math.max(a, Math.abs(v)), 0), sdr = (z: Float32Array): number => { let a = 0, b = 0, h = 0, t = 0; ozgun.forEach((v, i) => { a += v * z[i]!; b += z[i]! ** 2; t += v * v; }); ozgun.forEach((v, i) => { h += (v - a / b * z[i]!) ** 2; }); return 10 * Math.log10(t / h); };
+    for (const oran of [0.75, 0.5]) {
+      const m = tepe * oran, x = kirp(ozgun, m).map(v => v / m * 0.999), y = yaz(x), c = await coz(y);
+      for (const g of [50, 100]) {
+        const tekBasina = sdr(await yap(y, tek('kirpik-onar', { buyume: g === 50 ? 6 : 12 })));
+        for (const duzey of [false, true]) {
+          const hedef = path.join(kok, `c${no++}.wav`), d = await isle(e, { kaynak: y, hedef, adimlar: plan(c, ['kirmizi'], g, duzey).adimlar, ornek: null }, hic), son = sdr(await oku(hedef)), ad = `${oran} ${g} ${duzey}`;
+          expect(son, ad).toBeGreaterThan(sdr(x) + 2); expect(son, ad).toBeGreaterThan(tekBasina - (g === 50 || oran > 0.5 ? 0.3 : 2)); expect(d.tepeDb!, ad).toBeLessThan(-0.9);
+          if (duzey) expect(d.kismaDb, ad).toBe(0); else expect(d.kismaDb, ad).toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+  test('kırpılma: uzun onarımda ilerleme yürür, vazgeçilince durur', async () => {
+    const y = yaz(kirp(dolu, 0.12)), l: number[] = [], k = { kaynak: y, hedef: path.join(kok, `c${no++}.wav`), adimlar: tek('kirpik-onar', { buyume: 6 }), ornek: null }, iptal = new AbortController();
+    await expect(isle(e, k, iptal.signal, o => { l.push(o); if (l.length === 500) iptal.abort(); })).rejects.toThrow();
+    expect(l.length).toBeLessThan(700); expect(l.toSorted((a, b) => a - b)).toEqual(l); expect(l[0]!).toBeLessThan(0.01); expect(l.at(-1)!).toBeGreaterThan(l[0]!); expect(fs.existsSync(k.hedef)).toBe(false);
+  });
+  test('patlama: yalnız patlamanın çevresi değişir', async () => {
+    const yerler = [3.05, 7.3], x = konusma(12, { patlama: yerler }), y = yaz(x), c = await coz(y), z = await yap(y, plan(c, ['ufleme'], 100).adimlar.filter(a => a.efekt === 'patlama-gider'));
+    expect(c.patlama).toBe(2); const fark = z.reduce<number[]>((l, v, i) => { if (v !== x[i]) l.push(i / SN); return l; }, []);
+    expect(fark.length).toBeGreaterThan(1000); expect(fark.every(s => yerler.some(p => s > p - 0.06 && s < p + 0.06 + 0.1))).toBe(true);
+  });
+  test('tını: yakın ötmeler güç arttıkça azalır, geri gelmez', async () => {
+    const enerji = (x: Float32Array, l: number[]): number => { let t = 0; const a = Math.round(1.85 * SN), b = Math.round(2.35 * SN); for (let hz = Math.min(...l) - 40; hz <= Math.max(...l) + 40; hz += 2) t += 10 ** (tonDb(x, hz, a, b) / 10); return 10 * Math.log10(t); };
+    for (const l of [[1000], [1000, 1012], [1000, 1015], [3000, 2985, 3015], [3000, 2970, 3030]]) {
+      const x = konusma(12).map((v, i) => v + l.reduce((t, hz, j) => t + 0.003 * Math.sin(2 * Math.PI * hz * i / SN + j), 0)), y = yaz(x), c = await coz(y), d: number[] = [];
+      expect(c.tinilar, l.join()).toHaveLength(l.length);
+      for (const g of [25, 50, 100]) d.push(enerji(await yap(y, plan(c, ['vizilti'], g).adimlar.filter(a => a.efekt === 'tini-centik')), l) - enerji(x, l));
+      expect(d[0]!, l.join()).toBeLessThan(-5); expect(d[1]!, l.join()).toBeLessThan(d[0]! - 4); expect(d[2]!, l.join()).toBeLessThan(d[1]! - 3);
+    }
   });
   test('tını: sessizde kaybolur, aynı yerdeki erkek sesine dokunmaz', async () => {
     const y = yaz(oteyen), c = await coz(y), z = await yap(y, plan(c, ['vizilti'], 100).adimlar.filter(x => x.efekt === 'tini-centik')), sade = konusma(12, { f0: 120 });

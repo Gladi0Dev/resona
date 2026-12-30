@@ -9,7 +9,7 @@ import { kirp, konusma, oda } from '../isci/konusma.ts';
 import { bitir, denet, klasorAc, Uygulama, wavOku } from './ana-ortak.mjs';
 
 const k = klasorAc('dert'), sha = y => createHash('sha256').update(fs.readFileSync(y)).digest('hex'), klasor = path.join(k, 'projeler', 'Dert');
-const f32 = x => { const b = new Uint8Array(x.length * 4); ornekKodla(x, 'f32', b); return Buffer.concat([wavBasligiYaz({ oran: 48000, kanal: 1, kare: x.length, depo: 'f32' }), b]); }, wavYaz = (ad, x) => { const y = path.join(k, `${ad}.wav`); fs.writeFileSync(y, f32(x)); return y; };
+const f32 = (x, oran = 48000) => { const b = new Uint8Array(x.length * 4); ornekKodla(x, 'f32', b); return Buffer.concat([wavBasligiYaz({ oran, kanal: 1, kare: x.length, depo: 'f32' }), b]); }, wavYaz = (ad, x, oran) => { const y = path.join(k, `${ad}.wav`); fs.writeFileSync(y, f32(x, oran)); return y; };
 const telefon = hz => hz < 350 ? -25 : hz < 700 ? -8 : hz < 1400 ? 7 : hz > 3800 ? -45 : 0, S = [
   ['teneke', 'egri-eq', konusma(12, { renk: telefon })], ['banyo', 'yanki-azalt', oda(konusma(12), 0.8)], ['vizilti', 'tini-centik', konusma(12, { f0: 120, otme: { hz: 118.7, genlik: 0.003 } })], ['yilan', 's-yumusat', konusma(12, { s: 1.8 })], ['kirmizi', 'kirpik-onar', kirp(konusma(12, { duzey: 0.4 }), 0.6)]];
 
@@ -17,6 +17,10 @@ let u = await Uygulama.ac(k);
 await u.cagir('yeniProje', 'Dert');
 for (const [d, , x] of S) await u.dosyaEkle('ses', wavYaz(d, x));
 await u.dosyaEkle('ses', wavYaz('temiz', konusma(12)));
+await u.dosyaEkle('ses', wavYaz('tavanda', kirp(konusma(12, { duzey: 0.4 }), 0.6).map(v => v / 0.6)));
+await u.dosyaEkle('ses', wavYaz('boguk', konusma(12, { renk: hz => hz > 2500 ? -18 : 0 })));
+await u.dosyaEkle('ses', wavYaz('ezik', kirp(konusma(40, { duzey: 0.4 }), 0.12)));
+await u.dosyaEkle('ses', wavYaz('uzun441', konusma(300, { oran: 44100, renk: telefon }), 44100));
 await u.hazir();
 const p0 = (await u.durum()).proje, klip = ad => p0.klipler.find(x => x.ad === ad).id, hamlar = p0.medya.map(m => path.join(klasor, m.konum.yol)), ozetler = hamlar.map(sha);
 const calis = async (l, a) => { const is = await u.cagir('guzellestir', l, a); return u.kadar(`__o.find(o => o.t === "guzel" && o.is === ${JSON.stringify(is)} && o.bitti)`, 60000); };
@@ -32,6 +36,16 @@ const temiz = await u.cagir('sesimiDinle', [klip('temiz')]);
 denet('temiz seste dert uydurmaz', temiz.emin && !temiz.dertler.length, temiz.ileti);
 const bos = await calis([klip('temiz')], { dertler: ['banyo', 'vizilti', 'kirmizi'], guc: 100, duzey: false });
 denet('olmayan derdi işlemez, nedenini söyler', !bos.ileti && ['yankı bulunamadı', 'ses bulunamadı', 'yer bulunamadı'].every(x => bos.notlar?.join(' ').includes(x)), bos.notlar?.join(' | '));
+const KISMA = 'tepeler sığsın diye', kirik = { dertler: ['kirmizi'], guc: 50, duzey: false };
+for (const ad of ['düzey kapalıyken onarılan ses sabit kısılır ve söylenir', 'aynı sonuç yeniden kullanılınca da söylenir']) { const o = await calis([klip('tavanda')], kirik), m = await islenen('tavanda'); denet(ad, !o.ileti && !!o.notlar?.join(' ').includes(KISMA) && m.uretim.param.kismaDb > 1 && m.uretim.param.kismaDb < 7.1, `${m?.uretim.param.kismaDb?.toFixed(1)} dB, ${o.notlar?.join(' | ')}`); }
+const parlak = await calis([klip('boguk')], { dertler: ['teneke'], guc: 100, duzey: true });
+denet('ince sesler çok yükselince söylenir', !parlak.ileti && !!parlak.notlar?.join(' ').includes('öne çıkmış olabilir'), parlak.notlar?.join(' | '));
+const k441 = await u.cagir('sesimiDinle', [klip('uzun441')]);
+denet('44,1 kHz uzun kayıtta dar mikrofon bulunur', k441.emin && k441.dertler.join() === 'teneke', k441.ileti);
+const ezik = await u.cagir('guzellestir', [klip('ezik')], kirik), yurudu = await u.kadar(`(l => l.length > 5 && l.at(-1).oran > 0.25)(__o.filter(o => o.t === "guzel" && o.is === ${JSON.stringify(ezik)}))`, 60000), t0 = Date.now();
+await u.cagir('guzelVazgec', ezik);
+const son = await u.kadar(`__o.find(o => o.t === "guzel" && o.is === ${JSON.stringify(ezik)} && o.bitti)`, 10000);
+denet('uzun onarımda ilerleme yürür, Vazgeç hemen işler', yurudu && son.vazgecildi === true && Date.now() - t0 < 2000 && await islenen('ezik') === null, `${Date.now() - t0} ms`);
 denet('ham dosyalar değişmedi', hamlar.every((y, i) => sha(y) === ozetler[i]));
 await u.kapat();
 
