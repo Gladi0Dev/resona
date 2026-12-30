@@ -59,6 +59,9 @@ try {
   fs.mkdirSync(y('tek')); fs.copyFileSync(dosya, y('tek', 'tek.resona')); await ikinci(y('tek', 'tek.resona')); await bekle(400);
   denet('klasöründen ayrılmış dosya anlaşılır biçimde reddedilir', /tek başına açılmaz/.test(await ekran()) && (await u.p()).alimlar.length === 1);
 
+  fs.mkdirSync(y('kirik', 'nesil'), { recursive: true }); fs.writeFileSync(y('kirik', 'kirik.resona'), '{}'); await ikinci(y('kirik', 'kirik.resona')); await bekle(400);
+  denet('bozuk proje açık projeyi kapatmaz, adı söylenir', /“kirik\.resona” açılamadı/.test(await ekran()) && (await u.p())?.alimlar.length === 1);
+
   await u.tikla(/^Dosya$/); await u.tikla(/^Hakkında$/); await bekle(300);
   const h = await u.js('document.querySelector("dialog.hakkinda")?.innerText ?? ""'), surum = JSON.parse(fs.readFileSync(path.join(KOK, 'package.json'), 'utf8')).version;
   denet('Hakkında: sürüm, ücretsiz yazısı, kaynak adresi, lisans', h.includes(`Resona ${surum}`) && h.includes(UCRETSIZ_METNI) && h.includes(KAYNAK_ADRESI) && h.includes(`v${surum}`) && h.includes('GPL-3.0'), h.split('\n')[0]);

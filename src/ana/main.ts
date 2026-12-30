@@ -5,6 +5,7 @@ import path from 'node:path';
 import { KAYNAK_ADRESI, URUN_ADI, UYGULAMA_KIMLIGI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
 import { alimDinleme } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
+import { DepoHatasi } from '../cekirdek/depo.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
 import { istenenDosya, projeYeri } from './acilan.ts';
 import { Ayirici } from './ayir.ts';
@@ -77,6 +78,8 @@ const oturumAyari: OturumAyari = {
 function dinlemeyiBirak(): void { if (dinlenen !== null) { dinlenen = null; oturum?.miksYolla(); } }
 
 const klasorKimligi = (k: string): string => createHash('sha256').update(path.resolve(k).toLowerCase()).digest('hex').slice(0, 32);
+const gercekYol = (k: string): string => { try { return fs.realpathSync.native(k); } catch { return k; } };
+const ayniKlasor = (a: string, b: string): boolean => klasorKimligi(gercekYol(a)) === klasorKimligi(gercekYol(b));
 function projeKlasorleri(): string[] {
   let l: string[] = [];
   try { l = fs.readdirSync(kok(), { withFileTypes: true }).filter(e => e.isDirectory()).slice(0, 5000).map(e => path.join(kok(), e.name)); } catch { }
@@ -90,31 +93,40 @@ function sonProjeler(): ProjeOzeti[] {
 const acik = (): Oturum => { if (!oturum) throw new KullaniciHatasi('projeYok', 'Açık proje yok.'); return oturum; };
 const kayitsiz = (): Oturum => { const o = acik(); if (kayit.suruyor) throw new KullaniciHatasi('kayitta', 'Kayıt sürüyor. Önce kaydı durdur.'); return o; };
 
-async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
+async function projeyiAc(oku: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
   if (hazirlaniyor) throw new KullaniciHatasi('mesgul', 'Bir proje zaten açılıyor.');
   hazirlaniyor = true;
   try {
-    if (oturum) await projeyiKapat();
-    const o = await ac();
+    const o = await oku();
+    try { await projeyiKapat(); } catch (e) { o.birak(); throw e; }
+    await o.basla();
+    if (kapaniyor) { o.birak(); return vazgecildi; }
     oturum = o;
     if (path.dirname(o.klasor).toLowerCase() !== kok().toLowerCase() && !ayar.projeler.includes(o.klasor)) { ayar.projeler = [o.klasor, ...ayar.projeler].slice(0, 100); ayarYaz(); }
     o.miksYolla();
     yay({ t: 'durum', durum: o.durum() });
     void ses.ac(o.proje.oran).catch(e => console.error('Ses açılamadı:', e));
     return { tamam: true, deger: null };
-  } finally { hazirlaniyor = false; }
+  } finally { hazirlaniyor = false; setImmediate(istegiHatirlat); }
+}
+const istegiHatirlat = (): void => { if (istenen !== null && !hazirlaniyor && !kapaniyor) yay({ t: 'projeIstendi' }); };
+function projeyiOku(klasor: string, ad: string): Oturum {
+  try { return Oturum.oku(klasor, oturumAyari); } catch (e) {
+    if (!(e instanceof DepoHatasi)) console.error('Proje okunamadı:', e);
+    throw new KullaniciHatasi(e instanceof DepoHatasi ? e.kod : 'ic', `“${ad.length > 80 ? `${ad.slice(0, 80)}…` : ad}” açılamadı. ${kisaIleti(e)}${oturum ? ' Açık projen olduğu gibi duruyor.' : ''}`);
+  }
 }
 async function istenenProjeyiAc(): Promise<Sonuc> {
   const dosya = istenen;
-  if (dosya === null || cikan) return vazgecildi;
+  if (dosya === null || cikan || hazirlaniyor) return vazgecildi;
   istenen = null;
   const y = projeYeri(dosya), bekle = (neden: string): Sonuc => { yay({ t: 'uyari', duzey: 'uyari', ileti: neden }); return vazgecildi; };
   if ('ileti' in y) throw new KullaniciHatasi('dosya', y.ileti);
-  if (oturum && klasorKimligi(oturum.klasor) === klasorKimligi(y.klasor)) return { tamam: true, deger: null };
+  if (oturum && ayniKlasor(oturum.klasor, y.klasor)) return { tamam: true, deger: null };
   if (kayit.suruyor) return bekle(`Kayıt sürüyor. Önce kaydı durdur, sonra “${y.ad}” projesini aç.`);
   if (oturum?.ekleniyor) return bekle(`Dosya ekleniyor. Bitince “${y.ad}” projesini aç.`);
   if (guzel.calisiyor) return bekle(`Ses işleniyor. Bitince “${y.ad}” projesini aç.`);
-  return projeyiAc(() => Oturum.ac(y.klasor, oturumAyari));
+  return projeyiAc(() => projeyiOku(y.klasor, path.basename(dosya)));
 }
 async function projeyiKapat(): Promise<void> {
   if (!oturum) return;
@@ -269,17 +281,17 @@ function ipcKur(): void {
     if (!ad.trim()) throw new KullaniciHatasi('ad', 'Dublaja bir ad ver.');
     const yol = video === 'sec' ? await dosyaSec('video', 'Video seç') : video;
     if (video !== null && !yol) return vazgecildi;
-    const y = await projeyiAc(() => Oturum.yeni(kok(), ad, oturumAyari));
+    const y = await projeyiAc(async () => { await projeyiKapat(); return Oturum.yeni(kok(), ad, oturumAyari); });
     if (y.tamam && yol) await acik().ekle(yol, video === 'sec' ? 'video' : null);
     return y;
   });
   k('projeAc', [bosOlur(dizge(32, 32))], async id => {
-    let klasor: string | undefined;
-    if (id === null) { const d = await dosyaSec('proje', 'Proje aç'); if (!d) return vazgecildi; klasor = path.dirname(d); }
-    else klasor = projeKlasorleri().find(x => klasorKimligi(x) === id);
+    const d = id === null ? await dosyaSec('proje', 'Proje aç') : null;
+    if (id === null && !d) return vazgecildi;
+    const klasor = d ? path.dirname(d) : projeKlasorleri().find(x => klasorKimligi(x) === id);
     if (!klasor) throw new KullaniciHatasi('projeYok', 'Bu proje artık yerinde değil.');
-    const h = klasor;
-    return projeyiAc(() => Oturum.ac(h, oturumAyari));
+    if (oturum && ayniKlasor(oturum.klasor, klasor)) { yay({ t: 'durum', durum: oturum.durum() }); return tamam; }
+    return projeyiAc(() => projeyiOku(klasor, path.basename(d ?? klasor)));
   });
   k('istenenProje', [], istenenProjeyiAc);
   k('projeKapat', [], sessiz(projeyiKapat));
@@ -418,7 +430,7 @@ async function pencereAc(): Promise<void> {
 }
 
 let cikan: Promise<void> | null = null;
-const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; if (istenen !== null && !kapaniyor) yay({ t: 'projeIstendi' }); });
+const cik = (): Promise<void> => cikan ??= kapan().finally(() => { cikan = null; istegiHatirlat(); });
 async function kapan(): Promise<void> {
   if (kapaniyor) return;
   try { await projeyiKapat(); } catch (e) {
