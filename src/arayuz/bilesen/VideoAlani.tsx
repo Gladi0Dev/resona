@@ -51,7 +51,7 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     const hiz = bilgi.hiz, sn = videoSaniyesi(v, konum, p.oran, hiz);
     if ((sn === null) !== disinda) disindaKoy(sn === null);
     if (sn === null) { if (!e.paused) e.pause(); return; }
-    if (canli.saat.caliyor && (canli.saat.hiz ?? 1) === 1 && hamKonum(canli.saat, simdiMs(), p.oran) >= 0) {
+    if (canli.saat.caliyor && sn >= bilgi.basSn && (canli.saat.hiz ?? 1) === 1 && hamKonum(canli.saat, simdiMs(), p.oran) >= 0) {
       const sardi = sn < oncekiSn.current - 0.1;
       istenen.current = -1;
       if ((e.ended && !sardi) || e.seeking) return;
@@ -68,7 +68,7 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     oncekiSn.current = -1;
     if (!e.paused) e.pause();
     if (e.playbackRate !== 1) e.playbackRate = 1;
-    const hedef = Math.min(kareOrtasi(sn, hiz), Math.max(0, (e.duration || Infinity) - 0.001));
+    const hedef = Math.min(kareOrtasi(Math.max(sn, bilgi.basSn), hiz), Math.max(0, (e.duration || Infinity) - 0.001));
     if (!e.seeking && Math.abs(istenen.current - hedef) > 1e-4) { istenen.current = hedef; e.currentTime = hedef; }
     if (e.seeking || bilgi.durgunSn === null || !(Math.abs(gorunen.current - hedef) > 1 + bilgi.durgunSn)) donukBas.current = 0;
     else if (!donukBas.current) donukBas.current = performance.now();

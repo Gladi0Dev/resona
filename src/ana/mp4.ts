@@ -124,9 +124,10 @@ export async function ustBolumler(oku: Oku, dosyaBoyu: number): Promise<UstBolum
   return { moov, moovKonum, moof, ftyp, ustler, yarim };
 }
 
-export async function durgunSn(oku: Oku, dosyaBoyu: number): Promise<number | null> {
+export interface GoruntuZamani { basSn: number; durgunSn: number | null }
+export async function goruntuZamani(oku: Oku, dosyaBoyu: number): Promise<GoruntuZamani> {
   const m = await mp4Oku(oku, dosyaBoyu), v = m.izler.find(i => i.tur === 'video');
-  return !v || m.parcali || v.cokParca ? null : v.gecikmeSn + v.enUzunSn;
+  return { basSn: v?.gecikmeSn ?? 0, durgunSn: !v || m.parcali || v.cokParca ? null : v.gecikmeSn + v.enUzunSn };
 }
 
 export async function sesYerleri(oku: Oku, dosyaBoyu: number): Promise<number[]> {

@@ -16,7 +16,7 @@ import { KullaniciHatasi } from './ipc.ts';
 import { bekleyenKayit, kurtar } from './kayit.ts';
 import { bayrakla, kopyala, mp4Ac, muhurle, sesBoyu, sesiAc, turBul, wavBilgisi } from './medya.ts';
 import { sunumSn, type Mp4 } from './mp4.ts';
-import { durgunBul, jetonVer, jetonlariSil } from './protokol.ts';
+import { zamanBul, jetonVer, jetonlariSil } from './protokol.ts';
 import { yetis } from './yetis.ts';
 
 export interface OturumAyari { mainKlasor: string; yedek: string | null; sor?(ileti: string, ayrinti: string, evet: string): Promise<boolean>; yay(o: KopruOlay): void; miks(g: MiksGoruntusu): void; karsilastirma?(): Karsilastirma | null; olcu?: AralikOlcusu; miksKur?(p: Proje, kur: (p: Proje) => MiksGoruntusu): MiksGoruntusu }
@@ -237,7 +237,7 @@ export class Oturum {
     const v = this.proje.videolar.find(x => x.id === id), m = v && this.proje.medya.find(x => x.id === (v.vekil ?? v.medya)), yol = m && this.depo.yolCoz(m);
     if (!v || !m?.video || !yol) throw new KullaniciHatasi('videoYok', 'Video dosyası projenin klasöründe bulunamadı.');
     const { en, boy, hiz } = m.video, sureSn = v.uzunluk / this.proje.oran, adres = `resona://uygulama/medya/${jetonVer(yol)}`;
-    return { adres, en, boy, hiz, sureSn, durgunSn: await durgunBul(yol) };
+    return { adres, en, boy, hiz, sureSn, ...await zamanBul(yol) };
   }
 
   private onbellekYolu(m: Kimlik): string { return path.join(this.klasor, 'onbellek', `${m}.tepe`); }

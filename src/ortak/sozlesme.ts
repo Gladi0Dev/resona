@@ -150,7 +150,7 @@ export type KopruOlay =
 
 export type Sonuc<T = null> = { tamam: true; deger: T } | { tamam: false; kod: string; ileti: string };
 export interface DonusNoktasi { ad: string; zaman: string; kimlik: string; oto: boolean }
-export interface VideoBilgisi { adres: string; en: number; boy: number; hiz: Kesir | null; sureSn: number; durgunSn: number | null }
+export interface VideoBilgisi { adres: string; en: number; boy: number; hiz: Kesir | null; sureSn: number; basSn: number; durgunSn: number | null }
 
 export interface KopruApi {
   sonProjeler(): Promise<ProjeOzeti[]>;
