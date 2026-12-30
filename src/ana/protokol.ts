@@ -2,7 +2,7 @@ import { protocol, type Session } from 'electron';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { durgunSn, sesYerleri, type Oku } from './mp4.ts';
+import { goruntuZamani, sesYerleri, type GoruntuZamani, type Oku } from './mp4.ts';
 
 export const KOKEN = 'resona://uygulama';
 export const COZUCU_KOKEN = 'resona://cozucu';
@@ -31,7 +31,7 @@ export function jetonVer(yol: string): string {
 }
 export function jetonlariSil(): void { jetonlar.clear(); sessizler.clear(); }
 
-const BOS = new Uint8Array([0x66, 0x72, 0x65, 0x65]), sessizler = new Map<string, Promise<readonly number[]>>();
+const BOS = new Uint8Array([0x66, 0x72, 0x65, 0x65]), sessizler = new Map<string, { imza: string; yerler: Promise<readonly number[]> }>();
 export function sesiOrt(t: Uint8Array, konum: number, yerler: readonly number[]): void {
   for (const y of yerler) for (let i = Math.max(0, konum - y); i < 4 && y + i < konum + t.length; i++) t[y + i - konum] = BOS[i]!;
 }
@@ -43,11 +43,12 @@ async function mp4te<T>(yol: string, f: (oku: Oku, boy: number) => Promise<T>, y
     return await f(async (konum, boy) => { const t = new Uint8Array(boy), { bytesRead } = await dosya.read(t, 0, boy, konum); return t.subarray(0, bytesRead); }, (await dosya.stat()).size);
   } catch { return yoksa; } finally { await d?.close().catch(() => {}); }
 }
-export const durgunBul = (yol: string): Promise<number | null> => mp4te(yol, durgunSn, null);
-function sessiz(yol: string): Promise<readonly number[]> {
+export const zamanBul = (yol: string): Promise<GoruntuZamani> => mp4te(yol, goruntuZamani, { basSn: 0, durgunSn: null });
+async function sessiz(yol: string): Promise<readonly number[]> {
+  const { size, mtimeMs } = await fs.promises.stat(yol), imza = `${size}:${mtimeMs}`;
   let y = sessizler.get(yol);
-  if (!y) sessizler.set(yol, y = mp4te<readonly number[]>(yol, sesYerleri, []));
-  return y;
+  if (y?.imza !== imza) sessizler.set(yol, y = { imza, yerler: mp4te<readonly number[]>(yol, sesYerleri, []) });
+  return y.yerler;
 }
 
 const yanit = (durum: number, govde: BodyInit | null = null, ek: Record<string, string> = {}): Response => new Response(govde, { status: durum, headers: { ...BASLIKLAR, ...ek } });

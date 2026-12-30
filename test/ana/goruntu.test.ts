@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Session } from 'electron';
 import { expect, test } from 'vitest';
-import { ad4, durgunSn, mp4Oku, sesYerleri, type Oku } from '../../src/ana/mp4.ts';
-import { sesiOrt } from '../../src/ana/protokol.ts';
+import { ad4, goruntuZamani, mp4Oku, sesYerleri, type Oku } from '../../src/ana/mp4.ts';
+import { jetonlariSil, jetonVer, protokoluKur, sesiOrt } from '../../src/ana/protokol.ts';
 
 const kutu = (ad: string, ...ic: Uint8Array[]): Uint8Array => { const n = ic.reduce((t, x) => t + x.length, 8), b = Buffer.alloc(n); b.writeUInt32BE(n); b.write(ad, 4, 'latin1'); let k = 8; for (const x of ic) { b.set(x, k); k += x.length; } return b; };
 const u32 = (...l: number[]): Uint8Array => { const b = Buffer.alloc(l.length * 4); l.forEach((x, i) => b.writeUInt32BE(x >>> 0, i * 4)); return b; };
@@ -29,8 +33,24 @@ test('yalnız ses, yalnız görüntü ve MP4 olmayan dosya olduğu gibi verilir'
   for (const b of [dosya([iz(1, 'soun', [10, 100])]), dosya([iz(1, 'vide', [100, 40])]), yazi('RIFF1234WAVEfmt 1234')]) expect(await sesYerleri(oku(b), b.length)).toEqual([]);
 });
 test('görüntünün kendiliğinden durduğu en uzun süre bulunur', async () => {
-  const s = async (...a: [number[], number?]): Promise<number | null> => { const b = dosya([iz(1, 'vide', ...a)]); return durgunSn(oku(b), b.length); };
-  expect(await s([100, 40])).toBeCloseTo(0.04, 9);
-  expect(await s([100, 40, 1, 5000, 50, 40])).toBeCloseTo(5, 9);
-  expect(await s([100, 40], 3000)).toBeCloseTo(3.04, 9);
+  const s = async (...a: [number[], number?]): ReturnType<typeof goruntuZamani> => { const b = dosya([iz(1, 'vide', ...a)]); return goruntuZamani(oku(b), b.length); };
+  expect((await s([100, 40])).durgunSn).toBeCloseTo(0.04, 9);
+  expect((await s([100, 40, 1, 5000, 50, 40])).durgunSn).toBeCloseTo(5, 9);
+  const g = await s([100, 40], 3000);
+  expect(g.durgunSn).toBeCloseTo(3.04, 9); expect(g.basSn).toBe(3); expect((await s([100, 40])).basSn).toBe(0);
+});
+test('bozuk videonun yerine sağlamı konunca ses izi yeni dosyadaki yerinden örtülür', async () => {
+  const k = fs.mkdtempSync(path.join(os.tmpdir(), 'resona-goruntu-')), yol = path.join(k, 'v.mp4');
+  let isle: (i: Request) => Promise<Response> = async () => new Response();
+  try {
+    protokoluKur({ protocol: { handle: (_: string, f: typeof isle) => { isle = f; } }, webRequest: { onBeforeRequest: () => {} } } as unknown as Session, { konak: 'uygulama', kok: k, tablo: {}, medya: true });
+    const al = async (): Promise<Uint8Array> => { const y = await isle(new Request(`resona://uygulama/medya/${jetonVer(yol)}`)); expect(y.status).toBe(200); return new Uint8Array(await y.arrayBuffer()); };
+    const tam = dosya([iz(1, 'vide', [100, 40]), iz(2, 'soun', [10, 100])]), uzun = dosya([iz(1, 'vide', [100, 40], 3000), iz(2, 'soun', [10, 100])]);
+    for (const b of [tam.subarray(0, 60), tam, uzun]) {
+      fs.writeFileSync(yol, b);
+      const y = await al();
+      expect(y.length).toBe(b.length);
+      if (b.length > 60) expect((await mp4Oku(oku(y), y.length)).izler.map(i => i.tur)).toEqual(['video']);
+    }
+  } finally { jetonlariSil(); fs.rmSync(k, { recursive: true, force: true }); }
 });

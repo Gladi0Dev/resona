@@ -25,6 +25,12 @@ await Promise.all(['duz', 'parcali', 'gec', 'durgun', 'bozuk'].map(async ad => {
       const ses = await u.js(`(async () => { const v = document.createElement('video'); v.muted = false; v.src = document.querySelector('video').src; await new Promise(c => { v.onloadeddata = c; v.onerror = c; setTimeout(c, 5000); }); let s; try { s = v.captureStream().getAudioTracks().length; } catch (e) { s = String(e); } const h = await (await fetch(v.src)).arrayBuffer(); return [s, v.readyState, h.byteLength]; })()`);
       denet(`${ad}: ekrana giden videonun sesi yok, boyu aynı`, ses[0] === 0 && ses[1] >= 2 && ses[2] === fs.statSync(path.join(k, `${ad}.mp4`)).size, ses.join());
     }
+    if (ad === 'gec') {
+      await u.tikla('#sayac'); await u.yaz('0'); await u.tus('Enter'); await bekle(500);
+      await u.js('(() => { const e = document.querySelector("video"), f = (_, m) => { __k.push(m.mediaTime); e.requestVideoFrameCallback(f); }; window.__k = []; e.requestVideoFrameCallback(f); })()');
+      await u.tus('Space'); await bekle(4500); const z = await u.js('__k'); await u.tus('Space');
+      denet('gec: çalarken geç başlayan görüntü ilk karede bekler, başa sarıp durmaz', z.at(-1) > 3.5 && z.every((x, i) => !i || x >= z[i - 1]), `${z.length} kare, ${z.filter((x, i) => i && x < z[i - 1]).length} geri, son ${z.at(-1)}`);
+    }
     denet(`${ad}: konsol temiz`, !u.konsol.length, u.konsol.join('\n'));
   } catch (e) { denet(ad, false, `${e.stack}\n${u.cikti.slice(-800)}`); } finally { await u.kapat(); }
 }));
