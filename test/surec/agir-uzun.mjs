@@ -98,13 +98,14 @@ try {
     const ses = hedef.reduce((t, id) => t + p.klipler.find(x => x.id === id).uzunluk, 0) / O; denet(`${hedef.length} klibe güzelleştirme uygulandı`, r.klipler.filter(x => x.ekler?.['resona.guzellestir']).length === hedef.length, `${sn(g)}, ${ses.toFixed(0)} sn ses, düğme ${cevap.toFixed(0)} ms`);
     denet('uygularken çalan ses kesilmedi', aclik().length === n, aclik().slice(n, n + 3).join(' ')); await u.cagir('dur'); bellek('güzelleştirme');
   }
+  let duzLufs = null;
   if (ADIM.includes('wav')) {
-    const s = saat(), y = path.join(k, 'cikti.wav'); fs.writeFileSync(u.kaydetKancasi, y); await temiz('aktar'); await u.cagir('wavAktar', 24); const o = await son('aktar', 600000); if (!o.dosyaAdi) throw new Error(o.ileti);
+    const s = saat(), y = path.join(k, 'cikti.wav'); fs.writeFileSync(u.kaydetKancasi, y); await temiz('aktar'); await u.cagir('wavAktar', 24); const o = await son('aktar', 600000); if (!o.dosyaAdi) throw new Error(o.ileti); duzLufs = o.lufs;
     denet('WAV alındı', fs.statSync(y).size > SN * O * 6, `${sn(saat() - s)}, gerçek zamanın ${(SN * 1000 / (saat() - s)).toFixed(0)} katı, ${(fs.statSync(y).size / 1e9).toFixed(2)} GB, ${o.lufs} LUFS`); const m = bellek('WAV'); denet('aktarırken bellek 1,5 GB altında', Object.values(m).every(x => x.enCok < 1500)); fs.rmSync(y);
   }
   if (ADIM.includes('youtube')) {
     const s = saat(), y = path.join(k, 'cikti-yt.wav'); fs.writeFileSync(u.kaydetKancasi, y); await temiz('aktar'); await u.cagir('wavAktar', 24, true); const o = await son('aktar', 900000); if (!o.dosyaAdi) throw new Error(o.ileti);
-    denet('YouTube yüksekliğinde WAV alındı', Math.abs(o.lufs + 14) <= 0.2 || o.notlar.some(x => /ezerdi|kısık/.test(x)), `${sn(saat() - s)}, ${o.lufs} LUFS; ${o.notlar.join(' ')}`); bellek('YouTube WAV'); fs.rmSync(y);
+    denet('YouTube yüksekliğinde WAV alındı, hedefe gelmediyse doğru söylenir', Math.abs(o.lufs + 14) <= 0.2 || o.notlar.some(x => (duzLufs === null ? /ezerdi|kısık|kısıldı/ : o.lufs < duzLufs - 0.1 ? /LUFS’a kısıldı/ : /ezerdi|kısık/).test(x)), `${sn(saat() - s)}, ${o.lufs} LUFS; ${o.notlar.join(' ')}`); bellek('YouTube WAV'); fs.rmSync(y);
   }
   if (ADIM.includes('izler')) {
     p = await u.p(); const s = saat(); await temiz('aktar'); await u.cagir('izleriAyir', { islenmis: true, bit: 24, izler: p.izler.map(z => z.id) }); const o = await son('aktar', 1200000), g = path.join(P, o.klasorAdi ?? 'yok'); if (!o.klasorAdi) throw new Error(o.ileti);
