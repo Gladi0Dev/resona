@@ -533,11 +533,11 @@ function kaydedildi(p: Proje, r: Replik, alim: Kimlik, klip: Klip | undefined, i
   const dene = (kur: (q: Proje) => Islem | null) => (): void => { const q = proje(), i = q && kur(q); if (i) void islemUygula(i); else uyar('bilgi', 'Bu kayıt artık çizelgede öyle durmuyor. Tekrarlar panelinden seçebilirsin.'); };
   if (eski !== null && eski !== alim) {
     if (al().paneller.alimlar !== 'acik') panelKoy('alimlar', 'acik');
-    return uyar('bilgi', `${sayi}. tekrar kaydedildi. Eskisi duruyor.${iz && !ayarBos(izAyari(iz)) ? ' Yenisi daha ham.' : ''}`, [
+    return uyar('bilgi', `${sayi}. tekrar kaydedildi. ${iz && !ayarBos(izAyari(iz)) ? 'Yenisi daha ham.' : 'Eskisi duruyor.'}`, [
       { ad: 'Eskisine dön', ipucu: 'Çizelgede önceki tekrarı kullanır. Yenisi de listede kalır.', yap: dene(q => alimSec(q, r.id, eski)) },
       { ad: 'İkisini de tut', ipucu: 'Önceki tekrarı aynı yerde, yeni bir ize koyar.', yap: dene(q => alimiAyir(q, eski)) }], 'alim');
   }
-  if (klip && alttakiler.length) return uyar('bilgi', `${replikAdi(p, r)} kaydedildi. Altındaki eski kayıt duruyor.`, [
+  if (klip && alttakiler.length) return uyar('bilgi', 'Kaydedildi. Altındaki eski kayıt duruyor.', [
     { ad: 'Eskisine dön', ipucu: 'Yeni klibi çizelgeden kaldırır. Kaydı tekrarlarda durur.', yap: dene(q => klipSil(q, [klip.id])) },
     { ad: 'İkisini de tut', ipucu: 'Altta kalanı aynı yerde, yeni bir ize taşır.', yap: dene(q => klipTasiYeniIze(q, alttakiler, 0)) }], 'alim');
   uyar('bilgi', `Kaydedildi: ${replikAdi(p, r)}${izAdi ? `. İz: ${izAdi}` : ''}.`);
