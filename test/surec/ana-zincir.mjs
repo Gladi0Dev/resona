@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bekle, bitir, denet, klasorAc, Uygulama, wavOku, YEREL } from './ana-ortak.mjs';
+import { bekle, bitir, denet, klasorAc, PAKET, Uygulama, wavOku, YEREL } from './ana-ortak.mjs';
 import { ornekKodla, wavBasligiYaz } from '../../src/cekirdek/wav.ts';
 
 const SN = Number(process.env.ZINCIR_SN ?? 32), IZ = 25, AGIR = process.env.AGIR === '1', k = klasorAc('zincir'), O = 48000, sha = y => createHash('sha256').update(fs.readFileSync(y)).digest('hex');
@@ -12,7 +12,7 @@ for (let t = 0; t < 4; t++) {
   let s = t + 1; const n = O * SN, v = Float32Array.from({ length: n }, (_, i) => { s = (s * 1103515245 + 12345) & 0x7fffffff; return 0.16 * Math.max(0, Math.sin(i * 0.00031 + t)) * Math.sin(i * 0.02 * (1 + t / 5)) + (s / 2 ** 31 - 0.5) * 0.004; }), b = new Uint8Array(n * 3);
   ornekKodla(v, 's24', b); fs.writeFileSync(path.join(k, `k${t}.wav`), Buffer.concat([wavBasligiYaz({ oran: O, kanal: 1, kare: n, depo: 's24' }), b]));
 }
-const electronlar = pid => JSON.parse(spawnSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='electron.exe' and ParentProcessId=${pid}" | Where-Object { $_.CommandLine -match 'node.mojom.NodeService' } | ForEach-Object { $g = Get-Process -Id $_.ProcessId; @{ pid = $_.ProcessId; cpu = $g.TotalProcessorTime.TotalSeconds; mb = [int]($g.WorkingSet64 / 1MB); oncelik = "$($g.PriorityClass)" } }) | ConvertTo-Json -Compress`], { encoding: 'utf8', windowsHide: true }).stdout || '[]');
+const electronlar = pid => JSON.parse(spawnSync('powershell', ['-NoProfile', '-Command', `@(Get-CimInstance Win32_Process -Filter "Name='${path.basename(PAKET ?? 'electron.exe')}' and ParentProcessId=${pid}" | Where-Object { $_.CommandLine -match 'node.mojom.NodeService' } | ForEach-Object { $g = Get-Process -Id $_.ProcessId; @{ pid = $_.ProcessId; cpu = $g.TotalProcessorTime.TotalSeconds; mb = [int]($g.WorkingSet64 / 1MB); oncelik = "$($g.PriorityClass)" } }) | ConvertTo-Json -Compress`], { encoding: 'utf8', windowsHide: true }).stdout || '[]');
 const motor = pid => [electronlar(pid)].flat().find(x => x.oncelik === 'High');
 const alan = (tablo, id, ad, deger, geri) => ({ ad: 'Sınama', ileri: [{ tablo, id, alan: ad, deger }], geri: [{ tablo, id, alan: ad, deger: geri }] });
 const aclik = c => c.split('\n').filter(s => /yetişmedi|yetişemedi/.test(s)).join(' ');

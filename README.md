@@ -6,7 +6,7 @@
 
 ![Kayıt yap: video, replik ve mikrofon düzeyi aynı ekranda](gorsel/kayit.png)
 
-> Resona geliştirme aşamasında. Hazır kurulum dosyası daha yok, şimdilik kaynaktan derleniyor.
+> Resona geliştirme aşamasında.
 
 ## Neler yapıyor?
 
@@ -19,9 +19,23 @@
 
 ## Kurulum
 
+Windows 10 ya da 11, 64 bit gerekir.
+
+### Hazır kurulum
+
+Yayımlanan sürümler [Releases](https://github.com/Gladi0Dev/resona/releases) sayfasındadır. Sayfa boşsa henüz sürüm yayımlanmamıştır, aşağıdaki gibi kaynaktan derle.
+
+- **Resona-Kur-….exe** kurar. Yönetici izni istemez. `.resona` dosyasına çift tıklayınca proje açılır.
+- **Resona-…-tasinabilir.zip** kurulmadan çalışır. Klasöre çıkar, `Resona.exe`'yi aç.
+
+Yeni sürümü eskisinin üstüne kur; projelerin ve ayarların durur. Resona'yı kaldırınca da projelerine dokunulmaz.
+
+Dosyalar imzalı değil, Windows açarken uyarabilir. Yalnız bu sayfadan indir; dosyanın bozulmadığını `SHA256.txt` ile karşılaştırabilirsin.
+
+### Kaynaktan derleme
+
 Gerekenler:
 
-- Windows 10 ya da 11, 64 bit
 - [Node.js 24](https://nodejs.org) ya da yenisi
 - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/), içinden **C++ ile masaüstü geliştirme** seçili
 - [Git](https://git-scm.com)
@@ -36,6 +50,8 @@ npm run basla
 ```
 
 İlk açılışta C++ parçaları da derlenir, birkaç dakika sürebilir. Sonrakiler hızlı açılır.
+
+Kurulum dosyasını kendin yapmak için `npm run paket`. Sonuç `cikti` klasöründedir.
 
 ## Nasıl kullanılır?
 
@@ -90,7 +106,7 @@ Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir.
 
 ## Şimdilik olmayanlar
 
-- Hazır kurulum dosyası
+- Kendi kendine güncelleme
 - MP4 ve MOV dışındaki video biçimleri
 - VST eklentileri
 - Mac ve Linux sürümü

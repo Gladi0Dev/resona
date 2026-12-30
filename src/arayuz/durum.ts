@@ -32,7 +32,7 @@ const aktarmaHatasi = (ileti: string): AktarmaSonucu => ({ tamam: false, ileti, 
 interface ArayuzDurumu {
   durum: Durum | null; onizleme: Proje | null; ses: SesDurumu | null; son: ProjeOzeti[] | null;
   mesgul: string | null;
-  ekran: Ekran; aktarAcik: boolean; aktarTuru: AktarTuru | null; noktaAcik: boolean; aktar: { calisiyor: boolean; oran: number; sira: [number, number] | null; sonuc: AktarmaSonucu | null };
+  ekran: Ekran; aktarAcik: boolean; aktarTuru: AktarTuru | null; noktaAcik: boolean; hakkindaAcik: boolean; aktar: { calisiyor: boolean; oran: number; sira: [number, number] | null; sonuc: AktarmaSonucu | null };
   replik: Kimlik | null; karakter: Kimlik | null; secili: ReadonlySet<Kimlik>; arac: 'sec' | 'kes';
   imlec: number; caliyor: boolean; dinlenen: Kimlik | null;
   hiz: number; dongu: { acik: boolean; cizilen: Aralik | null }; prova: { kalanSn: number; replik: Kimlik | null; bas: number } | null;
@@ -66,7 +66,7 @@ function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
 }
 
 export const useArayuz = create<ArayuzDurumu>(() => ({
-  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null },
+  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null },
   replik: null, karakter: null, secili: new Set(), arac: 'sec', imlec: 0, caliyor: false, dinlenen: null,
   hiz: 1, dongu: { acik: false, cizilen: null }, prova: null,
   kayit: KAYIT_YOK, kayitIz: null, sonKayit: null, seciliIz: null, gorunum: { bas: 0, sik: 480 }, en: 1000, izBoy: IZ_BOY_VARSAYILAN, dikey: 0, seritGorunum: null, acikAlimlar: null, boylar: {}, izBoylari: {},
@@ -146,6 +146,12 @@ export const yeniDublaj = (ad: string, sonra: File | 'sec' | null): Promise<void
   try { await cagir(kopru().yeniProje(ad, sonra)); } finally { birak(); }
 });
 export const projeAc = (kimlik: string | null): Promise<void> => mesgulken('Proje açılıyor', async () => { await cagir(kopru().projeAc(kimlik)); });
+async function istenenProjeyiAc(): Promise<void> {
+  const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };
+  if (kayitta() || al().mesgul) return ac();
+  surukIptal(); dur();
+  await mesgulken('Proje açılıyor', ac);
+}
 export async function projeKapat(): Promise<void> {
   if (kayitta()) return void uyar('bilgi', 'Önce kaydı durdur.');
   surukIptal(); dur();
@@ -428,6 +434,7 @@ export function olayIsle(o: KopruOlay): void {
       if (sonuc && !acik) uyar(sonuc.tamam ? 'bilgi' : 'hata', [sonuc.ileti, ...sonuc.notlar].join(' '));
       return;
     }
+    case 'projeIstendi': return void istenenProjeyiAc();
     case 'uyari':
       if (kayitta() && o.ileti.startsWith('Mikrofon bağlantısı koptu')) return;
       return uyar(o.duzey, o.ileti, o.oneri === 'kayitlariTasi' ? { ad: 'Kayıtları da taşı', ipucu: 'Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir', yap: () => {

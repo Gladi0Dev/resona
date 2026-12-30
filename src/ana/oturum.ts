@@ -42,17 +42,18 @@ export class Oturum {
     o.acildi = true;
     return o;
   }
-  static async ac(klasor: string, a: OturumAyari): Promise<Oturum> {
-    const o = new Oturum(Depo.ac(klasor), a);
-    try { if (o.depo.salt === null) o.kurtarilan = await kurtar(o, a.yedek); } catch (e) { console.error('Kurtarma tamamlanamadı:', e); o.uyar('uyari', 'Yarım kalan kayıtlar şimdi kurtarılamadı. Dosyaları duruyor; proje yeniden açılınca bir daha denenir.'); }
-    for (const u of o.depo.rapor.uyarilar.slice(0, 3)) o.uyar('uyari', u);
-    const islenmis = o.kayipSes().length, eksik = o.proje.medya.filter(m => m.ses && m.tur !== 'islenmis' && o.depo.yolCoz(m) === null).length;
-    if (islenmis) o.uyar('uyari', `${islenmis} güzelleştirilmiş ses dosyası kayıp ya da yarım. O kayıtlar ham çalar. Düzeltmek için “Sesi güzelleştir”de Uygula’ya bas.`);
-    if (eksik) o.uyar('uyari', `${eksik} ses dosyası projenin klasöründe bulunamadı. O bölümler sessiz çalar.`);
-    for (const u of miksEksikleri(o.proje)) o.uyar('uyari', u);
-    o.acildi = true;
-    return o;
+  static oku(klasor: string, a: OturumAyari): Oturum { return new Oturum(Depo.ac(klasor), a); }
+  async basla(): Promise<void> {
+    if (this.acildi) return;
+    try { if (this.depo.salt === null) this.kurtarilan = await kurtar(this, this.a.yedek); } catch (e) { console.error('Kurtarma tamamlanamadı:', e); this.uyar('uyari', 'Yarım kalan kayıtlar şimdi kurtarılamadı. Dosyaları duruyor; proje yeniden açılınca bir daha denenir.'); }
+    for (const u of this.depo.rapor.uyarilar.slice(0, 3)) this.uyar('uyari', u);
+    const islenmis = this.kayipSes().length, eksik = this.proje.medya.filter(m => m.ses && m.tur !== 'islenmis' && this.depo.yolCoz(m) === null).length;
+    if (islenmis) this.uyar('uyari', `${islenmis} güzelleştirilmiş ses dosyası kayıp ya da yarım. O kayıtlar ham çalar. Düzeltmek için “Sesi güzelleştir”de Uygula’ya bas.`);
+    if (eksik) this.uyar('uyari', `${eksik} ses dosyası projenin klasöründe bulunamadı. O bölümler sessiz çalar.`);
+    for (const u of miksEksikleri(this.proje)) this.uyar('uyari', u);
+    this.acildi = true;
   }
+  birak(): void { this.kapandi = true; try { this.depo.kapat(); } catch (e) { console.error('Vazgeçilen proje kapatılamadı:', e); } }
 
   get proje(): Proje { return this.depo.proje; }
   get klasor(): string { return this.depo.klasor; }

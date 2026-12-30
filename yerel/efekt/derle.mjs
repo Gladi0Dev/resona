@@ -96,7 +96,7 @@ const bayraklar = [
   '/wd4244', '/wd4267', '/wd4305', '/wd4018', '/wd4101', '/wd4996', '/wd4250', '/wd4477',
   '/DNOMINMAX', '/DWIN32_LEAN_AND_MEAN', '/D_CRT_SECURE_NO_WARNINGS', '/DEFEKT_KUR',
   ...(denetim ? ['/Od', '/Z7', '/RTC1', '/MTd', '/D_ITERATOR_DEBUG_LEVEL=2', '/DEFEKT_DENETIM'] : ['/O2', '/MT', '/GS', '/guard:cf', '/DNDEBUG']),
-  '/FIresona_makro.h',
+  '/FIresona_makro.h', `/d1trimfile:${DEPO}\\`,
   ...[yol('uyum'), yol('audacity'), yol('audacity', 'src'), yol('audacity', 'src', 'effects', 'builtin_collection'), KOK, URET].map(d => `/I${d}`)
 ]
 
