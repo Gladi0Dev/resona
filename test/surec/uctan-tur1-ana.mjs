@@ -61,7 +61,7 @@ await bolum('proje', async () => {
   denet('zaten o hâldeyken dönmek hata değil bilgidir', await u.js('[...document.querySelectorAll(".bilgiY")].some(e => /zaten bu noktadaki/.test(e.textContent)) && !document.querySelector(".uyariS")'), await hepsi());
   await u.tikla('dialog [aria-label="Kapat"]'); await u.cagir('uygula', izDegistir(await u.p(), (await u.p()).izler[0].id, { ad: 'Başka' }, 'Ad')); await u.js('document.activeElement?.blur()'); await u.tus('ctrl+s'); await bekle(300);
   denet('değişince Ctrl+S yeniden nokta koyar', await elle() === 2, String(await elle()));
-  const nesil = path.join(u.klasoru(), 'nesil'), kimlik = (await u.k_('noktalar')).find(n => !n.oto).kimlik;
+  const nesil = projeler().map(d => path.join(kok, d, 'nesil')).find(d => fs.existsSync(path.join(d, 'noktalar.jsonl'))), kimlik = (await u.k_('noktalar')).find(n => !n.oto).kimlik;
   fs.appendFileSync(path.join(nesil, 'noktalar.jsonl'), Buffer.concat(Array.from({ length: 505 }, (_, i) => Buffer.from(crcSatiri({ ad: `n${i}`, zaman: new Date(Date.now() - (600 - i) * 60_000).toISOString(), dosya: kimlik })))));
   denet('elle konan noktaların hepsi listede', await elle() === 507, String(await elle()));
 
