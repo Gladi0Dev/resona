@@ -45,7 +45,7 @@ function MiksDenetimi({ p, video, kapali }: { p: Proje; video: boolean; kapali: 
     {ozDuyulur && <li className="uyari"><Simge ad="uyar" /><span>Özgün ses açık, dosyada o da duyulur.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(ozgunDegistir(p, { sustur: true }, 'Özgün sesi sustur'))}>Sustur</button></li>}
     {ozDuyulur && kayan.map(({ klip: k, fark }) => <li key={k.id} className="uyari"><Simge ad="uyar" /><span>Özgün ses videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Yerine koy</button></li>)}
     {sessiz.map(z => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” izi {z.sustur ? 'susturulmuş' : 'sonuna kadar kısılmış'}, dosyada duyulmaz.</span><button className="dg kck" disabled={kapali} onClick={() => void islemUygula(izDegistir(p, z.id, z.sustur ? { sustur: false } : { kazanc: 0 }, 'İzin sesini aç'))}>Aç</button></li>)}
-    <KayanKayitlar p={p} kapali={kapali} />
+    <KayanKayitlar p={p} izler={null} kapali={kapali} />
     <HamKalanlar p={p} izler={null} kapali={kapali} />
     {solo.length > 0 && <li className="uyari"><Simge ad="uyar" />Solo açık: yalnız {solo.map(z => z.ad).join(', ')} duyulur.</li>}
     {video && <VideoDenetimi p={p} />}

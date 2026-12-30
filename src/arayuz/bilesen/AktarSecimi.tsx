@@ -18,9 +18,11 @@ export function HamKalanlar({ p, izler, kapali }: { p: Proje; izler: ReadonlySet
   return l.map(({ z, n }) => <li key={z.id} className="uyari"><Simge ad="uyar" /><span>“{z.ad}” sesinde {n} kayıt güzelleştirilmedi, ham çıkar.</span><button className="dg kck" disabled={kapali} onClick={() => guzeleGit(z.id)}>Sesi güzelleştir</button></li>);
 }
 
-export function KayanKayitlar({ p, kapali }: { p: Proje; kapali: boolean }) {
-  const l = useMemo(() => yerindeKalanlar(p), [p]);
-  return l.size > 0 && <li className="uyari"><Simge ad="uyar" /><span>{l.size} kaydın sesi, altyazı değişince eski yerinde kalmış.</span><button className="dg kck" disabled={kapali} title="Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir" onClick={() => void islemUygula(kayitlariTasi(p, l))}>Kayıtları da taşı</button></li>;
+export function KayanKayitlar({ p, izler, kapali }: { p: Proje; izler: ReadonlySet<Kimlik> | null; kapali: boolean }) {
+  const hepsi = useMemo(() => yerindeKalanlar(p), [p]);
+  if (!hepsi.size) return null;
+  const belgeler = izler && new Set(p.klipler.filter(k => izler.has(k.iz)).map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null)), l = new Set(p.alimlar.filter(a => hepsi.has(a.id) && (!belgeler || belgeler.has(a.belge))).map(a => a.id)), islem = kayitlariTasi(p, l);
+  return l.size > 0 && <li className="uyari"><Simge ad="uyar" /><span>{l.size} kaydın sesi, altyazı değişince eski yerinde kalmış.{!islem && ' “Düzelt”te elle taşı.'}</span>{islem && <button className="dg kck" disabled={kapali} title="Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir" onClick={() => void islemUygula(islem)}>Kayıtları da taşı</button>}</li>;
 }
 
 export const tasanSes = (p: Proje): number => {

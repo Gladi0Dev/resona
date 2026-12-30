@@ -87,6 +87,28 @@ it('güzelleştirme sürerken ayarı geri almak işi durdurur, başka işlemi ge
     D.olayIsle({ t: 'guzel', is: 'is1', klipler: [], oran: 0, bitti: true, vazgecildi: true }); await D.yinele(); expect(D.useArayuz.getState().guzelIsi).toBeNull(); expect(durdu).toHaveLength(1);
   } finally { delete kopru['guzellestir']; delete kopru['guzelVazgec']; }
 });
+it('“Hepsine uygula” sürerken yeni kaydı ya da taşımayı geri almak öteki sesin işini durdurmaz', async () => {
+  await D.islemUygula(srt([[1, 2.5, 'bir'], [10, 11, 'iki']])); const m = sesMedyasi(SN); await kaydet(0); await D.islemUygula(I.sesEkle(p, m, I.belgeKur(m), 'Mert', 'diger', 20 * SN, true)); const durdu: string[] = [], mert = p.klipler.at(-1)!.id;
+  kopru['guzellestir'] = async () => ({ tamam: true, deger: 'i' }); kopru['guzelVazgec'] = async (n: string) => { durdu.push(n); return T; };
+  try {
+    D.useArayuz.setState({ guzelIz: p.klipler[0]!.iz }); D.guzelAyarla({ dertler: ['roket'] }); await bekle(); const ayar = p.izler.find(z => z.id === p.klipler[0]!.iz)!.ekler; p = { ...p, izler: p.izler.map(z => z.ad === 'Mert' ? { ...z, ekler: ayar! } : z) }; bildir();
+    await kaydet(1); const say = p.klipler.length; await D.hepsineUygula(); expect(D.useArayuz.getState().guzelIsi).not.toBeNull(); await D.geriAl(); expect(p.klipler).toHaveLength(say - 1); await D.islemUygula(I.klipTasiYeniIze(p, [mert], 0)); await D.geriAl(); expect(durdu).toEqual([]);
+  } finally { delete kopru['guzellestir']; delete kopru['guzelVazgec']; D.useArayuz.setState({ guzelIsi: null }); }
+});
+it('iki altyazı art arda gelince ilkinin uyarısı kalır; yalnız geri alınan altyazınınki gider, yineleyince döner', async () => {
+  const uy = (ileti: string, duzey: 'bilgi' | 'uyari' = 'uyari') => D.olayIsle({ t: 'uyari', duzey, ileti, konu: 'altyazi' }), l = () => sor().filter(u => u.konu === 'altyazi').map(u => u.ileti);
+  await D.islemUygula(srt([[2, 3.5, 'bir'], [10, 11, 'iki'], [10.7, 12, 'üç']])); uy('birinci'); await D.islemUygula(srt([[3, 4.5, 'bir'], [10, 11, 'iki'], [10.7, 12, 'üç']])); uy('ikinci', 'bilgi'); expect(l()).toEqual(['birinci', 'ikinci']);
+  await D.geriAl(); expect(l()).toEqual(['birinci']); await D.geriAl(); expect(l()).toEqual([]); await D.yinele(); expect(l()).toEqual(['birinci']);
+});
+it('başa sığmadığı için taşınamayan kayıtta da uyarı görünür, düğme nedenini söyler', async () => {
+  boy = 3; p = bosProje('x', SN); p = I.uygula(p, srt([[10, 12, 'bir']]), 'ileri'); bildir(); await kaydet(0); const k = p.klipler[0]!; await D.islemUygula(I.klipBol(p, [k.id], k.bas + 0.2 * SN)); await D.islemUygula(I.klipTasi(p, [p.klipler[0]!.id], 0));
+  p = { ...p, alimlar: p.alimlar.map(a => ({ ...a, ankraj: a.ankraj - SN })), klipler: p.klipler.map(x => ({ ...x, bas: x.bas - SN })) }; bildir(); await D.islemUygula(srt([[0, 2, 'bir']])); expect(I.kayitlariTasi(p)).toBeNull(); expect(I.yerindeKalanlar(p).size).toBe(1);
+  D.olayIsle({ t: 'uyari', duzey: 'uyari', ileti: 'kaldı', oneri: 'kayitlariTasi' }); expect(sor().some(u => u.ileti === 'kaldı')).toBe(true); await bas('Kayıtları da taşı'); expect(sor().some(u => /elle taşı/.test(u.ileti))).toBe(true);
+});
+it('ses eklenirken proje değişirse yeni projenin izleri eklendi sanılmaz', async () => {
+  const m = sesMedyasi(SN); kopru['dosyaEkle'] = async () => { p = I.uygula(bosProje('başka', SN), I.sesEkle(bosProje('başka', SN), m, I.belgeKur(m), 'yabancı', 'diger', 0)!, 'ileri'); bildir(); return { tamam: false, kod: 'vazgecildi', ileti: '' }; };
+  try { await D.dosyaEkle('ses'); expect(sor().filter(u => /eklendi/.test(u.ileti))).toEqual([]); } finally { delete kopru['dosyaEkle']; }
+});
 it('“Hepsine uygula” tek sesi işleyecekse işin adı o sesindir', async () => {
   await kaydet(0); await kaydet(1, null); const m = sesMedyasi(SN); await D.islemUygula(I.sesEkle(p, m, I.belgeKur(m), 'Mert', 'diger', 0)); const adlar: string[] = [];
   kopru['guzellestir'] = async () => { adlar.push(D.useArayuz.getState().guzelIsi!.ad); return { tamam: true, deger: 'i' }; };

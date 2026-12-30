@@ -45,7 +45,7 @@ export function IzleriAyir({ p, s, kapali }: { p: Proje; s: IzSecimi; kapali: bo
       <label className="hepsiS"><input type="checkbox" checked={n === toplam && n > 0} ref={e => { if (e) e.indeterminate = n > 0 && n < toplam; }} onChange={s.hepsi} /><b>Hepsi</b><span>{n} / {toplam}</span></label>
       <ul>{s.izler.map(({ iz, klip, sustu }) => <li key={iz.id}><label><input type="checkbox" checked={secili.has(iz.id)} onChange={() => s.isaretle(iz.id)} /><i style={degisken({ '--renk': iz.renk })} /><b className="kirp" title={iz.ad}>{iz.ad}</b><span>{[oz.has(iz.id) && iz.ad !== 'Özgün ses' && 'özgün ses', klip === 0 ? 'boş' : sustu && 'susturulmuş'].filter(Boolean).join(', ')}</span></label></li>)}</ul>
     </fieldset>
-    <ul className="denetim"><KayanKayitlar p={p} kapali={kapali} />{islenmis && <HamKalanlar p={p} izler={secili} kapali={kapali} />}</ul>
+    <ul className="denetim"><KayanKayitlar p={p} izler={secili} kapali={kapali} />{islenmis && <HamKalanlar p={p} izler={secili} kapali={kapali} />}</ul>
     {p.izler.some(z => z.solo) && <p className="s2 k">Solo burada sayılmaz, işaretli izlerin hepsi yazılır.</p>}
   </>;
 }

@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import type { AygitBilgisi, AyirAyari, Dert, Durum, EfektListesi, GuzelAyar, Islem, KopruOlay, ProjeOzeti, SesDurumu, SesKipi, SesOnerisi, Sonuc, ZincirKismasi } from '../ortak/sozlesme.ts';
 import type { Iz, Kimlik, Klip, Proje, Replik } from '../ortak/proje.ts';
-import { alimiAyir, alimSec, altindakiEskiler, binenReplikler, kayitlariTasi, klipSil, klipTasiYeniIze, metinsizMi, ozgunSes, SRT_ISLERI, uygula } from '../cekirdek/islemler.ts';
+import { alimiAyir, alimSec, altindakiEskiler, binenReplikler, kayitlariTasi, klipSil, klipTasiYeniIze, metinsizMi, ozgunSes, SRT_ISLERI, uygula, yerindeKalanlar } from '../cekirdek/islemler.ts';
 import { projeDosyasiMi } from '../cekirdek/yol.ts';
 import { HAZIR_DERTLER } from '../cekirdek/guzelPlan.ts';
-import { hamaDon, islenmisBelge, izGuzelAyari } from '../cekirdek/guzellestir.ts';
+import { guzelAyar, hamaDon, islenmisBelge, izGuzelAyari } from '../cekirdek/guzellestir.ts';
 import { kopru } from './kopru.ts';
 import { goster, kis, sigdir, sinirla, type Gorunum } from './mantik/gorunum.ts';
 import { cizilenAralik, donguAraligi, donguBasi, sonrakiHiz, type Aralik } from './mantik/dongu.ts';
@@ -18,7 +18,7 @@ export type Ekran = 'kayit' | 'duzelt' | 'guzel';
 export type PanelAdi = 'replikler' | 'giris' | 'alimlar' | 'ozellikler';
 export type PanelHali = 'acik' | 'ince' | 'gizli';
 export interface Eylem { ad: string; ipucu?: string; yap: () => void }
-export interface Uyari { no: number; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; eylemler: Eylem[]; konu?: 'giris' | 'cikis' | 'aygit' | 'alim' | 'kayit' | 'tasima' | 'dosya' | 'altyazi' | undefined; klip?: Kimlik | undefined }
+export interface Uyari { no: number; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; eylemler: Eylem[]; konu?: 'giris' | 'cikis' | 'aygit' | 'alim' | 'kayit' | 'tasima' | 'dosya' | 'altyazi' | undefined; klip?: Kimlik | undefined; altyazi?: Kimlik | undefined }
 export type KayitDurumu = 'yok' | 'geriSayim' | 'kayitta' | 'bitiyor';
 export interface SurenKayit { durum: KayitDurumu; kalanSn: number; replik: Kimlik | null; iz: Kimlik | null; izAdi: string; bas: number }
 const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null, izAdi: '', bas: 0 };
@@ -129,11 +129,14 @@ export function konumSimdi(): number {
 let uyariNo = 0;
 export function uyar(duzey: Uyari['duzey'], ileti: string, eylem?: Eylem | Eylem[], konu?: Uyari['konu'], klip?: Kimlik): void {
   const no = ++uyariNo, eylemler = eylem === undefined ? [] : Array.isArray(eylem) ? eylem : [eylem];
-  koy(s => ({ uyarilar: [...s.uyarilar.filter(u => u.ileti !== ileti && (u.konu !== konu || (konu !== 'alim' && konu !== 'tasima' && konu !== 'altyazi'))), { no, duzey, ileti, eylemler, konu: konu ?? s.uyarilar.find(u => u.ileti === ileti)?.konu, klip }].slice(-4) }));
+  koy(s => ({ uyarilar: [...s.uyarilar.filter(u => u.ileti !== ileti && (u.konu !== konu || (konu !== 'alim' && konu !== 'tasima'))), { no, duzey, ileti, eylemler, konu: konu ?? s.uyarilar.find(u => u.ileti === ileti)?.konu, klip, altyazi: konu === 'altyazi' ? s.durum?.proje?.altyazilar.at(-1)?.id : undefined }].slice(-4) }));
   if (duzey === 'bilgi' && konu !== 'alim') setTimeout(() => uyariKapat(no), 7000);
 }
 export const uyariKapat = (no: number): void => koy(s => ({ uyarilar: s.uyarilar.filter(u => u.no !== no) }));
-export const uyariGecerli = (s: Pick<ArayuzDurumu, 'durum'>, u: Uyari): boolean => u.konu === 'tasima' ? !!s.durum?.proje && kayikMi(s.durum.proje) : u.klip === undefined || !!s.durum?.proje?.klipler.some(k => k.id === u.klip);
+export const uyariGecerli = (s: Pick<ArayuzDurumu, 'durum'>, u: Uyari): boolean => {
+  const p = s.durum?.proje;
+  return u.konu === 'tasima' ? !!p && yerindeVar(p) : (u.klip === undefined || !!p?.klipler.some(k => k.id === u.klip)) && (u.altyazi === undefined || !!p?.altyazilar.some(a => a.id === u.altyazi));
+};
 
 const VAZGECTI = new Set(['vazgecildi', 'iptal', 'vazgec']);
 export async function cagir<T>(is: Promise<Sonuc<T>>, konu?: Uyari['konu']): Promise<T | undefined> {
@@ -184,9 +187,11 @@ export async function projeKapat(): Promise<void> {
 const EKLENIYOR = { video: 'Video ekleniyor', ses: 'Ses ekleniyor', srt: 'Replikler okunuyor' };
 export const dosyaUyarisiSil = (): void => { if (al().mesgul === null && al().uyarilar.some(u => u.konu === 'dosya')) koy(s => ({ uyarilar: s.uyarilar.filter(u => u.konu !== 'dosya') })); };
 async function ekleyipGoster(is: () => Promise<void>): Promise<void> {
-  const once = new Set(proje()?.izler.map(z => z.id));
+  const ilk = proje()?.id, once = new Set(proje()?.izler.map(z => z.id));
   await is();
-  const p = proje(), oz = new Set(p && ozgunSes(p)?.izler.map(z => z.id)), l = p?.izler.filter(z => !once.has(z.id) && !oz.has(z.id) && p.klipler.some(k => k.iz === z.id)) ?? [];
+  const p = proje();
+  if (p?.id !== ilk) return;
+  const oz = new Set(p && ozgunSes(p)?.izler.map(z => z.id)), l = p?.izler.filter(z => !once.has(z.id) && !oz.has(z.id) && p.klipler.some(k => k.iz === z.id)) ?? [];
   if (!l.length) return;
   if (al().ekran === 'duzelt') koy({ dikey: Number.MAX_SAFE_INTEGER });
   uyar('bilgi', l.length === 1 ? `“${l[0]!.ad}” eklendi.` : `${l.length} ses eklendi.`);
@@ -523,15 +528,14 @@ export function olayIsle(o: KopruOlay): void {
 }
 const tasimaOner = (duzey: Uyari['duzey'], ileti: string): void => uyar(duzey, ileti, { ad: 'Kayıtları da taşı', ipucu: 'Kayıtlar repliklerin yeni yerine taşınır; geri alınabilir', yap: () => {
   const p = proje(), i = p && kayitlariTasi(p);
-  if (i) void islemUygula(i); else uyar('bilgi', 'Taşınacak kayıt yok.');
+  if (i) void islemUygula(i); else uyar('bilgi', p && yerindeVar(p) ? 'Bu kayıt videonun başına sığmıyor. “Düzelt”te elle taşı.' : 'Taşınacak kayıt yok.');
 } }, 'tasima');
-const kayiklar = new WeakMap<Proje, boolean>();
-function kayikMi(p: Proje): boolean {
-  let v = kayiklar.get(p);
-  if (v === undefined) kayiklar.set(p, v = kayitlariTasi(p)?.ileri.some(d => d.tablo === 'klipler') ?? false);
-  return v;
+const projeBasi = (f: (p: Proje) => boolean): ((p: Proje) => boolean) => { const m = new WeakMap<Proje, boolean>(); return p => { let v = m.get(p); if (v === undefined) m.set(p, v = f(p)); return v; }; };
+const kayikMi = projeBasi(p => kayitlariTasi(p)?.ileri.some(d => d.tablo === 'klipler') ?? false), yerindeVar = projeBasi(p => kayikMi(p) || yerindeKalanlar(p).size > 0);
+function isinAyariDegisti(once: Proje, yeni: Proje, g: GuzelIsi): boolean {
+  const eski = new Map(once.izler.map(z => [z.id, z])), izler = new Set(yeni.klipler.filter(k => g.klipler.has(k.id)).map(k => k.iz));
+  return yeni.izler.some(z => { const e = eski.get(z.id); return !!e && izler.has(z.id) && JSON.stringify(guzelAyar(e)) !== JSON.stringify(guzelAyar(z)); });
 }
-const isinAyari = (p: Proje, g: GuzelIsi): string => { const izler = new Set(p.klipler.filter(k => g.klipler.has(k.id)).map(k => k.iz)); return JSON.stringify(p.izler.filter(z => izler.has(z.id)).map(z => [z.id, izAyari(p, z)])); };
 const IZSIZ = { duzenlenen: null, kayitIz: null, sonKayit: null, seciliIz: null, seritGorunum: null, acikAlimlar: null, guzelIz: null, guzelIsi: null, guzelNotlar: null, karsi: null, oneri: null } as const;
 const metinliVar = (l: readonly Replik[]): boolean => l.some(r => !metinsizMi(r));
 function durumIsle(d: Durum): void {
@@ -577,10 +581,10 @@ function durumIsle(d: Durum): void {
     if ([...s.secili].some(i => !var_.has(i))) ek.secili = new Set([...s.secili].filter(i => var_.has(i)));
   }
   const once = ayni && adimda ? s.durum?.proje : null, altyaziGeri = !!once && (SRT_ISLERI as readonly (string | null)[]).includes(d.yineleAd), oneriVar = s.uyarilar.some(u => u.konu === 'tasima');
-  if (altyaziGeri || (oneriVar && !kayitlariTasi(yeni))) ek.uyarilar = al().uyarilar.filter(u => u.konu !== 'tasima' && !(altyaziGeri && u.konu === 'altyazi'));
+  if (altyaziGeri || (oneriVar && !kayitlariTasi(yeni) && !yerindeVar(yeni))) ek.uyarilar = al().uyarilar.filter(u => u.konu !== 'tasima');
   koy(ek);
   if (once && ((altyaziGeri && oneriVar) || !kayikMi(once)) && kayikMi(yeni)) tasimaOner('uyari', 'Bazı kayıtların sesi repliklerin eski yerinde kaldı.');
-  if (once && s.guzelIsi && !s.guzelIsi.vazgeciliyor && isinAyari(once, s.guzelIsi) !== isinAyari(yeni, s.guzelIsi)) { guzelVazgec(); uyar('bilgi', 'Ayar değişti, güzelleştirme durduruldu.'); }
+  if (once && s.guzelIsi && !s.guzelIsi.vazgeciliyor && isinAyariDegisti(once, yeni, s.guzelIsi)) { guzelVazgec(); uyar('bilgi', 'Ayar değişti, güzelleştirme durduruldu.'); }
 }
 function saatIsle(o: Extract<KopruOlay, { t: 'saat' }>): void {
   const s = al();
