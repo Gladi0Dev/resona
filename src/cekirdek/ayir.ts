@@ -4,6 +4,7 @@ import { miksGoruntusu, zincirKanali } from './miks.ts';
 import { dosyaAdi } from './yol.ts';
 
 const AD_BOY = 40;
+export const SINIRSIZ_IZ = 'Sınırlayıcı izlere girmez. Üst üste koyunca miksten yüksek çıkabilir.';
 const kisalt = (ad: string, n: number): string => ad.length <= n ? ad : ad.slice(0, n).replace(/[\ud800-\udbff]$/, '').replace(/[. ]+$/, '');
 
 export function izDosyaAdi(p: Proje, iz: Iz): string {
