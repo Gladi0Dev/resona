@@ -11,7 +11,7 @@ export const DERT_CUMLESI: Record<Dert, string> = {
   banyo: 'Kelimelerin arkasında yankı var. Azalır, tümüyle gitmez.',
   ufleme: 'P ve B harflerinde gümleyen ses.',
   roket: 'Arkada fan sesi var. Sözün altında biraz kalabilir.',
-  vizilti: 'Sürekli tek notada öten ince ses.',
+  vizilti: 'Arkada hep aynı tonda öten bir ses.',
   yilan: 'S, ş ve ç harfleri kulağı tırmalıyor.',
   fisilti: 'Bir yeri çok alçak, bir yeri çok yüksek.',
   kirmizi: 'Ses patlamış. Yumuşar; çok patlaksa yeniden kaydet.',

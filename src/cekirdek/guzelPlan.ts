@@ -134,7 +134,7 @@ const CUMLE: Partial<Record<Dert, readonly [string, string]>> = {
   banyo: ['Odada yankı var.', 'Odada yankı olabilir.'],
   roket: ['Arkada sürekli bir gürültü var.', 'Arkada hafif bir gürültü olabilir.'],
   ufleme: ['P ve B harflerinde patlama var.', 'Yer yer hafif patlama olabilir.'],
-  vizilti: ['Sürekli öten ince bir ses var.', 'Hafif bir ötme olabilir.'],
+  vizilti: ['Arkada hep aynı tonda öten bir ses var.', 'Arkada hafif bir ötme olabilir.'],
   yilan: ['S ve Ş harfleri çok keskin.', 'S ve Ş harfleri keskin olabilir.'],
   kirmizi: ['Ses yer yer patlamış.', 'Ses birkaç yerde patlamış olabilir.'],
 };

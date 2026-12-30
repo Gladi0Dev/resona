@@ -37,8 +37,8 @@ function Oneri({ z, dertler, kapali }: { z: Iz; dertler: readonly Dert[]; kapali
 
 function Kartlar({ z, dertler, kapali }: { z: Iz; dertler: readonly Dert[]; kapali: boolean }) {
   const a = izAyari(z), l = DERTLER.filter(d => dertler.includes(d.kimlik));
-  const kume = (ad: string, k: typeof l) => k.length > 0 && <section className="kartK" aria-label={ad}><h3>{ad}</h3><div className="kartlar">{k.map(d => { const secili = a.dertler.includes(d.kimlik); return <button key={d.kimlik} className="kart" role="checkbox" aria-checked={secili} disabled={kapali} onClick={() => guzelAyarla(dertCevir(a, d.kimlik))}>
-    <i className="kutucuk">{secili && <Simge ad="tik" />}</i><b>{d.ad}</b><span>{DERT_CUMLESI[d.kimlik]}</span></button>; })}</div></section>;
+  const kume = (ad: string, k: typeof l) => k.length > 0 && <section className="kartK" aria-label={ad}><h3>{ad}</h3><div className="kartlar">{k.map(d => { const secili = a.dertler.includes(d.kimlik); return <button key={d.kimlik} className="kart" role="checkbox" aria-label={d.ad} aria-describedby={`dert-${d.kimlik}`} aria-checked={secili} disabled={kapali} onClick={() => guzelAyarla(dertCevir(a, d.kimlik))}>
+    <i className="kutucuk">{secili && <Simge ad="tik" />}</i><b>{d.ad}</b><span id={`dert-${d.kimlik}`}>{DERT_CUMLESI[d.kimlik]}</span></button>; })}</div></section>;
   return <>{kume('Mikrofonun nasıl?', l.filter(d => d.mikrofon))}{kume('Başka derdi var mı?', l.filter(d => !d.mikrofon))}</>;
 }
 
