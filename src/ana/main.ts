@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { KAYNAK_ADRESI, URUN_ADI, UYGULAMA_KIMLIGI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
-import { alimDinleme } from '../cekirdek/islemler.ts';
+import { alimDinleme, yalnizIsaret } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { DepoHatasi } from '../cekirdek/depo.ts';
 import { sesxYaz } from '../cekirdek/sesx.ts';
@@ -357,7 +357,7 @@ function ipcKur(): void {
   k('birakilanProje', [dizge(32767, 3)], yol => { istenen = yol; return istenenProjeyiAc(); });
   k('projeKapat', [], sessiz(() => projeyiKapat()));
   k('kapanisHazir', [], sessiz(() => kapanisHazir?.()));
-  k('uygula', [islem], async i => { await kayitsiz().islemUygula(i); return tamam; });
+  k('uygula', [islem], async i => { await (yalnizIsaret(i) ? acik() : kayitsiz()).islemUygula(i); return tamam; });
   k('geriAl', [], sessiz(() => kayitsiz().geriAl()));
   k('yinele', [], sessiz(() => kayitsiz().yinele()));
   k('noktaKoy', [dizge(200, 1)], async ad => ({ tamam: true, deger: acik().nokta(ad) }));

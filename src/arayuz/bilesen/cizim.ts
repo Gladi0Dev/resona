@@ -1,5 +1,6 @@
-import type { Kimlik, Klip, Proje } from '../../ortak/proje.ts';
+import type { Isaret, Kimlik, Klip, Proje } from '../../ortak/proje.ts';
 import { cetvelAdimi, pikselde, type Gorunum } from '../mantik/gorunum.ts';
+import { ISARET_BOY, isaretYerleri, siraliIsaretler, type IsaretYeri } from '../mantik/isaret.ts';
 import { klipAlimi, replikAdi } from '../mantik/replik.ts';
 import { turet } from '../mantik/renk.ts';
 import { canliSutunlar, type CanliDalga } from '../mantik/serit.ts';
@@ -15,20 +16,20 @@ export const ROZET_GENIS = 110;
 
 export interface CanliKlip { ust: number; boy: number; ad: string; ilk: number; son: number; dalga: CanliDalga }
 export interface AlimKatlari { ust: number; kat: number; renk: string; l: { klip: Klip | null; kul: boolean }[] }
-export interface CizimGirdisi { p: Proje; g: Gorunum; en: number; boy: number; yer: IzYerleri; kayit: CanliKlip | null; kayitIz: Kimlik | null; dikey: number; secili: ReadonlySet<Kimlik>; cizgi: number | null; rozetler?: ReadonlyMap<Kimlik, unknown>; katlar?: AlimKatlari | null }
+export interface CizimGirdisi { p: Proje; g: Gorunum; en: number; boy: number; yer: IzYerleri; kayit: CanliKlip | null; kayitIz: Kimlik | null; dikey: number; tavan: number; seciliIsaret: Kimlik | null; secili: ReadonlySet<Kimlik>; cizgi: number | null; rozetler?: ReadonlyMap<Kimlik, unknown>; katlar?: AlimKatlari | null }
 
-export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, kayit, kayitIz, dikey, secili, cizgi, rozetler, katlar }: CizimGirdisi): void {
+export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, kayit, kayitIz, dikey, tavan, seciliIsaret, secili, cizgi, rozetler, katlar }: CizimGirdisi): void {
   const { buyuk, kucuk, basamak } = cetvelAdimi(g.sik, p.oran), bas = g.bas / p.oran, son = (g.bas + en * g.sik) / p.oran;
   const kac = Math.round(buyuk / kucuk);
   for (let i = Math.ceil(bas / kucuk); i * kucuk <= son; i++) {
     x.fillStyle = i % kac ? '#222527' : '#34393B';
-    x.fillRect(Math.round(pikselde(g, i * kucuk * p.oran)), CETVEL, 1, boy - CETVEL);
+    x.fillRect(Math.round(pikselde(g, i * kucuk * p.oran)), tavan, 1, boy - tavan);
   }
   x.save();
-  x.beginPath(); x.rect(0, CETVEL, en, boy - CETVEL); x.clip();
+  x.beginPath(); x.rect(0, tavan, en, boy - tavan); x.clip();
   p.izler.forEach((z, i) => {
-    const izBoy = yer.boy[i] ?? 0, y = CETVEL + (yer.ust[i] ?? 0) - dikey;
-    if (y > boy || y + izBoy < CETVEL) return;
+    const izBoy = yer.boy[i] ?? 0, y = tavan + (yer.ust[i] ?? 0) - dikey;
+    if (y > boy || y + izBoy < tavan) return;
     if (z.id === kayitIz) { x.fillStyle = 'rgb(255 90 77 / .08)'; x.fillRect(0, y, en, izBoy - 1); }
     x.fillStyle = '#3A3F42'; x.fillRect(0, y + izBoy - 1, en, 1);
     const soluk = z.sustur || (!z.solo && p.izler.some(q => q.solo));
@@ -39,18 +40,24 @@ export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, ka
     }
   });
   katlar?.l.forEach(({ klip: k, kul }, i) => {
-    const y = CETVEL + katlar.ust + i * katlar.kat - dikey;
-    if (y > boy || y + katlar.kat < CETVEL) return;
+    const y = tavan + katlar.ust + i * katlar.kat - dikey;
+    if (y > boy || y + katlar.kat < tavan) return;
     x.fillStyle = 'rgb(17 19 20 / .55)'; x.fillRect(0, y, en, katlar.kat - 1);
     x.fillStyle = '#3A3F42'; x.fillRect(0, y + katlar.kat - 1, en, 1);
     const a = k ? pikselde(g, k.bas) : 0, b = k ? pikselde(g, k.bas + k.uzunluk) : -1;
     if (k && b >= 0 && a <= en) klipCiz(x, p, k, a, b, y + 3, katlar.kat - 7, g, en, katlar.renk, false, !kul, 0, 0);
   });
-  if (kayit) canliCiz(x, kayit, g, en, CETVEL + kayit.ust - dikey + 2);
-  if (cizgi !== null) { x.fillStyle = '#F0B43C'; x.fillRect(Math.round(pikselde(g, cizgi)), CETVEL, 1, boy); }
+  if (kayit) canliCiz(x, kayit, g, en, tavan + kayit.ust - dikey + 2);
+  const isaretler = isaretYerleri(p.isaretler, g, en, isaretEni);
+  x.globalAlpha = 0.6;
+  let cizilen = -1;
+  for (const { i, x: a } of isaretler) { const q = Math.round(a); if (q > cizilen) { cizilen = q; x.fillStyle = turet(i.renk).renk; x.fillRect(q, tavan, 1, boy - tavan); } }
+  x.globalAlpha = 1;
+  if (cizgi !== null) { x.fillStyle = '#F0B43C'; x.fillRect(Math.round(pikselde(g, cizgi)), tavan, 1, boy); }
   x.restore();
   x.fillStyle = '#25282A'; x.fillRect(0, 0, en, CETVEL);
   x.fillStyle = '#3A3F42'; x.fillRect(0, CETVEL - 1, en, 1);
+  if (tavan > CETVEL) isaretleriCiz(x, isaretler, en, tavan, seciliIsaret);
   x.font = `13px ${YAZI}`; x.textBaseline = 'middle'; x.textAlign = 'left';
   for (let i = Math.floor(bas / kucuk); i * kucuk <= son; i++) {
     const px = Math.round(pikselde(g, i * kucuk * p.oran)), ana = i % kac === 0;
@@ -58,6 +65,44 @@ export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, ka
     if (!ana) continue;
     const yazi = kisaZaman(i * kucuk, basamak);
     if (px + 4 + x.measureText(yazi).width <= en) { x.fillStyle = '#B4B8B8'; x.fillText(yazi, px + 4, 11); }
+  }
+}
+
+let olcer: CanvasRenderingContext2D | null = null;
+const isaretEnleri = new Map<string, number>();
+export function isaretEni(ad: string): number {
+  let w = isaretEnleri.get(ad);
+  if (w !== undefined) return w;
+  olcer ??= document.createElement('canvas').getContext('2d');
+  if (!olcer) return 60;
+  olcer.font = `13px ${YAZI}`; w = olcer.measureText(ad).width;
+  if (isaretEnleri.size > 2000) isaretEnleri.clear();
+  isaretEnleri.set(ad, w);
+  return w;
+}
+export const cizelgeIsaretleri = (l: readonly Isaret[], g: Gorunum, en: number): IsaretYeri[] => isaretYerleri(l, g, en, isaretEni);
+function isaretleriCiz(x: CanvasRenderingContext2D, l: readonly IsaretYeri[], en: number, tavan: number, secili: Kimlik | null): void {
+  x.fillStyle = '#1D1F21'; x.fillRect(0, CETVEL, en, ISARET_BOY);
+  x.fillStyle = '#3A3F42'; x.fillRect(0, tavan - 1, en, 1);
+  x.font = `13px ${YAZI}`; x.textBaseline = 'middle'; x.textAlign = 'left';
+  for (const { i, x: a, w } of l) {
+    const c = turet(i.renk), q = Math.round(a), sec = i.id === secili, y = CETVEL + 2, h = ISARET_BOY - 5;
+    x.fillStyle = sec ? '#E8E8E4' : c.baslik; x.beginPath(); x.roundRect(q, y, w, h, [0, 4, 4, 0]); x.fill();
+    x.fillStyle = c.renk; x.fillRect(q, y, 3, h + 3);
+    const yazi = w > 20 ? sigan(x, i.ad, w - 11) : '';
+    if (yazi) { x.fillStyle = sec ? '#17181A' : '#E8E8E4'; x.fillText(yazi, q + 7, y + h / 2 + 0.5); }
+  }
+}
+export function flamaCiz(x: CanvasRenderingContext2D, l: readonly Isaret[], g: Gorunum, en: number, boy: number, cizgi = true): void {
+  let once = -Infinity;
+  for (const i of siraliIsaretler(l)) {
+    const q = Math.round(pikselde(g, i.konum));
+    if (q > en) break;
+    if (q < -10 || q === once) continue;
+    once = q;
+    x.fillStyle = turet(i.renk).dalga;
+    if (cizgi) { x.globalAlpha = 0.6; x.fillRect(q, 0, 1, boy); x.globalAlpha = 1; }
+    x.beginPath(); x.moveTo(q, 0); x.lineTo(q + 9, 4); x.lineTo(q, 8); x.fill();
   }
 }
 
@@ -115,7 +160,7 @@ function sigan(x: CanvasRenderingContext2D, m: string, en: number): string {
   const a = `${Math.round(en)}|${m}`, v = enler.get(a);
   if (v !== undefined) return v;
   let s = m;
-  if (x.measureText(m).width > en) { let l = 0, u = m.length; while (l < u) { const o = (l + u + 1) >> 1; if (x.measureText(m.slice(0, o) + '…').width <= en) l = o; else u = o - 1; } s = l ? m.slice(0, l).trimEnd() + '…' : ''; }
+  if (x.measureText(m).width > en) { let l = 0, u = m.length; while (l < u) { const o = (l + u + 1) >> 1; if (x.measureText(m.slice(0, o) + '…').width <= en) l = o; else u = o - 1; } if (/[\uD800-\uDBFF]/.test(m.charAt(l - 1))) l--; s = l ? m.slice(0, l).trimEnd() + '…' : ''; }
   if (enler.size > 2000) enler.clear();
   enler.set(a, s);
   return s;

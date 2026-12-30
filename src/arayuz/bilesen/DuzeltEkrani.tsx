@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { enYuksekKazanc, izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
+import { enYuksekKazanc, isaretSil, izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
 import { aktarAc, boyKoy, geriAl, islemUygula, kayitta, konumSimdi, proje, projesi, useArayuz, uyar } from '../durum.ts';
 import { kis } from '../mantik/gorunum.ts';
 import { klipAlimi, replikAdi } from '../mantik/replik.ts';
@@ -9,14 +9,16 @@ import { paylastir } from '../mantik/yerlesim.ts';
 import { dbYaz, sayiYaz } from '../mantik/yazim.ts';
 import { AlimPaneli } from './AlimPaneli.tsx';
 import { Cizelge, hepsiniGoster, yakinlastirDugme } from './Cizelge.tsx';
+import { IsaretOzellikleri } from './Isaretler.tsx';
 import { VideoCubugu } from './KayitEkrani.tsx';
 import { Ayrac, degisken, Panel, Simge, Surgu, useBoy } from './ortak.tsx';
 import { ProjeHaritasi } from './ProjeHaritasi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
 
 export const secileniSil = (): void => {
-  const p = proje(), { secili, seciliIz } = useArayuz.getState();
+  const p = proje(), { secili, seciliIz, seciliIsaret } = useArayuz.getState();
   if (!p || kayitta()) return;
+  if (seciliIsaret !== null) return void islemUygula(isaretSil(p, [seciliIsaret]));
   if (secili.size) return void islemUygula(klipSil(p, [...secili]));
   const z = p.izler.find(x => x.id === seciliIz), n = p.klipler.filter(k => k.iz === seciliIz).length;
   if (!z) return;
@@ -31,7 +33,8 @@ export const imlectenBol = (): void => {
 };
 
 function Ozellikler({ boy }: { boy: number | undefined }) {
-  const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), kapali = useArayuz(s => kayitta(s) || !!s.durum?.salt), l = p.klipler.filter(k => secili.has(k.id)), k = l[0];
+  const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), kapali = useArayuz(s => kayitta(s) || !!s.durum?.salt), l = p.klipler.filter(k => secili.has(k.id)), k = l[0], isaretNo = useArayuz(s => s.seciliIsaret), isaret = p.isaretler.find(x => x.id === isaretNo);
+  if (isaret) return <Panel ad="ozellikler" ozet={isaret.ad} sinif="ozellik" boy={boy}><IsaretOzellikleri key={isaret.id} i={isaret} oran={p.oran} kapali={kapali} /></Panel>;
   if (!k) return <Panel ad="ozellikler" ozet="seçili klip yok" sinif="ozellik" boy={boy}><p className="not">Bir klibe tıkla: ses düzeyi ve tekrarları burada açılır.</p></Panel>;
   const { replik } = klipAlimi(p, k), iz = p.izler.find(z => z.id === k.iz), ad = l.length > 1 ? `${l.length} klip` : replik ? replikAdi(p, replik) : k.ad, duzey = enYuksekKazanc(l);
   return <Panel ad="ozellikler" ozet={ad} sinif="ozellik" boy={boy}>
@@ -48,7 +51,7 @@ function Ozellikler({ boy }: { boy: number | undefined }) {
 
 const CIZELGE_EN_AZ = 560, SAG_EN_AZ = 250, BASLIK_EN_AZ = 180, VIDEO_EN_AZ = 90, CUBUKLAR = 48, OZELLIK_EN_AZ = 110, ALIM_EN_AZ = 150, INCE = 37;
 export function DuzeltEkrani() {
-  const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), boylar = useArayuz(s => s.boylar);
+  const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null || s.seciliIsaret !== null), isaretSecili = useArayuz(s => s.seciliIsaret !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), boylar = useArayuz(s => s.boylar);
   const kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok), aracKoy = (a: 'sec' | 'kes') => () => useArayuz.setState({ arac: a });
   const [sag] = paylastir(en - 1, CIZELGE_EN_AZ, [{ enAz: SAG_EN_AZ, varsayilan: kis(en * 0.21, 280, 520), istenen: boylar.sagD }]), cizEn = en - 1 - sag!.boy;
   const baslikCok = Math.max(BASLIK_EN_AZ, Math.min(480, cizEn - 260)), baslik = kis(boylar.baslik ?? (en < 1240 ? 232 : en < 2400 ? 296 : 340), BASLIK_EN_AZ, baslikCok);
@@ -61,7 +64,7 @@ export function DuzeltEkrani() {
         <button className="dg" disabled={suruyor} aria-pressed={arac === 'sec'} title="Seç, taşı, kenarından kırp" onClick={aracKoy('sec')}><Simge ad="sec" />Seç<kbd>V</kbd></button>
         <button className="dg" disabled={suruyor} aria-pressed={arac === 'kes'} title="Tıkladığın yerden kes" onClick={aracKoy('kes')}><Simge ad="kes" />Kes<kbd>R</kbd></button>
         <span className="dikey" />
-        <button className="dg" disabled={!silinir || suruyor} title={izSecili ? 'Seçili izi sil (Delete)' : 'Seçili klibi sil (Delete)'} onClick={secileniSil}><Simge ad="cop" />{izSecili ? 'İzi sil' : 'Sil'}</button>
+        <button className="dg" disabled={!silinir || suruyor} title={isaretSecili ? 'Seçili işareti sil (Delete)' : izSecili ? 'Seçili izi sil (Delete)' : 'Seçili klibi sil (Delete)'} onClick={secileniSil}><Simge ad="cop" />{izSecili ? 'İzi sil' : 'Sil'}</button>
         <button className="dg" disabled={suruyor || !p.klipler.length} title="Her izi ayrı WAV dosyası yapar" onClick={() => aktarAc('izler')}><Simge ad="disa" />İzleri ayır</button>
         <span className="es" />
         <button className="dg kare duz" title="Uzaklaştır (−)" aria-label="Uzaklaştır" onClick={() => yakinlastirDugme(1 / 1.6)}><Simge ad="eksi" /></button>

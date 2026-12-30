@@ -17,6 +17,7 @@ const SIMGE: Record<string, string | [string, typeof D]> = {
   ses: 'M2 6.2v3.6h2L6.5 12V4L4 6.2zM9 6a3 3 0 0 1 0 4M11 4a6 6 0 0 1 0 8', cop: 'M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 9h5.8l.6-9',
   kalem: 'm3 13 .7-3L10.5 3.2l2.3 2.3L6 12.3zM9 4.7 11.3 7', imlecten: 'M3 2.5v11M3 3.5h5.5L7 5.7l1.5 2.3H3M11.5 9.2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   dongu: 'M3.7 5.5h6.8A2.5 2.5 0 0 1 13 8M12.3 10.5H5.5A2.5 2.5 0 0 1 3 8M6 3.2 3.7 5.5 6 7.8M10 8.2l2.3 2.3L10 12.8',
+  bayrak: 'M4 2.5v11.5M4 3h8.5L10.3 6l2.2 3H4',
   bos: 'M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z', yeniden: 'M12.5 8A4.5 4.5 0 1 1 11 4.6M11.3 2v3H8.4',
 };
 export function Simge({ ad }: { ad: string }) {

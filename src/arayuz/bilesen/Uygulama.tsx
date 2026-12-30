@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { URUN_ADI } from '../../ortak/sozlesme.ts';
-import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy, geriAl, guzelIzi, kayitDugmesi, kaydiDurdur, kayitta, noktaKoy, panelKoy, proje, projeKapat, provaDugmesi, replikSec, sarCal, secimiKaldir, sesSec, suruk, tarafCevir, tercihKoy, useArayuz, uyariGecerli, uyariKapat, yerlesimiSifirla, yinele, type Ekran, type PanelAdi } from '../durum.ts';
+import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy, geriAl, guzelIzi, isaretAtla, isaretKoy, kayitDugmesi, kaydiDurdur, kayitta, noktaKoy, panelKoy, proje, projeKapat, provaDugmesi, replikSec, sarCal, secimiKaldir, sesSec, suruk, tarafCevir, tercihKoy, useArayuz, uyariGecerli, uyariKapat, yerlesimiSifirla, yinele, type Ekran, type PanelAdi } from '../durum.ts';
 import { komsuSes } from '../mantik/guzel.ts';
 import { komsu, sirali } from '../mantik/replik.ts';
 import { Acilis } from './Acilis.tsx';
@@ -24,6 +24,8 @@ function tusIsle(e: KeyboardEvent): void {
   if (yazi) return;
   const yap = (f: () => unknown): void => { e.preventDefault(); f(); };
   if (e.code === 'Space' && !ctrl && !e.altKey) { if (!e.repeat) yap(() => (kayitta() ? kaydiDurdur() : e.shiftKey ? void kayitDugmesi() : calDur())); else e.preventDefault(); return; }
+  if (t === 'm' && !ctrl && !e.altKey && !(surgu && ayar.matches('select'))) return yap(() => { if (!e.repeat) isaretKoy(); });
+  if (ctrl && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return yap(() => isaretAtla(e.key === 'ArrowLeft' ? -1 : 1));
   if (ctrl) {
     const harf = /^[a-zçğıöşü]$/.test(t) ? t : e.code.replace(/^Key/, '').toLowerCase();
     if (harf === 'z') return yap(() => void (e.shiftKey ? yinele() : geriAl()));

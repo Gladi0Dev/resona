@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import type { DonusNoktasi, Durum, Islem, Karsilastirma, KopruOlay, MiksGoruntusu, ProjeOzeti, VideoBilgisi } from '../ortak/sozlesme.ts';
 import { Depo, DepoHatasi } from '../cekirdek/depo.ts';
-import { belgeKur, islemKur, sesEkle, srtBirlestir, uygula, videoEkle } from '../cekirdek/islemler.ts';
+import { belgeKur, islemKur, sesEkle, srtBirlestir, uygula, videoEkle, yalnizIsaret } from '../cekirdek/islemler.ts';
 import { miksEksikleri, miksGoruntusu, type AralikOlcusu } from '../cekirdek/miks.ts';
 import { islenmisBelge } from '../cekirdek/guzellestir.ts';
 import { srtOku } from '../cekirdek/srt.ts';
@@ -72,12 +72,12 @@ export class Oturum {
     const d = this.depo, kayip = this.kayipSes();
     return { proje: d.proje, surum: d.surum, geriAd: d.geriAd, yineleAd: d.yineleAd, diskte: d.diskte, kurtarilan: this.kurtarilan, salt: d.salt !== null, ...(d.salt === null ? {} : { saltNedeni: d.salt }), ...(kayip.length ? { kayipSes: kayip } : {}) };
   }
-  private degisti(): void {
+  private degisti(sesDegisti = true): void {
     if (this.kapandi || !this.acildi) return;
     this.a.yay({ t: 'durum', durum: this.durum() });
     if (!this.depo.diskte && !this.yazmaUyarildi) { this.yazmaUyarildi = true; this.uyar('hata', 'Değişiklikler diske yazılamıyor. Diskte yer aç; program yeniden deneyecek.'); }
     if (this.depo.diskte) this.yazmaUyarildi = false; else this.yazmayiYinele();
-    this.miksYolla();
+    if (sesDegisti) this.miksYolla();
   }
   private yazmayiYinele(): void {
     this.yenidenYaz ??= setTimeout(() => {
@@ -93,7 +93,7 @@ export class Oturum {
     const kur = (p: Proje): MiksGoruntusu => miksGoruntusu(p, this.depo.surum, this.depo.yolCoz, { karsilastirma: this.a.karsilastirma?.() ?? null, olcu: this.a.olcu });
     this.a.miks(this.a.miksKur ? this.a.miksKur(this.proje, kur) : kur(this.proje));
   }
-  async islemUygula(i: Islem): Promise<void> { this.depo.uygula(i); this.degisti(); }
+  async islemUygula(i: Islem): Promise<void> { this.depo.uygula(i); this.degisti(!yalnizIsaret(i)); }
   geriAl(): void { if (this.depo.geriAl()) this.degisti(); }
   yinele(): void { if (this.depo.yinele()) this.degisti(); }
   nokta(ad: string): boolean { const yeni = this.depo.nokta(ad); if (yeni) this.degisti(); return yeni; }

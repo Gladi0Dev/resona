@@ -2,6 +2,7 @@ import type { Alim, Iz, Karakter, Kimlik, Klip, Proje, Replik, Video } from '../
 import type { Islem } from '../../ortak/sozlesme.ts';
 import { islemKur, kayitIzi, metinsizMi, replikAdi as cekirdekAdi, replikDegistir, ozgunSes, replikKisi, replikKlipleri, uygula, videodanKayma } from '../../cekirdek/islemler.ts';
 import { dbDogrusal } from '../../cekirdek/miks.ts';
+import { sonIsaret } from './isaret.ts';
 
 const TAMAM: ReadonlySet<Replik['durum']> = new Set(['kaydedildi', 'secildi', 'onaylandi', 'mikste', 'bitti']);
 export const tamamMi = (r: Replik): boolean => TAMAM.has(r.durum);
@@ -92,4 +93,5 @@ export const projeUzunlugu = (p: Proje): number => {
   return u;
 };
 export const aktarUzunlugu = (p: Proje): number => Math.max(0, ...p.klipler.map(k => k.bas + k.uzunluk), ...p.videolar.filter(v => v.goster).map(v => v.bas + v.uzunluk));
-export const imlecSiniri = (p: Proje): number => Math.round(Math.max(projeUzunlugu(p) * 1.1, p.oran * (p.videolar.some(v => v.goster) ? 10 : 14400)));
+export const isaretliUzunluk = (p: Proje): number => Math.max(projeUzunlugu(p), sonIsaret(p.isaretler));
+export const imlecSiniri = (p: Proje): number => Math.round(Math.max(projeUzunlugu(p) * 1.1, sonIsaret(p.isaretler), p.oran * (p.videolar.some(v => v.goster) ? 10 : 14400)));

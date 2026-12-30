@@ -1,12 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import type { Kesir, Kimlik, Proje } from '../../ortak/proje.ts';
 import { cetvelAdimi, kis, pikselde, type Gorunum } from '../mantik/gorunum.ts';
+import { isaretYakin, sonIsaret } from '../mantik/isaret.ts';
 import { turet } from '../mantik/renk.ts';
 import {
   AkanImlec, BOY_EN_AZ, BOY_VARSAYILAN, boyEnCok, boySinirla, CanliDalga, canliSutunlar, elleDegisti as elleDegis, eneCevir, enYakinSik, gorunenBoy, hepsi, izle, IZLEME_BASI,
   kareAtla, kareBoyu, kareHizi, katlar, oradaki, pencere, pencereKaydir, pencereOrtala, secilenYer, seritDizini, sinirda, tumBoy, uctanCek, yakinlas, type CanliKayit, type SeritDizini, type SeritKlip, type Sinir,
 } from '../mantik/serit.ts';
 import { dbSayi, kisaZaman, sayacYaz, sayiYaz } from '../mantik/yazim.ts';
+import { flamaCiz } from './cizim.ts';
 import { degisken, Simge, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
 import '../stil/serit.css';
 
@@ -125,7 +127,7 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
   const cizilen = useRef({ y: '', p: null as Proje | null, h: '', hp: null as Proje | null, c: '', eksik: 0, taze: 0, bekle: 0, ms: 0, surum: 0 });
 
   const disEn = o.gorunumEn || en;
-  const sinir = (): Sinir => ({ uzunluk: gorunenBoy(d.uzunluk, o.imlecOku(), p.oran), en, oran: p.oran, enYakin: o.enYakin !== undefined ? eneCevir({ bas: 0, sik: o.enYakin }, disEn, en).sik : enYakinSik(p.oran, hiz) });
+  const sinir = (): Sinir => ({ uzunluk: Math.max(gorunenBoy(d.uzunluk, o.imlecOku(), p.oran), sonIsaret(p.isaretler)), en, oran: p.oran, enYakin: o.enYakin !== undefined ? eneCevir({ bas: 0, sik: o.enYakin }, disEn, en).sik : enYakinSik(p.oran, hiz) });
   const oku = (s: Sinir): Gorunum => { const g = o.gorunumOku(); return g ? sinirda(eneCevir(g, disEn, en), s) : hepsi(s); };
   const yaz = (g: Gorunum): void => o.gorunumKoy(eneCevir(g, en, disEn));
   const elle = (f: (g: Gorunum, s: Sinir) => Gorunum): void => {
@@ -158,7 +160,8 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     else if (s.tur === 'boy') { if (iptal) o.boyKoy(s.once, true); else if (s.son !== null) o.boyKoy(s.son, true); }
     else if (iptal && s.basladi) elle(() => s.g0);
   };
-  const scrub = (): void => { if (fare.current !== null) { const s = sinir(); git(secilenYer(oku(s), fare.current, s, hiz)); } };
+  const isaretli = (x: number): number => { const s = sinir(), g = oku(s); return isaretYakin(p.isaretler, g, kis(x, 0, en))?.konum ?? secilenYer(g, x, s, hiz); };
+  const scrub = (): void => { if (fare.current !== null) git(isaretli(fare.current)); };
   const yeri = (e: { clientX: number }, k: HTMLElement | null): number => e.clientX - (k?.getBoundingClientRect().left ?? 0);
   const kok = (e: PE): { no: number; x: number; y: number } => ({ no: e.pointerId, x: e.clientX, y: e.clientY });
 
@@ -167,7 +170,7 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     if (!en || (e.button !== 0 && e.button !== 1)) return;
     if (e.button === 1) { e.preventDefault(); return basla(e, { ...kok(e), el: e.currentTarget, tur: 'kay', g0: oku(sinir()), basladi: false }); }
     if (o.kayittaMi()) return;
-    if (e.shiftKey && o.bolgeCiz) { const q = sinir(), t = secilenYer(oku(q), fare.current, q, hiz); return basla(e, { ...kok(e), el: e.currentTarget, tur: 'bolge', t0: t, t, basladi: false }); }
+    if (e.shiftKey && o.bolgeCiz) { const t = isaretli(fare.current); return basla(e, { ...kok(e), el: e.currentTarget, tur: 'bolge', t0: t, t, basladi: false }); }
     const caliyordu = o.caliyorMu(), once = o.imlecOku();
     if (caliyordu) o.dur();
     basla(e, { ...kok(e), el: e.currentTarget, tur: 'imlec', once, caliyordu, basladi: false, bekle: false });
@@ -193,7 +196,7 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     if (s.tur === 'boy') { const y = boySinirla(s.boy0 + s.y - e.clientY, ekran); if (y !== (s.son ?? s.boy0)) { s.son = y; o.boyKoy(y, false); } return; }
     if (!s.basladi && Math.abs(x - s.x) < 3) return;
     s.basladi = true;
-    if (s.tur === 'bolge') { const q = sinir(); s.t = secilenYer(oku(q), fare.current ?? 0, q, hiz); o.bolgeCiz?.(s.t0, s.t, false); }
+    if (s.tur === 'bolge') { s.t = isaretli(fare.current ?? 0); o.bolgeCiz?.(s.t0, s.t, false); }
     else if (s.tur === 'imlec') s.bekle = true;
     else if (s.tur === 'kay') elle((_, q) => sinirda({ sik: s.g0.sik, bas: s.g0.bas - (x - s.x) * s.g0.sik }, q));
     else if (s.tur === 'pencere') elle((_, q) => pencereKaydir(s.g0, x - s.x, q, enH));
@@ -268,11 +271,11 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     if (yDegisti || hDegisti) { c.bekle = 100; c.taze = 8; }
     if (yDegisti || yeniden) {
       const x = tY.current && tuvalHazirla(tY.current, en, yBoy);
-      if (x) { c.eksik = (c.eksik & 2) | (yakinCiz(x, d, g, en, yBoy, kat.cetvel, p.oran, hiz, o.seciliReplik ?? null, o.tepeOku) ? 1 : 0); c.y = aY; c.p = p; c.ms = ms; }
+      if (x) { c.eksik = (c.eksik & 2) | (yakinCiz(x, d, g, en, yBoy, kat.cetvel, p.oran, hiz, o.seciliReplik ?? null, o.tepeOku) ? 1 : 0); flamaCiz(x, p.isaretler, g, en, yBoy); c.y = aY; c.p = p; c.ms = ms; }
     }
     if (hDegisti || (yeniden && (yeniTepeler || c.taze > 0 || c.eksik & 2))) {
       const x = tH.current && tuvalHazirla(tH.current, enH, hBoy);
-      if (x) { c.eksik = (c.eksik & 1) | (haritaCiz(x, d, tum, enH, hBoy, p.oran, o.tepeOku) ? 2 : 0); c.h = aH; c.hp = p; c.ms = ms; }
+      if (x) { c.eksik = (c.eksik & 1) | (haritaCiz(x, d, tum, enH, hBoy, p.oran, o.tepeOku) ? 2 : 0); flamaCiz(x, p.isaretler, { bas: 0, sik: tum / enH }, enH, hBoy); c.h = aH; c.hp = p; c.ms = ms; }
     }
     if (yeniTepeler) c.surum = surum;
     if (yeniden) { c.bekle = Math.min(2000, c.bekle * 1.7); c.taze--; }
@@ -296,8 +299,8 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     if (b) {
       if (b.hidden !== (m === null)) b.hidden = m === null;
       if (m !== null) {
-        const t = secilenYer(g, m, q, hiz), r = oradaki(d, t);
-        yazKoy(b, sayacYaz(t, p.oran).replace(/^00:/, '') + (r ? ` · ${r.no}${r.yazi ? ` · ${r.yazi}` : ''}` : ''));
+        const isaret = isaretYakin(p.isaretler, g, m), t = isaret?.konum ?? secilenYer(g, m, q, hiz), r = isaret ? null : oradaki(d, t);
+        yazKoy(b, sayacYaz(t, p.oran).replace(/^00:/, '') + (isaret ? ` · ${isaret.ad}` : r ? ` · ${r.no}${r.yazi ? ` · ${r.yazi}` : ''}` : ''));
         degKoy(b, '--x', `${Math.round(kis(m + 10 + b.offsetWidth > en ? m - 10 - b.offsetWidth : m + 10, 0, Math.max(0, en - b.offsetWidth)))}px`);
       }
     }

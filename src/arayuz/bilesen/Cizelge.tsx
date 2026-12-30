@@ -1,16 +1,18 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
 import type { Islem } from '../../ortak/sozlesme.ts';
 import type { Alim, Iz, Kimlik, Klip, Proje } from '../../ortak/proje.ts';
-import { bolunebilir, izDegistir, izEkle, klipBol, klipKirp, klipTasi, klipTasiYeniIze, alimGorunumu, alimSec, ortulenler, replikKlipleri, uygula } from '../../cekirdek/islemler.ts';
-import { alimDinle, boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunenUzunluk, gorunumKoy, imleceGit, imlecKoy, imlecSuruk, imleciGoster, islemBekliyor, islemUygula, izBoyKoy, izinKaydi, kayitta, klibeOdaklan, konumSimdi, odak, proje, projesi, secimiKaldir, suruk, tepeAdimi, tercihKoy, useArayuz, uyar } from '../durum.ts';
+import { bolunebilir, isaretDegistir, isaretEkle, izDegistir, izEkle, klipBol, klipKirp, klipTasi, klipTasiYeniIze, alimGorunumu, alimSec, ortulenler, replikKlipleri, uygula } from '../../cekirdek/islemler.ts';
+import { alimDinle, boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunenUzunluk, gorunumKoy, imleceGit, isaretSec, imlecKoy, imlecSuruk, imleciGoster, islemBekliyor, islemUygula, izBoyKoy, izinKaydi, kayitta, klibeOdaklan, konumSimdi, odak, proje, projesi, secimiKaldir, suruk, tepeAdimi, repligiBirak, yaziKutusunuBirak, tercihKoy, useArayuz, uyar } from '../durum.ts';
 import { kaydir, kis, ornekte, pikselde, sigdir, yakinlastir } from '../mantik/gorunum.ts';
+import { ISARET_BOY, isaretBul } from '../mantik/isaret.ts';
 import { alimlari, karakteri, kullanilan, replikAdi, repligiCalan, videoKaymasi } from '../mantik/replik.ts';
 import { AkanImlec, CanliDalga, kayitIlki } from '../mantik/serit.ts';
 import { bolmeEngeli, KENARDAN_KESILMEZ, klipBul, secimTikla, tasimaFarki, yapis, type Yer } from '../mantik/secim.ts';
 import { IZ_BOY, izSirasi, izYerleri } from '../mantik/yerlesim.ts';
 import { surguden, surguye } from '../mantik/seviye.ts';
 import { dbYaz, saatYaz, sayiYaz, tarihYaz } from '../mantik/yazim.ts';
-import { CETVEL, ROZET_GENIS, cizelgeCiz, type CanliKlip } from './cizim.ts';
+import { AdKutusu } from './Isaretler.tsx';
+import { CETVEL, ROZET_GENIS, cizelgeCiz, cizelgeIsaretleri, type CanliKlip } from './cizim.ts';
 import { Ayrac, degisken, Simge, Surgu, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
 import { tepeHabercisi } from './tepeler.ts';
 
@@ -28,7 +30,7 @@ const IzBasligi = memo(function IzBasligi({ p, z, ust, boy }: { p: Proje; z: Iz;
   const degis = (a: Partial<Iz>, ad: string): void => void islemUygula(izDegistir(proje() ?? p, z.id, a, ad));
   const bitir = (ad: string): void => { yazKoy(false); const t = ad.trim(); if (t && t !== z.ad) degis({ ad: t.slice(0, 80) }, 'İz adı'); };
   const kayitli = useArayuz(s => s.kayitIz === z.id), secili = useArayuz(s => s.seciliIz === z.id), kapali = useArayuz(s => kayitta(s) || !!s.durum?.salt);
-  const sec = (e: PE): void => { if (!(e.target as Element).closest('.harf,input,.ayrac') && !kayitta()) koy({ seciliIz: z.id, secili: new Set() }); };
+  const sec = (e: PE): void => { if (!(e.target as Element).closest('.harf,input,.ayrac') && !kayitta()) { yaziKutusunuBirak(); koy({ seciliIz: z.id, secili: new Set(), seciliIsaret: null }); } };
   return <div className={`izB ${kayitli ? 'kayitli' : ''} ${secili ? 'secili' : ''} ${boy < 74 ? 'alcak' : ''}`} onPointerDown={sec} style={degisken({ '--ust': `${ust}px`, '--boy': `${boy}px`, '--renk': z.renk })}>
     <span className="renkSerit" />
     <div className="ust">
@@ -54,7 +56,8 @@ function KatBasligi({ p, a, no, kul, ust, sec }: { p: Proje; a: Alim; no: number
 
 type Suruk =
   | { tur: 'imlec'; caliyordu: boolean; x: number; oynadi: boolean } | { tur: 'kay'; x: number; y: number } | { tur: 'bosluk'; x: number } | { tur: 'bolge'; x: number; t0: number; oynadi: boolean }
-  | { tur: 'klip'; yer: Yer; p0: Proje; id: Kimlik; ids: Kimlik[]; x: number; y: number; t0: number; basladi: boolean; tekSec: boolean; islem: Islem | null };
+  | { tur: 'isaret'; p0: Proje; id: Kimlik; x: number; t0: number; basladi: boolean; islem: Islem | null }
+  | { tur: 'klip'; yer: Yer; p0: Proje; id: Kimlik; ids: Kimlik[]; x: number; y: number; t0: number; basladi: boolean; tekSec: boolean; tavan: number; islem: Islem | null };
 
 export function alimRozetleri(p: Proje | null | undefined): Map<Kimlik, { replik: Kimlik; sayi: number }> {
   const c = new Map<Kimlik, { replik: Kimlik; sayi: number }>(), sayi = new Map<Kimlik, number>();
@@ -76,16 +79,19 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   const p = useArayuz(projesi)!, asil = useArayuz(s => s.durum?.proje), g = useArayuz(s => s.gorunum), secili = useArayuz(s => s.secili), izBoy = useArayuz(s => s.izBoy), ozel = useArayuz(s => s.izBoylari), dikey = useArayuz(s => s.dikey), arac = useArayuz(s => s.arac), kayit = useArayuz(s => s.kayit), acik = useArayuz(s => s.acikAlimlar), dalga = useRef(new CanliDalga()), akan = useRef(new AkanImlec());
   const alan = useRef<HTMLDivElement>(null), tuval = useRef<HTMLCanvasElement>(null), imlec = useRef<HTMLDivElement>(null), kesC = useRef<HTMLDivElement>(null), kay = useRef<HTMLDivElement>(null), bant = useRef<HTMLDivElement>(null);
   const [en, boy] = useBoy(alan), kirli = useRef(true), tut = useRef<Suruk | null>(null), cizgi = useRef<number | null>(null), son = useRef({ x: 0, y: 0, ctrl: false }), [isaretci, isaretciKoy] = useState(''), [tasiniyor, tasiniyorKoy] = useState(false);
+  const seciliIsaret = useArayuz(s => s.seciliIsaret), [adlanan, adlananKoy] = useState<Kimlik | null>(null), tavan = CETVEL + (p.isaretler.length ? ISARET_BOY : 0);
+  const adlananVar = adlanan !== null && kayit.durum === 'yok' && p.isaretler.some(q => q.id === adlanan);
+  useEffect(() => { if (adlanan !== null && !adlananVar) adlananKoy(null); }, [adlanan, adlananVar]);
   const katlar = useMemo(() => {
     const r = asil?.replikler.find(q => q.id === acik), iz = asil && r && repligiCalan(asil, r)?.iz, l = asil && r ? alimlari(asil, r) : [];
     return !asil || !r || !iz || !l.length ? null : { r, iz, boy: l.length * KAT_BOY, renk: karakteri(asil, r)?.renk ?? '#7F8A8E', kul: kullanilan(asil, r), l: l.map((a, i) => ({ a, no: i + 1, klip: alimGorunumu(asil, a) })).reverse() };
   }, [asil, acik]);
   const rozetler = useMemo(() => alimRozetleri(asil), [asil]), koseler = useMemo(() => ortenKlipler(asil), [asil]);
   const yer = useMemo(() => izYerleri(p.izler, izBoy, ozel, katlar), [p.izler, izBoy, ozel, katlar]), suruyor = kayit.durum !== 'yok', yeniIzde = suruyor && !p.izler.some(z => z.id === kayit.iz);
-  const icBoy = Math.max(0, boy - CETVEL), tumBoy = yer.toplam + 24 + (yeniIzde || tasiniyor ? izBoy : 0), enDikey = Math.max(0, tumBoy - icBoy), asilIzler = useMemo(() => new Set(asil?.izler.map(z => z.id)), [asil]);
+  const icBoy = Math.max(0, boy - tavan), tumBoy = yer.toplam + 24 + (yeniIzde || tasiniyor ? izBoy : 0), enDikey = Math.max(0, tumBoy - icBoy), asilIzler = useMemo(() => new Set(asil?.izler.map(z => z.id)), [asil]);
 
   const katIz = katlar ? p.izler.findIndex(z => z.id === katlar.iz) : -1, katKok = katIz < 0 ? 0 : yer.ust[katIz]! + yer.boy[katIz]!;
-  const klipYeri = (k: Klip): { a: number; b: number; ust: number; boy: number } | null => { const i = p.izler.findIndex(z => z.id === k.iz), a = pikselde(g, k.bas), b = pikselde(g, k.bas + k.uzunluk); return i < 0 || b < 24 || a > en - 24 ? null : { a, b, ust: CETVEL + yer.ust[i]! - dikey + 2, boy: yer.boy[i]! - 5 }; };
+  const klipYeri = (k: Klip): { a: number; b: number; ust: number; boy: number } | null => { const i = p.izler.findIndex(z => z.id === k.iz), a = pikselde(g, k.bas), b = pikselde(g, k.bas + k.uzunluk); return i < 0 || b < 24 || a > en - 24 ? null : { a, b, ust: tavan + yer.ust[i]! - dikey + 2, boy: yer.boy[i]! - 5 }; };
 
   useLayoutEffect(() => { if (en) koy({ en }); }, [en]);
   useEffect(() => { if (!en) return; gorunumKoy(al().gorunum); if (odak.klip) { klibeOdaklan(odak.klip); odak.klip = null; } }, [en]);
@@ -106,16 +112,16 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     if (alt > d + icBoy) koy({ dikey: Math.min(enDikey, yer.ust[i]!, alt - icBoy + 8) });
   }, [acik, katlar?.l.length]);
   useEffect(() => {
-    altindaMi = (x, y) => { const r = alan.current?.parentElement?.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y <= r.bottom && y - r.top - CETVEL + al().dikey >= yer.toplam; };
+    altindaMi = (x, y) => { const r = alan.current?.parentElement?.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y <= r.bottom && y - r.top - tavan + al().dikey >= yer.toplam; };
     return () => { altindaMi = null; };
-  }, [yer]);
+  }, [yer, tavan]);
 
   useEffect(() => {
     const e = alan.current;
     if (!e) return;
     const teker = (o: WheelEvent): void => {
       o.preventDefault();
-      const s = al(), q = proje(), kat = o.deltaMode === 1 ? 33 : o.deltaMode === 2 ? 400 : 1, dy = o.deltaY * kat, dx = o.deltaX * kat, d = dy || dx, r = e.getBoundingClientRect(), x = o.clientX - r.left, y = o.clientY - r.top - CETVEL, uz = gorunenUzunluk();
+      const s = al(), q = proje(), kat = o.deltaMode === 1 ? 33 : o.deltaMode === 2 ? 400 : 1, dy = o.deltaY * kat, dx = o.deltaX * kat, d = dy || dx, r = e.getBoundingClientRect(), x = o.clientX - r.left, y = o.clientY - r.top - tavan, uz = gorunenUzunluk();
       if (!q) return;
       if (o.ctrlKey) {
         const yeni = Math.round(kis(s.izBoy * Math.exp(-d * 0.0015), IZ_BOY[0], IZ_BOY[1])), k = yeni / s.izBoy;
@@ -135,22 +141,36 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   });
   const dikeyKoy = (y: number): void => koy({ dikey: kis(Math.round(y), 0, enDikey) });
 
-  const yeri = (e: PE | PointerEvent): { x: number; y: number } => { const r = alan.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const yeri = (e: { clientX: number; clientY: number }): { x: number; y: number } => { const r = alan.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const isabet = (x: number, y: number) => {
-    if (y < CETVEL) return null;
-    const i = izSirasi(yer, y - CETVEL, dikey), z = p.izler[i];
-    if (z && y - CETVEL + dikey >= yer.ust[i]! + yer.boy[i]!) return { i, kat: true, bulunan: null };
+    if (y < tavan) return null;
+    const i = izSirasi(yer, y - tavan, dikey), z = p.izler[i];
+    if (z && y - tavan + dikey >= yer.ust[i]! + yer.boy[i]!) return { i, kat: true, bulunan: null };
     return z ? { i, kat: false, bulunan: klipBul(p, z.id, al().gorunum, x, al().arac === 'sec' ? secili : new Set()) } : null;
   };
 
+  const isaretteki = (x: number, y: number) => y >= CETVEL && y < tavan ? isaretBul(cizelgeIsaretleri(p.isaretler, al().gorunum, en), x) : null;
+  const ciftTik = (e: { clientX: number; clientY: number; target: EventTarget }): void => {
+    const { x, y } = yeri(e), i = isaretteki(x, y);
+    if (e.target instanceof HTMLInputElement || kayitta() || al().durum?.salt || y < CETVEL || y >= tavan) return;
+    if (i) adlananKoy(i.id); else void islemUygula(isaretEkle(p, ornekte(al().gorunum, x)));
+  };
+
   const bas = (e: PE): void => {
-    const { x, y } = yeri(e), s = al();
+    const bakilan = al().gorunum;
+    yaziKutusunuBirak();
+    if (al().gorunum !== bakilan && !kayitta()) koy({ gorunum: bakilan });
+    const { x, y } = yeri(e), s = al(), isaret = isaretteki(x, y);
     if (tut.current) birak(true);
     son.current = { x, y, ctrl: e.ctrlKey || e.shiftKey };
     if (e.button === 1) { e.preventDefault(); tut.current = { tur: 'kay', x, y }; }
     else if (e.button !== 0 || kayitta(s)) return;
-    else if (y < CETVEL && e.shiftKey) tut.current = { tur: 'bolge', x, t0: ornekte(s.gorunum, x), oynadi: false };
-    else if (y < CETVEL) {
+    else if (isaret) {
+      isaretSec(isaret);
+      tut.current = { tur: 'isaret', p0: p, id: isaret.id, x, t0: s.gorunum.bas + x * s.gorunum.sik, basladi: false, islem: null };
+    }
+    else if (y < tavan && e.shiftKey) tut.current = { tur: 'bolge', x, t0: ornekte(s.gorunum, x), oynadi: false };
+    else if (y < tavan) {
       tut.current = { tur: 'imlec', caliyordu: s.caliyor, x, oynadi: false };
       if (s.caliyor) dur();
       imleceGit(ornekte(s.gorunum, x));
@@ -160,9 +180,9 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
       else if (s.arac === 'kes') { const nokta = kesYeri(x, k.klip), engel = bolmeEngeli([k.klip], nokta, KENARDAN_KESILMEZ); if (engel) uyar('bilgi', engel); else void islemUygula(klipBol(p, [k.klip.id], nokta)); return; }
       else {
         const ekle = e.ctrlKey || e.shiftKey, vardi = secili.has(k.klip.id), yeni = secimTikla(secili, k.klip.id, ekle);
-        koy({ secili: yeni, seciliIz: null, ...(replikId(k.klip.id) ? { replik: replikId(k.klip.id)! } : {}) });
+        koy({ secili: yeni, seciliIz: null, seciliIsaret: null, ...(replikId(k.klip.id) ? { replik: replikId(k.klip.id)! } : {}) });
         if (ekle) return;
-        tut.current = { tur: 'klip', yer: k.yer, p0: p, id: k.klip.id, ids: k.yer === 'govde' ? [...yeni] : [k.klip.id], x, y, t0: s.gorunum.bas + x * s.gorunum.sik, basladi: false, tekSec: vardi, islem: null };
+        tut.current = { tur: 'klip', yer: k.yer, p0: p, id: k.klip.id, ids: k.yer === 'govde' ? [...yeni] : [k.klip.id], x, y, t0: s.gorunum.bas + x * s.gorunum.sik, basladi: false, tekSec: vardi, tavan, islem: null };
       }
     }
     alan.current?.setPointerCapture(e.pointerId);
@@ -176,6 +196,17 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     if (d.tur === 'imlec') { d.oynadi ||= Math.abs(x - d.x) >= 4; return imlecSuruk(ornekte(s.gorunum, x)); }
     if (d.tur === 'bolge') { d.oynadi ||= Math.abs(x - d.x) >= 4; if (d.oynadi) donguCiz(d.t0, ornekte(s.gorunum, x), false); return; }
     if (d.tur === 'kay') { gorunumKoy({ sik: s.gorunum.sik, bas: s.gorunum.bas - (x - d.x) * s.gorunum.sik }); dikeyKoy(s.dikey - (y - d.y)); d.x = x; d.y = y; elleKaydi(); return; }
+    if (d.tur === 'isaret') {
+      if (taze && !islemBekliyor()) d.p0 = taze;
+      const i = d.p0.isaretler.find(q => q.id === d.id);
+      if (s.durum?.salt || !i || (!d.basladi && Math.abs(x - d.x) < 4)) { d.islem = null; return; }
+      d.basladi = true;
+      const f = yapis([i.konum], Math.round(s.gorunum.bas + x * s.gorunum.sik - d.t0), ctrl ? [] : [0, ...d.p0.klipler.flatMap(q => [q.bas, q.bas + q.uzunluk]), ...d.p0.replikler.map(r => r.giris)], s.gorunum);
+      cizgi.current = f.nokta; d.islem = isaretDegistir(d.p0, d.id, { konum: i.konum + f.fark }, 'İşareti taşı');
+      koy({ onizleme: d.islem ? uygula(d.p0, d.islem, 'ileri') : d.p0 === s.durum?.proje ? null : d.p0 });
+      kirli.current = true;
+      return;
+    }
     if (d.tur !== 'klip') return;
     if (taze && !islemBekliyor()) d.p0 = taze;
     const dy = d.yer === 'govde' ? y - d.y : 0;
@@ -184,11 +215,11 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     const k = d.p0.klipler.find(q => q.id === d.id);
     if (!k) { d.islem = null; return; }
     const ham = Math.round(s.gorunum.bas + x * s.gorunum.sik - d.t0), haric = new Set(d.ids);
-    const noktalar = ctrl ? [] : [0, Math.round(konumSimdi()), ...d.p0.klipler.filter(q => !haric.has(q.id)).flatMap(q => [q.bas, q.bas + q.uzunluk]), ...d.p0.replikler.map(r => r.giris)];
+    const noktalar = ctrl ? [] : [0, Math.round(konumSimdi()), ...d.p0.klipler.filter(q => !haric.has(q.id)).flatMap(q => [q.bas, q.bas + q.uzunluk]), ...d.p0.replikler.map(r => r.giris), ...d.p0.isaretler.map(q => q.konum)];
     let islem: Islem | null;
     if (d.yer === 'govde') {
       const tasinan = d.p0.klipler.filter(q => haric.has(q.id)), enBas = Math.min(...tasinan.map(q => q.bas)), ids = [d.id, ...d.ids.filter(q => q !== d.id)];
-      const i = Math.max(0, izSirasi(izYerleri(d.p0.izler, s.izBoy, s.izBoylari, katlar), y - CETVEL, s.dikey)), hz = d.p0.izler[i]?.id, altta = hz === undefined;
+      const i = Math.max(0, izSirasi(izYerleri(d.p0.izler, s.izBoy, s.izBoylari, katlar), y - d.tavan, s.dikey)), hz = d.p0.izler[i]?.id, altta = hz === undefined;
       const f = tasimaFarki(tasinan.flatMap(q => [q.bas, q.bas + q.uzunluk]), Math.max(-enBas, ham), noktalar, s.gorunum, hz !== k.iz, ctrl), fark = Math.max(-enBas, f.fark);
       cizgi.current = f.nokta;
       islem = (altta ? klipTasiYeniIze(d.p0, ids, fark) : hz !== k.iz ? klipTasi(d.p0, ids, fark, hz) : null) ?? klipTasi(d.p0, ids, fark);
@@ -203,13 +234,18 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   };
   const birak = (iptal: boolean): void => {
     const d = tut.current;
-    if (!iptal && d?.tur === 'klip' && d.basladi && d.p0 !== al().durum?.proje) surukle();
+    if (!iptal && (d?.tur === 'klip' || d?.tur === 'isaret') && d.basladi && d.p0 !== al().durum?.proje) surukle();
     tut.current = null; cizgi.current = null; kirli.current = true;
     if (!d) return;
     if (d.tur === 'imlec' && d.caliyordu) void cal();
     else if (d.tur === 'bolge') { if (!iptal && d.oynadi) donguCiz(d.t0, ornekte(al().gorunum, son.current.x), true); }
     else if (d.tur === 'bosluk' && !iptal && Math.abs(son.current.x - d.x) < 4 && !al().caliyor) imlecKoy(ornekte(al().gorunum, son.current.x));
-    else if (d.tur === 'klip') {
+    else if (d.tur === 'isaret') {
+      koy({ onizleme: islemBekliyor() && d.p0 !== al().durum?.proje ? d.p0 : null });
+      if (iptal) return;
+      if (d.islem) void islemUygula(d.islem);
+      else if (!d.basladi && !al().caliyor) { const i = d.p0.isaretler.find(q => q.id === d.id); if (i) { repligiBirak(); imlecKoy(i.konum); } }
+    } else if (d.tur === 'klip') {
       tasiniyorKoy(false);
       koy({ onizleme: islemBekliyor() && d.p0 !== al().durum?.proje ? d.p0 : null });
       if (iptal) return;
@@ -224,7 +260,7 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     const cikar = suruk.ekle(iptal); addEventListener('blur', iptal);
     return () => {
       removeEventListener('blur', iptal); cikar();
-      if (tut.current?.tur === 'klip') koy({ onizleme: null });
+      if (tut.current?.tur === 'klip' || tut.current?.tur === 'isaret') koy({ onizleme: null });
       tut.current = null;
     };
   }, []);
@@ -233,7 +269,7 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     const { x, y } = yeri(e);
     son.current = { x, y, ctrl: e.ctrlKey };
     if (tut.current) return surukle();
-    const h = kayitta() ? undefined : isabet(x, y)?.bulunan, i = y < CETVEL ? (kayitta() ? '' : 'cetvel') : !h ? '' : arac === 'kes' ? 'kes' : h.yer === 'govde' ? 'tut' : 'kirp';
+    const h = kayitta() ? undefined : isabet(x, y)?.bulunan, i = y < tavan ? (kayitta() ? '' : isaretteki(x, y) ? 'tut' : 'cetvel') : !h ? '' : arac === 'kes' ? 'kes' : h.yer === 'govde' ? 'tut' : 'kirp';
     if (i !== isaretci) isaretciKoy(i);
     kesC.current?.style.setProperty('--x', arac === 'kes' && h ? `${pikselde(al().gorunum, kesYeri(x, h.klip))}px` : '-10px');
   };
@@ -241,8 +277,8 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
   useHerKare(() => {
     const s = al(), d = tut.current, q = proje();
     if (!q) return;
-    if (d && ((d.tur === 'klip' && d.basladi) || (d.tur === 'imlec' && d.oynadi))) {
-      const { x, y } = son.current, h = x < 24 ? x - 24 : x > s.en - 24 ? x - s.en + 24 : 0, v = d.tur !== 'klip' || d.yer !== 'govde' ? 0 : y < CETVEL + 20 ? y - CETVEL - 20 : y > boy - 24 ? y - boy + 24 : 0;
+    if (d && (((d.tur === 'klip' || d.tur === 'isaret') && d.basladi) || (d.tur === 'imlec' && d.oynadi))) {
+      const { x, y } = son.current, h = x < 24 ? x - 24 : x > s.en - 24 ? x - s.en + 24 : 0, v = d.tur !== 'klip' || d.yer !== 'govde' ? 0 : y < tavan + 20 ? y - tavan - 20 : y > boy - 24 ? y - boy + 24 : 0;
       const yg = h ? kaydir(s.gorunum, kis(h, -60, 60) * 0.4, gorunenUzunluk(), s.en, q.oran) : s.gorunum, yd = v ? kis(Math.round(s.dikey + kis(v, -40, 40) * 0.5), 0, enDikey) : s.dikey;
       if (yg.bas !== s.gorunum.bas || yd !== s.dikey) { koy({ gorunum: yg, dikey: yd }); surukle(); }
     } else if (s.caliyor && !d) {
@@ -260,11 +296,11 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
       const c = tuvalHazirla(tuval.current, en, boy), i = q.izler.findIndex(z => z.id === s.kayit.iz), ses = dalga.current;
       ses.guncelle(kaydeden ? { tepeler: canli.kayitTepeler, bas: canli.kayitBas, kesin: canli.kayitBasKesin, adim: tepeAdimi(q.oran) } : null);
       const ck: CanliKlip | null = kaydeden && ses.bas !== null ? { ust: i < 0 ? yer.toplam : yer.ust[i]!, boy: i < 0 ? s.izBoy : yer.boy[i]!, ad: 'Kaydediliyor', ilk: kayitIlki(ses.bas, s.kayit, q.oran), son: Math.max(ses.son, Math.min(imlecYeri, ses.son + q.oran * 0.3)), dalga: ses } : null;
-      if (c) cizelgeCiz(c, { p: q, g: al().gorunum, en, boy, yer, kayit: ck, kayitIz: suruyor ? s.kayit.iz : s.kayitIz, dikey: s.dikey, secili: s.secili, cizgi: cizgi.current, rozetler, katlar: katlar && { ust: katKok, kat: KAT_BOY, renk: katlar.renk, l: katlar.l.map(k => ({ klip: k.klip, kul: k.a.id === katlar.kul })) } });
+      if (c) cizelgeCiz(c, { p: q, g: al().gorunum, en, boy, yer, kayit: ck, kayitIz: suruyor ? s.kayit.iz : s.kayitIz, dikey: s.dikey, tavan, seciliIsaret, secili: s.secili, cizgi: cizgi.current, rozetler, katlar: katlar && { ust: katKok, kat: KAT_BOY, renk: katlar.renk, l: katlar.l.map(k => ({ klip: k.klip, kul: k.a.id === katlar.kul })) } });
     }
   });
 
-  return <div className="mt">
+  return <div className="mt" style={degisken({ '--tavan': `${tavan}px` })}>
     <div className="mtKose"><span>İzler</span><button className="dg kck duz" disabled={suruyor} title="Boş iz ekle. Bir klibi en alta sürükleyince de yeni iz açılır." onClick={() => void islemUygula(izEkle(p, `İz ${p.izler.length + 1}`))}>+ İz</button></div>
     <div className="basliklar" onWheel={e => dikeyKoy(dikey + e.deltaY)}>
       {p.izler.map((z, i) => asilIzler.has(z.id) ? <IzBasligi key={z.id} p={p} z={z} ust={yer.ust[i]! - dikey} boy={yer.boy[i]!} />
@@ -273,25 +309,26 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
       {yeniIzde && <div className="izB yeniIz" style={degisken({ '--ust': `${yer.toplam - dikey}px`, '--boy': `${izBoy}px`, '--renk': '#FF5A4D' })}><span className="renkSerit" /><b className="kirp">{kayit.izAdi}</b><span className="k s2">Kayıt bitince açılır</span></div>}
     </div>
     <Ayrac ad="İz başlıklarının genişliği" eksen="x" taraf="once" sinif="baslikA" {...baslikEn} koy={(x, y) => boyKoy('baslik', x, y)} />
-    <div className={`cizAlan ${isaretci} ${suruyor ? 'suruyor' : ''}`} ref={alan} role="application" aria-label="Çizelge" onPointerDown={bas} onPointerMove={gez} onPointerUp={() => birak(false)} onPointerCancel={() => birak(true)} onLostPointerCapture={() => birak(false)} onPointerLeave={() => { if (!tut.current) kesC.current?.style.setProperty('--x', '-10px'); }}>
+    <div className={`cizAlan ${isaretci} ${suruyor ? 'suruyor' : ''}`} ref={alan} role="application" aria-label="Çizelge" onPointerDown={bas} onDoubleClick={ciftTik} onPointerMove={gez} onPointerUp={() => birak(false)} onPointerCancel={() => birak(true)} onLostPointerCapture={() => birak(false)} onPointerLeave={() => { if (!tut.current) kesC.current?.style.setProperty('--x', '-10px'); }}>
       <canvas ref={tuval} />
       {!tasiniyor && !suruyor && videoKaymasi(p).map(({ klip: k, fark }) => {
         const i = p.izler.findIndex(z => z.id === k.iz), a = pikselde(g, k.bas), b = pikselde(g, k.bas + k.uzunluk);
         if (i < 0 || b < 40 || a > en - 40) return null;
-        const y = CETVEL + yer.ust[i]! + yer.boy[i]! - dikey - 34;
-        return y < CETVEL ? null : <button key={k.id} className="kayma" style={degisken({ '--x': `${Math.round(kis(a, 0, Math.max(0, en - 260))) + 6}px`, '--y': `${y}px` })} title="Sesi videonun kendi yerine geri koyar" onPointerDown={e => e.stopPropagation()} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış<b>Yerine koy</b></button>;
+        const y = tavan + yer.ust[i]! + yer.boy[i]! - dikey - 34;
+        return y < tavan ? null : <button key={k.id} className="kayma" style={degisken({ '--x': `${Math.round(kis(a, 0, Math.max(0, en - 260))) + 6}px`, '--y': `${y}px` })} title="Sesi videonun kendi yerine geri koyar" onPointerDown={e => e.stopPropagation()} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış<b>Yerine koy</b></button>;
       })}
       {!tasiniyor && p.klipler.map(k => {
         const r = rozetler.get(k.id), alt = koseler.get(k.id), y = r || alt ? klipYeri(k) : null;
-        if (!y || y.ust + y.boy < CETVEL + 20 || y.ust > boy) return null;
+        if (!y || y.ust + y.boy < tavan + 20 || y.ust > boy) return null;
         const sag = Math.round(Math.min(y.b, en)), gen = sag - Math.max(0, y.a), acikMi = r?.replik === acik;
         return <Fragment key={k.id}>
-          {r && gen >= 22 && y.ust >= CETVEL && <button className="rozet" aria-expanded={acikMi} style={degisken({ '--x': `${sag}px`, '--y': `${y.ust}px` })} aria-label={`${r.sayi} tekrar`} title={acikMi ? 'Tekrarları kapat' : `${r.sayi} tekrar var. Tıkla: hepsini altında göster`} onPointerDown={e => e.stopPropagation()}
+          {r && gen >= 22 && y.ust >= tavan && <button className="rozet" aria-expanded={acikMi} style={degisken({ '--x': `${sag}px`, '--y': `${y.ust}px` })} aria-label={`${r.sayi} tekrar`} title={acikMi ? 'Tekrarları kapat' : `${r.sayi} tekrar var. Tıkla: hepsini altında göster`} onPointerDown={e => e.stopPropagation()}
             onClick={() => koy({ acikAlimlar: acikMi ? null : r.replik, ...(suruyor ? {} : { replik: r.replik }) })}>{gen >= ROZET_GENIS ? `${r.sayi} tekrar` : r.sayi}</button>}
           {alt && !suruyor && gen >= 22 && <button className="kose" style={degisken({ '--x': `${sag}px`, '--y': `${y.ust + y.boy}px` })} aria-label="Altında eski kayıt var, yeni ize çıkar" title={`Altında ${alt.length === 1 ? 'eski bir kayıt' : `${alt.length} eski kayıt`} duruyor. Tıkla: yeni bir ize çıkar`} onPointerDown={e => e.stopPropagation()} onClick={() => void islemUygula(klipTasiYeniIze(p, alt, 0))} />}
         </Fragment>;
       })}
       <div className="donguB" ref={bant} aria-hidden="true" hidden /><div className="kesC" ref={kesC} /><div className="imlec" ref={imlec} />
+      {(() => { const i = adlananVar ? p.isaretler.find(q => q.id === adlanan) : undefined, x = i ? pikselde(g, i.konum) : 0; return i && <AdKutusu key={i.id} sinif="isaretAd" ad={i.ad} bicim={degisken({ '--x': `${Math.round(kis(x, 0, Math.max(0, en - 160)))}px` })} bitir={ad => { adlananKoy(null); const q = proje(); if (q && ad) void islemUygula(isaretDegistir(q, i.id, { ad }, 'İşaretin adı')); }} />; })()}
       {p.klipler.length === 0 && !suruyor && <p className="cizBos">Daha kayıt yok. Kayıt’a bas, imlecin olduğu yerden başlar ve burada görünür.</p>}
     </div>
     <div className="kay" ref={kay} onScroll={e => { const t = Math.round(e.currentTarget.scrollTop); if (Math.abs(t - al().dikey) > 1) dikeyKoy(t); }}><div style={degisken({ '--boy': `${tumBoy}px` })} /></div>

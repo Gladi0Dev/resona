@@ -4,6 +4,7 @@ import { karedenOrnek, kareyeCevir } from '../../cekirdek/zamanKodu.ts';
 import { cal, calDur, canli, donguDugmesi, dur, geriAl, imlecKoy, imleciGoster, kayitDugmesi, kayitta, konumSimdi, proje, projesi, provaDugmesi, sesiniTara, useArayuz, uyariGecerli, uyariKapat, yinele } from '../durum.ts';
 import { etkinVideo, hedefBul, imlectenHedef, projeUzunlugu, replikAdi } from '../mantik/replik.ts';
 import { kareOku, kisaZaman, sayacYaz, zamanOku } from '../mantik/yazim.ts';
+import { IsaretDugmesi } from './Isaretler.tsx';
 import { Simge, useHerKare } from './ortak.tsx';
 
 const VIDEOSUZ_ADIM_SN = 0.01;
@@ -111,6 +112,7 @@ export function Tasima() {
       <Sayac />
       <div className="kume"><Tutmali sinif="dg kare" ad="Bir adım geri" baslik={`${adimAdi === '10 ms' ? '10 ms' : 'Bir kare'} geri (sol ok). Basılı tut: akar`} kapali={k} bir={() => { adimBirikimi = 0; kareAdimi(-1); }} surekli={akit(-1)}><Simge ad="kGeri" /></Tutmali>
         <Tutmali sinif="dg kare" ad="Bir adım ileri" baslik={`${adimAdi === '10 ms' ? '10 ms' : 'Bir kare'} ileri (sağ ok). Basılı tut: akar`} kapali={k} bir={() => { adimBirikimi = 0; kareAdimi(1); }} surekli={akit(1)}><Simge ad="kIleri" /></Tutmali></div>
+      <IsaretDugmesi />
       <div className="kume geriK"><button className="dg duz cizgili" disabled={k || !geriAd} title={geriAd ? `Geri al: ${geriAd} (Ctrl+Z)` : 'Geri alınacak bir şey yok'} onClick={() => void geriAl()}><Simge ad="geriAl" /><span>Geri al</span></button>
         <button className="dg duz cizgili" disabled={k || !yineleAd} title={yineleAd ? `Yinele: ${yineleAd} (Ctrl+Y)` : 'Yinelenecek bir şey yok'} onClick={() => void yinele()}><Simge ad="yinele" /><span>Yinele</span></button></div>
     </div>

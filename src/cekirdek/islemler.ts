@@ -1,4 +1,4 @@
-import type { Alim, Altyazi, Db, Fade, Iz, Json, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
+import type { Alim, Altyazi, Db, Fade, Isaret, Iz, Json, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
 import { bosIz, islemOku, istegeBagli, SemaHatasi, SINIR, type Tablo } from './sema.ts';
@@ -593,6 +593,24 @@ export function alimBagla(p: Proje, alim: Kimlik, replik: Kimlik): Islem | null 
   return kur(p, `Tekrarı ${metinsizMi(r) ? replikAdi(p, r) : `replik ${r.no}`} için kullan`, [...bagla, ...(kendi.length
     ? dolu ? [...klipleriSakla(p, kendi), ...sil('klipler', p.klipler, new Set(kendi.map(k => k.id)))] : [...kendi.flatMap(k => klipEki(k, AYRI, undefined)), ...alanlar('replikler', r, { durum: 'secildi', comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }] })]
     : dolu ? [] : alimKlibi(p, r, y, b, r.giris + ankraj, 'secildi', hedef))]);
+}
+
+export const ISARET_RENGI = RENKLER[1];
+const EN_COK_ISARET = 100_000, ISARET_ADI = /^İşaret (\d{1,6})$/, ISARET_ARASI_SN = 0.02;
+export const yalnizIsaret = (i: Islem): boolean => !i.kalici?.length && i.ileri.length > 0 && [...i.ileri, ...i.geri].every(d => d.tablo === 'isaretler');
+export function isaretEkle(p: Proje, konum: Ornek): Islem | null {
+  const k = Math.max(0, Math.round(konum));
+  if (p.isaretler.length >= EN_COK_ISARET || p.isaretler.some(x => Math.abs(x.konum - k) < ISARET_ARASI_SN * p.oran)) return null;
+  const no = p.isaretler.reduce((n, x) => Math.max(n, Number(ISARET_ADI.exec(x.ad)?.[1] ?? 0)), 0) + 1;
+  return kur(p, 'İşaret koy', [ekle<Isaret>('isaretler', { id: yeniKimlik(), konum: k, uzunluk: 0, ad: `İşaret ${no}`, not: '', renk: ISARET_RENGI, tur: 'isaret' })]);
+}
+export function isaretDegistir(p: Proje, id: Kimlik, yeni: Partial<Pick<Isaret, 'ad' | 'renk' | 'konum'>>, ad: string): Islem | null {
+  const x = bul(p.isaretler, id);
+  return x ? kur(p, ad, alanlar<Isaret>('isaretler', x, yeni.konum === undefined ? yeni : { ...yeni, konum: Math.max(0, Math.round(yeni.konum)) })) : null;
+}
+export function isaretSil(p: Proje, ids: readonly Kimlik[]): Islem | null {
+  const l = sil('isaretler', p.isaretler, new Set(ids));
+  return kur(p, l.length > 1 ? `${l.length} işareti sil` : 'İşareti sil', l);
 }
 
 export function farkIslemi(p: Proje, hedef: Proje, ad: string): Islem | null {

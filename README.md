@@ -12,9 +12,10 @@
 
 - **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez.
 - **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
+- **İşaretler (marker):** Çalarken ya da kaydederken `M`'ye bas, o ana bayrak dikilir. Adını ve rengini değiştir, listeden tıklayıp oraya git.
 - **Sesi güzelleştir:** On dertten seninkini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, yankılı oda, vızıltı, sertçe çıkan S. Önce ve Sonra'yı eşit yükseklikte dinle.
 - **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit. İstersen sesi YouTube yüksekliğine getirir.
-- **Audition'da aç:** Projeyi `.sesx` olarak çıkar. Video, izler, klipler, ses düzeyleri ve replik işaretleri Adobe Audition'da yerli yerinde açılır.
+- **Audition'da aç:** Projeyi `.sesx` olarak çıkar. Video, izler, klipler, ses düzeyleri, replikler ve işaretler Adobe Audition'da yerli yerinde açılır.
 - **Ham kayda dokunmaz:** Efekt uygulayınca yeni dosya oluşur, kaydettiğin ses olduğu gibi kalır.
 - **Kayıt kaybolmasın diye:** Ses kayıt sürerken diske yazılır. Program kapanırsa yarım kalan kayıt sonraki açılışta kurtarılır.
 - **Dünkü hâline dön:** Çalıştıkça tarihli dönüş noktaları konur. Programı kapatmış olsan bile istediğine dönersin.
@@ -119,6 +120,8 @@ Kayıt yap'ta listenin üstünden kendi karakterini seçersen yalnız onun repli
 | `Shift+Boşluk` | Kayıt |
 | `P` | Prova, kaydetmeden |
 | `D` | Döngü |
+| `M` | İşaret koy, çalarken ve kaydederken de |
+| `Ctrl+Alt+←` `Ctrl+Alt+→` | Önceki, sonraki işaret |
 | `J` `K` `L` | Geri sar, dur, ileri sar |
 | `←` `→` | Bir kare geri, ileri |
 | `↑` `↓` | Önceki, sonraki replik |

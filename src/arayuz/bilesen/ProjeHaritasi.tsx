@@ -3,9 +3,11 @@ import type { Proje } from '../../ortak/proje.ts';
 import { boyKoy, cal, canli, donguCiz, donguSimdi, dur, gorunumKoy, imleceGit, kayitta, konumSimdi, projesi, suruk as surukler, useArayuz } from '../durum.ts';
 import { cetvelAdimi, EN_SIK, kis, pikselde, type Gorunum } from '../mantik/gorunum.ts';
 import { haritaBoyu, HARITA_CETVEL, haritaSeritleri, haritaUzunlugu, izeGore } from '../mantik/harita.ts';
+import { isaretYakin, sonIsaret } from '../mantik/isaret.ts';
 import { turet } from '../mantik/renk.ts';
 import { AkanImlec, BOY_EN_AZ, boyEnCok, boySinirla, kayitIlki, pencere, pencereKaydir, pencereOrtala, seritDizini, sinirda, tumBoy, uctanCek, yakinlas, type Sinir } from '../mantik/serit.ts';
 import { kisaZaman, sayacYaz, sayiYaz } from '../mantik/yazim.ts';
+import { flamaCiz } from './cizim.ts';
 import { elleKaydi } from './Cizelge.tsx';
 import { degisken, Simge, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
 import { dalgaCiz } from './SahneSeridi.tsx';
@@ -26,6 +28,7 @@ function cetvelCiz(x: CanvasRenderingContext2D, p: Proje, g: Gorunum, en: number
     const m = kisaZaman(i * kucuk, basamak);
     if (q + 4 + x.measureText(m).width <= en) { x.fillStyle = R.metin; x.fillText(m, q + 4, 9); }
   }
+  flamaCiz(x, p.isaretler, g, en, HARITA_CETVEL);
 }
 
 function izleriCiz(x: CanvasRenderingContext2D, p: Proje, g: Gorunum, en: number, boy: number): boolean {
@@ -66,12 +69,12 @@ export function ProjeHaritasi() {
   const [enH, izBoy] = useBoy(izler), tut = useRef<Suruk | null>(null), akan = useRef(new AkanImlec()), birakan = useRef<(() => void) | null>(null);
   const cizilen = useRef({ a: '', p: null as Proje | null, eksik: false, taze: 0, ms: 0, bekle: 0, surum: 0 });
 
-  const sinir = (): Sinir => ({ uzunluk: haritaUzunlugu(d.uzunluk, konumSimdi(), p.oran), en, oran: p.oran, enYakin: EN_SIK });
+  const sinir = (): Sinir => ({ uzunluk: Math.max(haritaUzunlugu(d.uzunluk, konumSimdi(), p.oran), sonIsaret(p.isaretler)), en, oran: p.oran, enYakin: EN_SIK });
   const oku = (s: Sinir): Gorunum => sinirda(al().gorunum, s);
   const elle = (f: (g: Gorunum, s: Sinir) => Gorunum): void => { if (!en || !enH) return; const s = sinir(); gorunumKoy(f(oku(s), s)); elleKaydi(); };
   const buyut = (carpan: number): void => elle((g, s) => { const x = pikselde(g, konumSimdi()); return yakinlas(g, x >= 0 && x <= en ? x : en / 2, carpan, s); });
   const yeri = (e: { clientX: number }): number => e.clientX - (izler.current?.getBoundingClientRect().left ?? 0);
-  const zamani = (e: { clientX: number }): number => Math.round((kis(yeri(e), 0, enH) / enH) * tumBoy(sinir()));
+  const zamani = (e: { clientX: number }): number => { const x = kis(yeri(e), 0, enH), g = { bas: 0, sik: tumBoy(sinir()) / enH }; return isaretYakin(p.isaretler, g, x)?.konum ?? Math.round(x * g.sik); };
 
   const basla = (e: PE<HTMLElement>, s: Suruk): void => {
     if (tut.current) bitir(false);
