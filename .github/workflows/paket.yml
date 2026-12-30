@@ -33,6 +33,9 @@ jobs:
       - run: npm run tip
       - run: npm run derle
       - run: npm run sina
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - run: npm run paket -- --sinama
       - run: npm run paket
       - run: node test/surec/paket-kurulum.mjs
