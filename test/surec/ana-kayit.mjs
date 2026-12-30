@@ -106,7 +106,7 @@ try {
 
   await u.cagir('projeKapat');
   const l = await u.k_('sonProjeler');
-  denet('son projeler', l.length === 1 && l[0].ad === 'Bölüm 3' && l[0].replik === 3 && l[0].tamam === 2 && l[0].kurtarilan === 0 && !/[\\/]/.test(l[0].klasor), JSON.stringify(l[0]));
+  denet('son projeler', l.length === 1 && l[0].ad === 'Bölüm 3' && l[0].replik === 3 && l[0].tamam === 2 && l[0].kurtarilan === 0 && path.basename(l[0].yol) === l[0].ad, JSON.stringify(l[0]));
   await u.cagir('projeAc', l[0].kimlik);
   const p2 = (await u.durum()).proje, ayri = Object.keys(p).filter(x => !isDeepStrictEqual(p[x], p2[x]));
   denet('kapat, aç: proje aynı', !ayri.length && Object.keys(p2).length === Object.keys(p).length, ayri.map(x => `${x}: ${JSON.stringify(p[x]).slice(0, 400)} / ${JSON.stringify(p2[x]).slice(0, 400)}`).join('\n'));
