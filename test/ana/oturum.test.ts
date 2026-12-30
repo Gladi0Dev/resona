@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 vi.mock('electron', () => ({ default: {}, app: {}, BrowserWindow: class {}, ipcMain: {}, session: {}, protocol: {}, net: {}, powerSaveBlocker: {}, utilityProcess: {}, MessageChannelMain: class {} }));
 import { izEkle } from '../../src/cekirdek/islemler.ts';
-import { bosProjeyiSil, Oturum } from '../../src/ana/oturum.ts';
+import { bosProjeyiSil, Oturum, projeOzeti } from '../../src/ana/oturum.ts';
 
 let kok = '';
 beforeEach(() => { kok = fs.mkdtempSync(path.join(os.tmpdir(), 'resona-oturum-')); });
@@ -16,6 +16,11 @@ test('yalnız o anda kurulan ve hiç dokunulmamış proje boş sayılır', async
   const b = kur('b'); b.nokta('Elle'); expect(b.bosKuruldu).toBe(false); await b.kapat();
   fs.mkdirSync(path.join(kok, 'c')); const c = kur('c'); expect(c.bosKuruldu).toBe(false); await c.kapat();
   const d = kur('d'), klasor = d.klasor; await d.kapat(); expect(d.bosKuruldu).toBe(false); const e = Oturum.oku(klasor, { mainKlasor: '', yedek: null, yay: () => {}, miks: () => {} }); expect(e.bosKuruldu).toBe(false); await e.kapat();
+});
+test('projeyle birlikte paylaşılan özete bu bilgisayarın yolu yazılmaz, listede yol yine görünür', async () => {
+  const a = kur('a'); await a.kapat();
+  expect(fs.readFileSync(path.join(a.klasor, 'onbellek', 'ozet.json'), 'utf8')).not.toContain(JSON.stringify(kok).slice(1, -1));
+  expect(projeOzeti(a.klasor, null)?.yol).toBe(a.klasor);
 });
 test('boş proje silinir; içinde kayıt, medya ya da yabancı dosya varsa dokunulmaz', async () => {
   const a = kur('a'); await a.kapat(); expect(bosProjeyiSil(a.klasor)).toBe(true); expect(fs.existsSync(a.klasor)).toBe(false);

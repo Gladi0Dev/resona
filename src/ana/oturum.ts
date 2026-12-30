@@ -311,7 +311,7 @@ function bak(klasor: string): Bakis {
 }
 const ozetle = (klasor: string, son: number, p: Proje, kurtarilan: number): Ozet => ({ ad: p.ad, yol: klasor, degisti: new Date(son || Date.now()).toISOString(), replik: p.replikler.length, tamam: p.replikler.filter(r => r.durum !== 'bos' && r.durum !== 'yeniden').length, kurtarilan });
 function ozetYaz(klasor: string, p: Proje): void {
-  try { const { imza, son } = bak(klasor), y = `${ozetYolu(klasor)}.${randomUUID().slice(0, 8)}`; fs.mkdirSync(path.dirname(y), { recursive: true }); fs.writeFileSync(y, JSON.stringify({ imza, o: ozetle(klasor, son, p, 0) }), { flag: 'wx' }); fs.renameSync(y, ozetYolu(klasor)); } catch (e) { console.error('Proje özeti yazılamadı:', (e as NodeJS.ErrnoException).code); }
+  try { const { imza, son } = bak(klasor), y = `${ozetYolu(klasor)}.${randomUUID().slice(0, 8)}`; fs.mkdirSync(path.dirname(y), { recursive: true }); fs.writeFileSync(y, JSON.stringify({ imza, o: { ...ozetle(klasor, son, p, 0), yol: undefined } }), { flag: 'wx' }); fs.renameSync(y, ozetYolu(klasor)); } catch (e) { console.error('Proje özeti yazılamadı:', (e as NodeJS.ErrnoException).code); }
 }
 function ozetOku(klasor: string, b: Bakis): Ozet | null {
   try {
