@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AygitBilgisi, AyirAyari, Dert, Durum, EfektListesi, GuzelAyar, Islem, KopruOlay, ProjeOzeti, SesDurumu, SesKipi, SesOnerisi, Sonuc, ZincirKismasi } from '../ortak/sozlesme.ts';
 import type { Iz, Kimlik, Klip, Proje, Replik } from '../ortak/proje.ts';
 import { alimiAyir, alimSec, altindakiEskiler, binenReplikler, kayitlariTasi, klipSil, klipTasiYeniIze, metinsizMi, uygula } from '../cekirdek/islemler.ts';
+import { projeDosyasiMi } from '../cekirdek/yol.ts';
 import { HAZIR_DERTLER } from '../cekirdek/guzelPlan.ts';
 import { hamaDon, islenmisBelge, izGuzelAyari } from '../cekirdek/guzellestir.ts';
 import { kopru } from './kopru.ts';
@@ -186,7 +187,9 @@ export const dosyaEkle = (tur: 'video' | 'ses' | 'srt'): Promise<void> => { dosy
 export async function dosyalariBirak(dosyalar: File[], yeniIz = false): Promise<void> {
   if (kayitta()) return void uyar('bilgi', 'Kayıt sürerken dosya eklenmez. Önce kaydı durdur.');
   dosyaUyarisiSil();
-  for (const d of dosyalar) await mesgulken(`${d.name} ekleniyor`, () => cagir(kopru().birakilan(d, yeniIz), 'dosya'));
+  const projeD = dosyalar.find(d => projeDosyasiMi(d.name));
+  if (projeD) uyar('uyari', `“${projeD.name}” bir proje dosyası. Onu açmak için önce bu projeyi kapat, sonra açılış ekranına bırak.`, undefined, 'dosya');
+  for (const d of dosyalar) if (!projeDosyasiMi(d.name)) await mesgulken(`${d.name} ekleniyor`, () => cagir(kopru().birakilan(d, yeniIz), 'dosya'));
 }
 export const noktaKoy = async (): Promise<void> => {
   if (!(await taslagiYaz())) return;

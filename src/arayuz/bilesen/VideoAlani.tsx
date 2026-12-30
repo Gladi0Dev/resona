@@ -13,7 +13,7 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
   const altyazi = useArayuz(s => s.altyazi), sayim = useArayuz(s => s.kayit.durum === 'geriSayim' ? s.kayit.kalanSn : s.prova?.kalanSn ?? 0), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(videoEkleniyor);
   const el = useRef<HTMLVideoElement>(null), [bilgi, bilgiKoy] = useState<VideoBilgisi | null>(null), [bozuk, bozukKoy] = useState<false | 'yok' | 'cozum'>(false), [deneme, denemeKoy] = useState(0), [disinda, disindaKoy] = useState(false);
   const altY = useRef<HTMLDivElement>(null), istenen = useRef(-1), oncekiSn = useRef(-1);
-  const gorunen = useRef(NaN), donukBas = useRef(0);
+  const gorunen = useRef(NaN), donukBas = useRef(0), yer = useRef({ v, oran: p?.oran ?? 48000 });
 
   useEffect(() => {
     let iptal = false;
@@ -22,22 +22,23 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     return () => { iptal = true; };
   }, [id, deneme]);
 
+  useEffect(() => { yer.current = { v, oran: p?.oran ?? 48000 }; });
   useEffect(() => {
     const e = el.current;
-    if (!e || !v || !p || !bilgi) return;
-    let no = 0;
     gorunen.current = NaN; donukBas.current = 0;
+    if (!e || !bilgi) return;
+    let no = 0;
     const olc = (_: number, m: VideoFrameCallbackMetadata): void => {
       no = e.requestVideoFrameCallback(olc);
       gorunen.current = m.mediaTime;
-      const an = performance.timeOrigin + m.expectedDisplayTime;
-      if (!canli.saat.caliyor || e.paused || e.seeking || an < canli.saat.anMs) return;
-      const sn = videoSaniyesi(v, anlikKonum(canli.saat, an, p.oran), p.oran, bilgi.hiz);
+      const an = performance.timeOrigin + m.expectedDisplayTime, { v, oran } = yer.current;
+      if (!v || !canli.saat.caliyor || e.paused || e.seeking || an < canli.saat.anMs) return;
+      const sn = videoSaniyesi(v, anlikKonum(canli.saat, an, oran), oran, bilgi.hiz);
       if (sn !== null) esleyici.kare(performance.now(), sn - m.mediaTime);
     };
     no = e.requestVideoFrameCallback(olc);
     return () => e.cancelVideoFrameCallback(no);
-  }, [v, bilgi, p?.oran, bozuk]);
+  }, [bilgi, bozuk]);
 
   useHerKare(() => {
     if (!p) return;
@@ -70,9 +71,9 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     if (e.playbackRate !== 1) e.playbackRate = 1;
     const hedef = Math.min(kareOrtasi(Math.max(sn, bilgi.basSn), hiz), Math.max(0, (e.duration || Infinity) - 0.001));
     if (!e.seeking && Math.abs(istenen.current - hedef) > 1e-4) { istenen.current = hedef; e.currentTime = hedef; }
-    if (e.seeking || bilgi.durgunSn === null || !(Math.abs(gorunen.current - hedef) > 1 + bilgi.durgunSn)) donukBas.current = 0;
+    if (e.seeking || bilgi.durgunSn === null || Math.abs(gorunen.current - hedef) <= 1 + bilgi.durgunSn) donukBas.current = 0;
     else if (!donukBas.current) donukBas.current = performance.now();
-    else if (performance.now() - donukBas.current > 700) bozukKoy('cozum');
+    else if (performance.now() - donukBas.current > (Number.isNaN(gorunen.current) ? 2000 : 700)) bozukKoy('cozum');
   });
 
   return <div className={kucuk ? 'video kucuk' : 'video'}>

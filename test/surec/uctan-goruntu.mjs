@@ -13,7 +13,7 @@ const uret = {
 for (const [ad, a] of Object.entries(uret)) ff(...a, path.join(k, `${ad}.mp4`));
 const b = fs.readFileSync(film); b.fill(0xff, Math.floor(b.length * 0.35), Math.floor(b.length * 0.9)); fs.writeFileSync(path.join(k, 'bozuk.mp4'), b);
 const HAL = '(() => { const e = document.querySelector("video"); return e ? [e.readyState >= 2, e.audioTracks?.length ?? null, e.currentTime] : document.querySelector(".videoBos")?.textContent ?? ""; })()';
-await Promise.all(['duz', 'parcali', 'gec', 'durgun', 'bozuk'].map(async ad => {
+await Promise.all(['duz', 'parcali', 'gec', 'durgun', 'bozuk'].filter(ad => !process.env.BOLUM || process.env.BOLUM.split(',').includes(ad)).map(async ad => {
   const u = await Kullanici.ac(klasorAc(`goruntu-${ad}`), { en: 1366, boy: 768 }), l = [];
   try {
     u.sec(path.join(k, `${ad}.mp4`)); await u.tikla(/^Video seç$/); await u.projede(q => q.videolar.length === 1, 'video'); await u.kadar('document.querySelector("video")?.readyState >= 2');
@@ -21,6 +21,18 @@ await Promise.all(['duz', 'parcali', 'gec', 'durgun', 'bozuk'].map(async ad => {
     const oynar = x => Array.isArray(x) && x[0];
     if (ad === 'bozuk') denet('bozuk: sağlam yeri gösterir, bozuk yerde donmuş kare yerine nedenini yazar', oynar(l[0]) && /Videonun bu bölümü açılamıyor/.test(l[1]), JSON.stringify(l));
     else denet(`${ad}: sağlam video her yerde görünür, yanlış uyarı çıkmaz`, l.every(oynar), JSON.stringify(l));
+    if (ad === 'bozuk') {
+      const git = async sn => { await u.tikla('#sayac'); await u.yaz(sn); await u.tus('Enter'); };
+      await u.tikla(/^2Düzelt$/); await git('1'); await bekle(900); await u.js('[...document.querySelectorAll(".videoBos button")].forEach(b => b.click())'); await bekle(1200);
+      denet('bozuk: Yeniden göster sağlam yerde görüntüyü geri getirir', oynar(await u.js(HAL)), JSON.stringify(await u.js(HAL)));
+      await git('6'); await u.js('[...document.querySelectorAll(".mtKose button")][0].click()'); await u.projede(q => q.izler.some(z => /^İz /.test(z.ad)), 'yeni iz'); await bekle(1700);
+      denet('bozuk: o sırada proje değişse de neden yazılır', /Videonun bu bölümü açılamıyor/.test(await u.js(HAL)), JSON.stringify(await u.js(HAL)));
+      for (const [width, height] of [[1024, 700], [1366, 768]]) {
+        await u.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await bekle(300);
+        const tasan = await u.js('(() => { const e = document.querySelector(".video.kucuk .videoBos"), k = e.getBoundingClientRect(); return [...e.children].filter(c => { const r = c.getBoundingClientRect(); return r.top < k.top || r.bottom > k.bottom; }).map(c => c.textContent.slice(0, 20)); })()');
+        denet(`bozuk: ${width} pikselde küçük videodaki yazı ve düğme bütün görünür`, !tasan.length, tasan.join(' | '));
+      }
+    }
     if (ad === 'duz' || ad === 'parcali') {
       const ses = await u.js(`(async () => { const v = document.createElement('video'); v.muted = false; v.src = document.querySelector('video').src; await new Promise(c => { v.onloadeddata = c; v.onerror = c; setTimeout(c, 5000); }); let s; try { s = v.captureStream().getAudioTracks().length; } catch (e) { s = String(e); } const h = await (await fetch(v.src)).arrayBuffer(); return [s, v.readyState, h.byteLength]; })()`);
       denet(`${ad}: ekrana giden videonun sesi yok, boyu aynı`, ses[0] === 0 && ses[1] >= 2 && ses[2] === fs.statSync(path.join(k, `${ad}.mp4`)).size, ses.join());
