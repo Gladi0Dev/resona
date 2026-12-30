@@ -86,8 +86,8 @@ try {
   o = await u.kadar('__o.find(o => o.t === "aktar" && o.bitti)'); denet('vazgeçince ne klasör ne yarım dosya kalır', o.vazgecildi === true && !fs.readdirSync(k).some(x => x.includes('izler')), JSON.stringify(o));
   denet('ayırma projeyi değiştirmez', JSON.stringify((await u.p()).klipler) === JSON.stringify(p.klipler));
   await u.tikla('dialog [aria-label="Kapat"]'); await bekle(100); await u.tikla(/^4Dışa aktar$/); await bekle(100); const turler = () => u.js('[...document.querySelectorAll("dialog .yan label")].map(e => e.querySelector("b").textContent + (e.classList.contains("secili") ? "*" : "")).join()');
-  denet('videosuz projede dışa aktarma: önce yalnız ses, yanında izleri ayır', await turler() === 'Yalnız ses*,İzleri ayır', await turler());
-  await u.tikla('dialog .yan [value="izler"]'); await bekle(80); denet('aynı pencerede izlere geçilir', await turler() === 'Yalnız ses,İzleri ayır*' && await u.js('document.querySelectorAll("dialog").length === 1 && document.querySelectorAll("dialog .izSec li").length') === p.izler.length && /^Yer: .*DeğiştirAyır$/.test(await yazi('dialog footer')));
+  denet('videosuz projede dışa aktarma: önce yalnız ses, yanında izleri ayır', await turler() === 'Yalnız ses*,İzleri ayır,Audition projesi', await turler());
+  await u.tikla('dialog .yan [value="izler"]'); await bekle(80); denet('aynı pencerede izlere geçilir', await turler() === 'Yalnız ses,İzleri ayır*,Audition projesi' && await u.js('document.querySelectorAll("dialog").length === 1 && document.querySelectorAll("dialog .izSec li").length') === p.izler.length && /^Yer: .*DeğiştirAyır$/.test(await yazi('dialog footer')));
   await u.tikla('dialog [aria-label="Kapat"]'); await bekle(100);
   denet('konsolda ve ana süreçte hata yok', !u.konsol.length && !/yetişemedi|IPC|hatası/.test(u.cikti), u.konsol.join(' | ') + (u.cikti.match(/.*(yetişemedi|IPC|hatası).*/g) ?? []).slice(0, 3).join(' | '));
 } catch (e) { denet('betik sonuna kadar gitti', false, e.stack); if (process.env.RESIM) await u.resim(path.join(process.env.RESIM, 'ayir-hata.png')).catch(() => {}); }
