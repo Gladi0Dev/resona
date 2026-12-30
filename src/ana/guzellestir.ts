@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Json, Kimlik, Klip, Medya, Proje, SesBelgesi } from '../ortak/proje.ts';
-import type { GuzelAyar, Karsilastirma, KopruOlay, SesCozumu, SesOnerisi, UretimParam } from '../ortak/sozlesme.ts';
+import type { BasvuruVerisi, GuzelAyar, Karsilastirma, KopruOlay, SesCozumu, SesOnerisi, UretimParam } from '../ortak/sozlesme.ts';
 import { duzeyKazanci, grupYuksekligi, guzelPlani, ornekOlur, PLAN_SURUMU, sesOnerisi, type PlanGrubu } from '../cekirdek/guzelPlan.ts';
 import { GUZEL_EKI, hamSes, islenmisBelge, islenmisBelgeKur, islenmisKoy, notYazilari, type GuzelNotu, type IslenmisSes } from '../cekirdek/guzellestir.ts';
 import { butunMu, kiyasAraligi } from '../cekirdek/miks.ts';
@@ -98,6 +98,7 @@ export class Guzellestirici {
     await Promise.all([...this.isler].filter(x => is === null || x.id === is).map(x => { x.iptal.abort(vazgecildi()); return x.bitti; }));
   }
   get suruyor(): boolean { return this.isler.size > 0; }
+  tara(proje: string, iptal: AbortSignal): Promise<BasvuruVerisi | null> { return this.isci.calistir({ t: 'tara', is: randomUUID(), proje }, iptal, () => {}); }
   kapat(): void { this.karsiSira++; this.karsilastirma = null; this.isci.kapat(); }
 
   private sesler(o: Oturum, klipler: readonly Klip[]): Ses[] {

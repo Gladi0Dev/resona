@@ -4,14 +4,15 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { GuzelAyar } from '../../src/ortak/sozlesme.ts';
 import type { Medya, Proje, SesBelgesi } from '../../src/ortak/proje.ts';
-import { islenmisTemizle } from '../../src/ana/temizlik.ts';
-import { Depo } from '../../src/cekirdek/depo.ts';
+import { islenmisTemizle as temizleAsil, type TemizlikSonucu } from '../../src/ana/temizlik.ts';
+import { Depo, diskBasvurulari } from '../../src/cekirdek/depo.ts';
 import { hamaDon, hamSes, islenmisBelgeKur, islenmisKoy } from '../../src/cekirdek/guzellestir.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
 import { projeOku } from '../../src/cekirdek/sema.ts';
 import { gecici, rast, sec, sesMedyasi, tam, temizle, type Rast } from '../cekirdek/uretec.ts';
 
 const kok = gecici('temizlik'), AYAR: GuzelAyar = { dertler: ['roket'], guc: 50, duzey: true }, BOY = 64, GUN = 86_400_000, hic = (): boolean => false;
+const islenmisTemizle = (d: Depo, mesgul: () => boolean, simdi?: number): Promise<TemizlikSonucu | null> => temizleAsil(d, mesgul, y => diskBasvurulari(y, () => new Promise(c => setImmediate(c))), simdi);
 afterAll(() => temizle(kok));
 let no = 0;
 const kur = (): Depo => Depo.olustur(path.join(kok, `p${++no}`), 'x', 48000);
@@ -71,9 +72,16 @@ describe('kullanılmayan işlenmiş dosyalar', () => {
     const is = islenmisTemizle(d, hic); d.uygula({ ad: 'x', geri: [], ileri: [{ tablo: 'klipler', id: klip, alan: 'ekler', deger: ek as never }] }); expect(await is).toMatchObject({ tasinan: 0 }); expect(varMi(d, a)).toBe(true);
     d.geriAl(); d.uygula(I.izDegistir(d.proje, d.proje.izler[0]!.id, { kazanc: -3 }, 'Düzey')!); const iki = islenmisTemizle(d, hic); d.kapat(); expect(await iki).toBeNull(); expect(varMi(d, a)).toBe(true);
   });
+  test('iş başlayınca tarama hemen bırakılır, hiçbir dosya taşınmaz', async () => {
+    let d = kur(); kayitEkle(d); const klip = d.proje.klipler[0]!.id; for (let i = 0; i < 3; i++) guzel(d, klip); d = eskit(d); const once = islenmisler(d);
+    let is = false, birakildi = false; const s = performance.now(); setTimeout(() => { is = true; }, 50);
+    expect(await temizleAsil(d, () => is, (_y, iptal) => new Promise((_c, r) => iptal.addEventListener('abort', () => { birakildi = true; r(new Error('iptal')); })))).toBeNull(); expect(birakildi).toBe(true); expect(performance.now() - s).toBeLessThan(1000); expect(islenmisler(d)).toEqual(once);
+    await expect(temizleAsil(d, hic, () => Promise.reject(new Error('disk')))).rejects.toThrow('disk'); expect(islenmisler(d)).toEqual(once);
+    expect(await islenmisTemizle(d, hic)).toMatchObject({ tasinan: 2 }); d.kapat();
+  });
   test('süreç taşımanın ortasında ölürse proje açılır, kayıp dosya olmaz', async () => {
     let d = kur(); kayitEkle(d); const klip = d.proje.klipler[0]!.id; for (let i = 0; i < 40; i++) guzel(d, klip); const son = calan(d.proje); d = eskit(d); d.kapat();
-    const src = (y: string): string => new URL(`../../src/${y}`, import.meta.url).href, kod = `const { Depo } = await import(${JSON.stringify(src('cekirdek/depo.ts'))}), { islenmisTemizle } = await import(${JSON.stringify(src('ana/temizlik.ts'))}), fs = (await import('node:fs')).default, r = fs.renameSync; let n = 0; fs.renameSync = (...a) => { r(...a); if (/islenmis/.test(a[0]) && ++n === 17) process.kill(process.pid, 'SIGKILL'); }; await islenmisTemizle(Depo.ac(${JSON.stringify(d.klasor)}), () => false);`;
+    const src = (y: string): string => new URL(`../../src/${y}`, import.meta.url).href, kod = `const { Depo, diskBasvurulari } = await import(${JSON.stringify(src('cekirdek/depo.ts'))}), { islenmisTemizle } = await import(${JSON.stringify(src('ana/temizlik.ts'))}), fs = (await import('node:fs')).default, r = fs.renameSync; let n = 0; fs.renameSync = (...a) => { r(...a); if (/islenmis/.test(a[0]) && ++n === 17) process.kill(process.pid, 'SIGKILL'); }; await islenmisTemizle(Depo.ac(${JSON.stringify(d.klasor)}), () => false, y => diskBasvurulari(y, async () => {}));`;
     const s = spawnSync(process.execPath, ['--input-type=module', '-e', kod], { encoding: 'utf8', windowsHide: true }); expect(s.status, s.stderr).not.toBe(0); const kalan = islenmisler(d); expect(kalan).toHaveLength(23); expect(kalan).toContain(son[0]);
     const e = Depo.ac(d.klasor); expect(e.rapor.bozukNesiller).toEqual([]); expect(calan(e.proje)).toEqual(son); expect(await islenmisTemizle(e, hic)).toMatchObject({ tasinan: 22 }); expect(islenmisler(e)).toEqual(son); e.kapat();
   });
@@ -87,7 +95,7 @@ describe('kullanılmayan işlenmiş dosyalar', () => {
           if (z < 0.2) guzel(d, k.id); else if (z < 0.28) { const x = hamaDon(d.proje, [k.id]); if (x) d.uygula(x); } else if (z < 0.45) d.geriAl(); else if (z < 0.55) d.yinele(); else if (z < 0.57) d.nokta(`n${tur}`); else if (z < 0.6 && d.noktalar().length) d.noktayaDon(sec(r, d.noktalar()).dosya);
           else if (z < 0.7 && k.uzunluk > 10) { const x = I.klipBol(d.proje, [k.id], k.bas + (k.uzunluk >> 1)); if (x) d.uygula(x); } else if (d.proje.klipler.length > 6) { const x = I.klipSil(d.proje, [k.id]); if (x) d.uygula(x); } else { const x = I.klipTasi(d.proje, [k.id], tam(r, -500, 500)); if (x) d.uygula(x); }
         }
-        d = yenidenAc(d); const s = await islenmisTemizle(d, hic, Date.now() + tur * GUN, () => new Promise(c => setImmediate(c))); expect(s).not.toBeNull(); tasinan += s!.tasinan; expect(s!.donen).toBe(0);
+        d = yenidenAc(d); const s = await islenmisTemizle(d, hic, Date.now() + tur * GUN); expect(s).not.toBeNull(); tasinan += s!.tasinan; expect(s!.donen).toBe(0);
       }
       for (const a of fs.readdirSync(path.join(d.klasor, 'nesil')).filter(x => x.endsWith('.json'))) expect(eksik(projeOku(fs.readFileSync(path.join(d.klasor, 'nesil', a))).dosya.proje), a).toEqual([]);
       for (const id of hamlar) expect(fs.existsSync(path.join(d.klasor, 'medya', 'kayit', `${id}.wav`))).toBe(true);

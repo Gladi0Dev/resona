@@ -1,15 +1,21 @@
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
-import type { Islem } from '../ortak/sozlesme.ts';
+import type { BasvuruVerisi, Islem } from '../ortak/sozlesme.ts';
 
-const KIMLIK = /[0-9a-f-]{36}/g;
-const kimlikler = (x: unknown): string[] => JSON.stringify(x ?? null).match(KIMLIK) ?? [];
+const KIMLIK = /[0-9a-f-]{36}/g, KIMLIK_BOY = 36;
+function kimlikleriTopla(x: unknown, s: Set<string>): void {
+  if (typeof x === 'string') { if (x.length === KIMLIK_BOY) { KIMLIK.lastIndex = 0; if (KIMLIK.test(x)) s.add(x); } else if (x.length > KIMLIK_BOY) for (const k of x.match(KIMLIK) ?? []) s.add(k); return; }
+  if (typeof x !== 'object' || x === null) return;
+  if (Array.isArray(x)) { for (const y of x) kimlikleriTopla(y, s); return; }
+  for (const ad in x) { if (ad.length >= KIMLIK_BOY) kimlikleriTopla(ad, s); kimlikleriTopla((x as Record<string, unknown>)[ad], s); }
+}
 
 export class Basvurular {
-  private kokler = new Set<string>(); private baglar = new Map<string, Set<string>>();
-  readonly medya = new Map<Kimlik, Medya>();
-  private tani(m: Medya): void { const v = this.medya.get(m.id); if (!v || silinebilir(v)) this.medya.set(m.id, m); }
-  private bagla(id: string, x: unknown): void { let s = this.baglar.get(id); if (!s) this.baglar.set(id, s = new Set()); for (const k of kimlikler(x)) if (k !== id) s.add(k); }
-  private kok(x: unknown): void { for (const k of kimlikler(x)) this.kokler.add(k); }
+  readonly veri: BasvuruVerisi;
+  constructor(veri: BasvuruVerisi = { kokler: new Set(), baglar: new Map(), medya: new Map() }) { this.veri = veri; }
+  get medya(): ReadonlyMap<Kimlik, Medya> { return this.veri.medya; }
+  private tani(m: Medya): void { const v = this.veri.medya.get(m.id); if (!v || silinebilir(v)) this.veri.medya.set(m.id, m); }
+  private bagla(id: string, x: unknown): void { let s = this.veri.baglar.get(id); if (!s) this.veri.baglar.set(id, s = new Set()); kimlikleriTopla(x, s); s.delete(id); }
+  private kok(x: unknown): void { kimlikleriTopla(x, this.veri.kokler); }
 
   proje(p: Proje, artik?: unknown): void {
     const { medya, belgeler, ...kalan } = p;
@@ -25,8 +31,8 @@ export class Basvurular {
     }
   }
   ulasilan(): Set<string> {
-    const s = new Set(this.kokler), l = [...s];
-    for (let x = l.pop(); x !== undefined; x = l.pop()) for (const y of this.baglar.get(x) ?? []) if (!s.has(y)) { s.add(y); l.push(y); }
+    const s = new Set(this.veri.kokler), l = [...s];
+    for (let x = l.pop(); x !== undefined; x = l.pop()) for (const y of this.veri.baglar.get(x) ?? []) if (!s.has(y)) { s.add(y); l.push(y); }
     return s;
   }
 }

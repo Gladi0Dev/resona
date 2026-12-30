@@ -1,8 +1,9 @@
 import os from 'node:os';
+import { diskBasvurulari } from '../cekirdek/depo.ts';
 import { WavDosya } from '../cekirdek/wavDosya.ts';
 import { efektleriAc } from '../motor/efekt.ts';
 import type { IsciKomut, IsciOlay } from '../ortak/sozlesme.ts';
-import { Iptal } from './akis.ts';
+import { Iptal, iptalBak } from './akis.ts';
 import { cozumle, yukseklikOlc } from './cozumle.ts';
 import { isle } from './isle.ts';
 
@@ -14,6 +15,7 @@ async function yap(k: Exclude<IsciKomut, { t: 'iptal' }>, iptal: AbortSignal): P
   let son = 0;
   const ilerle = (oran: number): void => { const s = performance.now(); if (s - son > ARALIK_MS) { son = s; yolla({ t: 'ilerleme', is: k.is, oran }); } };
   if (k.t === 'isle') { if (!e) throw new Error(bilgi.hata ?? 'Efektler yok.'); return { t: 'islendi', is: k.is, dosya: await isle(e, k, iptal, ilerle) }; }
+  if (k.t === 'tara') return { t: 'tarandi', is: k.is, veri: await diskBasvurulari(k.proje, () => iptalBak(iptal)) };
   const w = await WavDosya.ac(k.kaynak);
   try { if (k.t === 'olc') return { t: 'olculdu', is: k.is, lufs: await yukseklikOlc(w, k.bas, k.son, iptal) }; return { t: 'cozumlendi', is: k.is, cozum: await cozumle(w, iptal, ilerle) }; } finally { w.kapat(); }
 }

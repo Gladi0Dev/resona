@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Basvurular, islenmisYolu, silinebilir } from '../cekirdek/basvuru.ts';
 import { COP, type Depo } from '../cekirdek/depo.ts';
+import type { BasvuruVerisi } from '../ortak/sozlesme.ts';
 
-const KLASOR = 'medya/islenmis', COP_GUN = 7, YENI_MS = 3600_000, NEFES_MS = 10;
+const KLASOR = 'medya/islenmis', COP_GUN = 7, YENI_MS = 3600_000, YOKLA_MS = 100;
 const AD = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.wav$/;
-const nefes = (): Promise<void> => new Promise(c => setTimeout(c, NEFES_MS));
 const duzDosya = (y: string): fs.Stats | null => { try { const s = fs.lstatSync(y); return s.isFile() && !s.isSymbolicLink() ? s : null; } catch { return null; } };
 const duzKlasor = (y: string): boolean => { try { const s = fs.lstatSync(y); return s.isDirectory() && !s.isSymbolicLink(); } catch { return false; } };
 const kimligi = (ad: string): string | null => AD.exec(ad)?.[1] ?? null;
@@ -18,14 +18,19 @@ function eskiCop(kok: string, simdi: number): string[] {
 }
 function gun(simdi: number): string { const t = new Date(simdi); return `islenmis-${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`; }
 
-export async function islenmisTemizle(depo: Depo, mesgul: () => boolean, simdi = Date.now(), dinlen = nefes): Promise<TemizlikSonucu | null> {
+export async function islenmisTemizle(depo: Depo, mesgul: () => boolean, tara: (proje: string, iptal: AbortSignal) => Promise<BasvuruVerisi | null>, simdi = Date.now()): Promise<TemizlikSonucu | null> {
   const kok = depo.klasor, son: TemizlikSonucu = { tasinan: 0, silinen: 0, donen: 0, bayt: 0 };
+  if (!depo.taranabilir) return null;
   const canli = new Basvurular();
   depo.canliBasvurular(canli);
   const bagli = canli.ulasilan(), eskiler = eskiCop(kok, simdi), olasi = oku(path.join(kok, KLASOR)).flatMap(a => { const id = kimligi(a); return id && !bagli.has(id) && (!canli.medya.has(id) || silinebilir(canli.medya.get(id)!)) ? [id] : []; });
   if (!olasi.length && !eskiler.length) return son;
-  const b = await depo.basvurular(dinlen);
-  if (!b || mesgul()) return null;
+  if (mesgul()) return null;
+  const iptal = new AbortController(), yokla = setInterval(() => { if (mesgul()) iptal.abort(); }, YOKLA_MS);
+  let veri: BasvuruVerisi | null;
+  try { veri = await tara(kok, iptal.signal); } catch (h) { if (iptal.signal.aborted || mesgul()) return null; throw h; } finally { clearInterval(yokla); }
+  if (!veri || !depo.taranabilir || mesgul()) return null;
+  const b = new Basvurular(veri);
   depo.canliBasvurular(b);
   const gerekli = b.ulasilan(), yollar = new Set([...b.medya.values()].flatMap(m => m.konum.tur === 'proje' && !silinebilir(m) ? [m.konum.yol.toLowerCase()] : []));
   const bos = (id: string): boolean => !gerekli.has(id) && !yollar.has(islenmisYolu(id));

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ResonaDosyasi, Medya, Proje } from '../ortak/proje.ts';
-import type { Islem } from '../ortak/sozlesme.ts';
+import type { BasvuruVerisi, Islem } from '../ortak/sozlesme.ts';
 import { Basvurular, islenmisYolu } from './basvuru.ts';
 import { bosProje } from './bosProje.ts';
 import { farkIslemi, IslemHatasi, islemKur, uygula as islemUygula } from './islemler.ts';
@@ -78,6 +78,48 @@ function gunlukOku(yol: string, kok: string, sureBak = (): void => {}): Gunluk {
   }
   g.boy = konum;
   return g;
+}
+
+function kokListesi(proje: string, klasor: 'nesil' | 'islem', uzanti: string): string[] {
+  let l: string[];
+  try { l = fs.readdirSync(path.join(proje, klasor)); } catch { return []; }
+  return l.filter(a => a.endsWith(uzanti) && KOK.test(a.slice(0, -uzanti.length))).map(a => a.slice(0, -uzanti.length)).sort((a, b) => no(b) - no(a) || (a < b ? -1 : 1));
+}
+function nesilOku(proje: string, kok: string): OkunanProje | null {
+  let b: Uint8Array;
+  try { const y = path.join(proje, 'nesil', `${kok}.json`); if (fs.statSync(y).size > EN_COK_DOSYA) return null; b = fs.readFileSync(y); } catch { return null; }
+  return ozet(b).startsWith(KOK.exec(kok)![2]!) ? projeOku(b) : null;
+}
+function noktaOku(proje: string): { noktalar: Nokta[]; bozuk: boolean } {
+  const c: Nokta[] = [], y = path.join(proje, 'nesil', 'noktalar.jsonl');
+  let bozuk = false, b: Uint8Array;
+  try { b = fs.readFileSync(y); } catch (h) { return { noktalar: c, bozuk: (h as NodeJS.ErrnoException).code !== 'ENOENT' }; }
+  for (const s of satirlar(b)) {
+    if (!s.satir.length) continue;
+    const x = crcSatiriOku(s.satir) as Record<string, unknown> | null | undefined;
+    if (x && typeof x['ad'] === 'string' && typeof x['zaman'] === 'string' && typeof x['dosya'] === 'string' && KOK.test(x['dosya'])) c.push({ ad: x['ad'].slice(0, 200), zaman: x['zaman'], dosya: x['dosya'] }); else bozuk = true;
+  }
+  return { noktalar: c, bozuk };
+}
+export async function diskBasvurulari(proje: string, dinlen: () => Promise<void>): Promise<BasvuruVerisi | null> {
+  const { noktalar, bozuk } = noktaOku(proje), nesiller = kokListesi(proje, 'nesil', '.json'), ilk = nesiller.slice(0, SAKLA).at(-1), nesilde = new Set(nesiller), b = new Basvurular();
+  if (bozuk || !ilk || noktalar.some(x => !nesilde.has(x.dosya))) return null;
+  for (const k of nesiller) {
+    await dinlen();
+    let o: OkunanProje | null;
+    try { o = nesilOku(proje, k); } catch { return null; }
+    if (!o) { if (!fs.existsSync(path.join(proje, 'nesil', `${k}.json`)) && !noktalar.some(x => x.dosya === k)) continue; return null; }
+    b.proje(o.dosya.proje, o.artiklar);
+  }
+  const gunlukler = kokListesi(proje, 'islem', '.gunluk').filter(k => no(k) >= no(ilk)), gunlukte = new Set(gunlukler);
+  if (nesiller.some(k => no(k) >= no(ilk) && !gunlukte.has(k))) return null;
+  for (const k of gunlukler) {
+    await dinlen();
+    const g = gunlukOku(path.join(proje, 'islem', `${k}.gunluk`), k);
+    if (!g.baslik || g.bozuk || g.sonEksik) return null;
+    for (const s of g.satirlar) b.islem(s.islem);
+  }
+  return b.veri;
 }
 
 class Gecmis {
@@ -157,25 +199,15 @@ export class Depo {
     for (const f of [this.fd, this.kilit]) if (f >= 0) try { fs.closeSync(f); } catch { }
     this.fd = this.kilit = -1; this.kapandi = true;
   }
-  private kokler(klasor: 'nesil' | 'islem', uzanti: string): string[] {
-    let l: string[];
-    try { l = fs.readdirSync(this.yol(klasor)); } catch { return []; }
-    return l.filter(a => a.endsWith(uzanti) && KOK.test(a.slice(0, -uzanti.length))).map(a => a.slice(0, -uzanti.length)).sort((a, b) => no(b) - no(a) || (a < b ? -1 : 1));
-  }
-  private nesilOku(kok: string): OkunanProje | null {
-    let b: Uint8Array;
-    try { const y = this.yol('nesil', `${kok}.json`); if (fs.statSync(y).size > EN_COK_DOSYA) return null; b = fs.readFileSync(y); } catch { return null; }
-    return ozet(b).startsWith(KOK.exec(kok)![2]!) ? projeOku(b) : null;
-  }
 
   private sureBak = (): void => { if (performance.now() > this.bitis) throw new DepoHatasi('uzun', 'Projeyi okumak uzun sürüyor.'); };
   private oku(): void {
-    const nesiller = this.kokler('nesil', '.json'), gunlukler = this.kokler('islem', '.gunluk'), r = this.rapor;
+    const nesiller = kokListesi(this.klasor, 'nesil', '.json'), gunlukler = kokListesi(this.klasor, 'islem', '.gunluk'), r = this.rapor;
     const gunluk = (k: string): Gunluk => gunlukOku(this.yol('islem', `${k}.gunluk`), k, this.sureBak);
     let bulunan: { o: OkunanProje; kok: string; g: Gunluk } | null = null;
     for (const k of nesiller) {
       let o: OkunanProje | null = null;
-      try { o = this.nesilOku(k); } catch (h) {
+      try { o = nesilOku(this.klasor, k); } catch (h) {
         if (!(h instanceof SemaHatasi)) throw h;
         if (h.yeniSurum) throw new DepoHatasi('yeniSurum', h.message);
         r.uyarilar.push(`${k}.json kabul edilmedi: ${h.message}`);
@@ -257,7 +289,7 @@ export class Depo {
   }
 
   private nesilYaz(): void {
-    const kokler = [...this.kokler('nesil', '.json'), ...this.kokler('islem', '.gunluk')], enUst = Math.max(0, ...kokler.map(no));
+    const kokler = [...kokListesi(this.klasor, 'nesil', '.json'), ...kokListesi(this.klasor, 'islem', '.gunluk')], enUst = Math.max(0, ...kokler.map(no));
     if (this.kok && this.fd >= 0 && enUst > no(this.kok)) for (const k of kokler) if (no(k) === enUst && fs.existsSync(this.yol('nesil', `${k}.json`))) {
       this.noktaYaz('Başka yerde kaydedilmiş hâli', k); this.rapor.uyarilar.push('Proje bu arada başka yerde değişmiş. İki sürüm de saklandı.'); break;
     }
@@ -285,10 +317,10 @@ export class Depo {
     try { yerineYaz(y, bayt); } catch { }
   }
   private buda(): void {
-    const { noktalar, bozuk } = this.noktaOku();
+    const { noktalar, bozuk } = noktaOku(this.klasor);
     if (bozuk) return;
     const adli = new Set(noktalar.map(x => x.dosya)), gunler = new Set<string>(), simdi = Date.now();
-    for (const k of this.kokler('nesil', '.json').slice(SAKLA)) {
+    for (const k of kokListesi(this.klasor, 'nesil', '.json').slice(SAKLA)) {
       const y = this.yol('nesil', `${k}.json`);
       try {
         const t = fs.statSync(y).mtimeMs, gun = new Date(t).toDateString();
@@ -350,17 +382,6 @@ export class Depo {
     return true;
   }
 
-  private noktaOku(): { noktalar: Nokta[]; bozuk: boolean } {
-    const c: Nokta[] = [], y = this.yol('nesil', 'noktalar.jsonl');
-    let bozuk = false, b: Uint8Array;
-    try { b = fs.readFileSync(y); } catch (h) { return { noktalar: c, bozuk: (h as NodeJS.ErrnoException).code !== 'ENOENT' }; }
-    for (const s of satirlar(b)) {
-      if (!s.satir.length) continue;
-      const x = crcSatiriOku(s.satir) as Record<string, unknown> | null | undefined;
-      if (x && typeof x['ad'] === 'string' && typeof x['zaman'] === 'string' && typeof x['dosya'] === 'string' && KOK.test(x['dosya'])) c.push({ ad: x['ad'].slice(0, 200), zaman: x['zaman'], dosya: x['dosya'] }); else bozuk = true;
-    }
-    return { noktalar: c, bozuk };
-  }
   private noktaYaz(ad: string, dosya: string): void {
     const y = this.yol('nesil', 'noktalar.jsonl');
     if (bagliDosya(y)) yerineYaz(y, fs.readFileSync(y));
@@ -373,7 +394,7 @@ export class Depo {
       fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
   }
-  noktalar(): Nokta[] { return this.noktaOku().noktalar; }
+  noktalar(): Nokta[] { return noktaOku(this.klasor).noktalar; }
   nokta(ad: string): void {
     this.yazilabilir();
     try { if (this.n !== this.nesilN) this.nesilYaz(); this.noktaYaz(ad.trim().slice(0, 200) || 'Nokta', this.kok!); } catch (h) { throw new DepoHatasi('yazilamadi', `Dönüş noktası yazılamadı: ${ileti(h)}`); }
@@ -382,37 +403,13 @@ export class Depo {
     this.yazilabilir();
     const n = this.noktalar().find(x => x.dosya === dosya);
     let o: OkunanProje | null = null;
-    try { o = n ? this.nesilOku(dosya) : null; } catch { }
+    try { o = n ? nesilOku(this.klasor, dosya) : null; } catch { }
     if (!o) throw new DepoHatasi('bozuk', 'Bu dönüş noktası okunamadı.');
     return this.farkUygula(o.dosya.proje, `“${n!.ad.slice(0, 100)}” noktasına dön`);
   }
-  async basvurular(dinlen: () => Promise<void>): Promise<Basvurular | null> {
-    const r = this.rapor, supheli = (): boolean => this.kapandi || this.salt !== null || !this.diskte || r.bozukNesiller.length > 0 || r.bozukGunluk !== null || r.disaridanDegismis, b = new Basvurular();
-    if (supheli() || this.klasorBagi() !== null) return null;
-    const { noktalar, bozuk } = this.noktaOku(), nesiller = this.kokler('nesil', '.json'), ilk = nesiller.slice(0, SAKLA).at(-1), nesilde = new Set(nesiller);
-    if (bozuk || !ilk || noktalar.some(x => !nesilde.has(x.dosya))) return null;
-    for (const k of nesiller) {
-      let o: OkunanProje | null;
-      try { o = this.nesilOku(k); } catch { return null; }
-      if (!o) { if (!fs.existsSync(this.yol('nesil', `${k}.json`)) && !noktalar.some(x => x.dosya === k)) continue; return null; }
-      b.proje(o.dosya.proje, o.artiklar);
-      await dinlen();
-      if (supheli()) return null;
-    }
-    const gunlukler = this.kokler('islem', '.gunluk').filter(k => no(k) >= no(ilk)), gunlukte = new Set(gunlukler);
-    if (nesiller.some(k => no(k) >= no(ilk) && !gunlukte.has(k))) return null;
-    for (const k of gunlukler) {
-      const g = gunlukOku(this.yol('islem', `${k}.gunluk`), k);
-      if (!g.baslik || g.bozuk || g.sonEksik) return null;
-      for (const s of g.satirlar) b.islem(s.islem);
-      await dinlen();
-      if (supheli()) return null;
-    }
-    this.canliBasvurular(b);
-    return b;
-  }
+  get taranabilir(): boolean { const r = this.rapor; return !this.kapandi && this.salt === null && this.diskte && !r.bozukNesiller.length && r.bozukGunluk === null && !r.disaridanDegismis && this.klasorBagi() === null; }
   canliBasvurular(b: Basvurular): void {
-    b.proje(this.proje, this.artiklar); b.proje(this.acilis);
+    b.proje(this.proje, this.artiklar); if (this.acilis !== this.proje) b.proje(this.acilis);
     for (const l of [this.gecmis.geri, this.gecmis.ileri]) for (const a of l) b.islem(a.islem);
   }
   coptenAl(m: Medya): boolean {

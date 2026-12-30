@@ -1,10 +1,10 @@
 import { utilityProcess, type UtilityProcess } from 'electron';
-import type { IsciKomut, IsciOlay, IslenmisDosya, SesCozumu } from '../ortak/sozlesme.ts';
+import type { BasvuruVerisi, IsciKomut, IsciOlay, IslenmisDosya, SesCozumu } from '../ortak/sozlesme.ts';
 import { KullaniciHatasi } from './ipc.ts';
 
 const EN_COK_IS = 2, BOS_MS = 30_000, IPTAL_MS = 5_000;
 type Is = Exclude<IsciKomut, { t: 'iptal' }>;
-type Sonuc = SesCozumu | IslenmisDosya | number | null;
+type Sonuc = SesCozumu | IslenmisDosya | BasvuruVerisi | number | null;
 interface Bekleyen { c(s: Sonuc): void; r(h: Error): void; ilerle(oran: number): void }
 export const vazgecildi = (): KullaniciHatasi => new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
 
@@ -25,7 +25,7 @@ export class IsciSureci {
         if (!b) return;
         if (o.t === 'ilerleme') return b.ilerle(o.oran);
         this.bekleyen.delete(o.is);
-        if (o.t === 'hata') b.r(o.kod === 'iptal' ? vazgecildi() : Object.assign(new Error(o.ileti), { code: o.kod })); else b.c(o.t === 'islendi' ? o.dosya : o.t === 'olculdu' ? o.lufs : o.cozum);
+        if (o.t === 'hata') b.r(o.kod === 'iptal' ? vazgecildi() : Object.assign(new Error(o.ileti), { code: o.kod })); else b.c(o.t === 'islendi' ? o.dosya : o.t === 'olculdu' ? o.lufs : o.t === 'tarandi' ? o.veri : o.cozum);
       });
       s.once('exit', () => { c(null); this.oldu(s); });
     });
@@ -43,6 +43,7 @@ export class IsciSureci {
   calistir(k: Extract<Is, { t: 'cozumle' }>, iptal: AbortSignal, ilerle: (oran: number) => void): Promise<SesCozumu>;
   calistir(k: Extract<Is, { t: 'isle' }>, iptal: AbortSignal, ilerle: (oran: number) => void): Promise<IslenmisDosya>;
   calistir(k: Extract<Is, { t: 'olc' }>, iptal: AbortSignal, ilerle: (oran: number) => void): Promise<number | null>;
+  calistir(k: Extract<Is, { t: 'tara' }>, iptal: AbortSignal, ilerle: (oran: number) => void): Promise<BasvuruVerisi | null>;
   async calistir(k: Is, iptal: AbortSignal, ilerle: (oran: number) => void): Promise<Sonuc> {
     await this.yer();
     if (this.bos) { clearTimeout(this.bos); this.bos = null; }
