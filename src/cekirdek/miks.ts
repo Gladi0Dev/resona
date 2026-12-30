@@ -20,6 +20,9 @@ export function zincirKur(efektler: readonly Efekt[]): ZincirDugumu[] {
 const IKI_KANALLI: ReadonlySet<string> = new Set(['yanki']);
 export const zincirKanali = (zincir: readonly ZincirDugumu[], tekKanal: boolean): 1 | 2 => tekKanal && !zincir.some(d => IKI_KANALLI.has(d.kimlik)) ? 1 : 2;
 
+const YANKILI: ReadonlySet<string> = new Set(['yanki', 'eko']);
+export const yankiliMi = (zincir: readonly ZincirDugumu[]): boolean => zincir.some(d => d.etkin && d.karisim > 0 && YANKILI.has(d.kimlik));
+
 export const SINIRLAYICI = 'limiter';
 export const anaSinirlayici = (p: Proje): Efekt | null => p.master.efektler.find(e => e.tur === SINIRLAYICI && e.konum === 'faderOnce') ?? null;
 export function anaSinirlayiciKoy(p: Proje, acik: boolean): Islem | null {

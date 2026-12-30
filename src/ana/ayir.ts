@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { AktarSonu, AyirAyari, KopruOlay } from '../ortak/sozlesme.ts';
 import { ayirBoyu, ayirDosyalari, ayirGoruntusu, ayirKlasorAdi } from '../cekirdek/ayir.ts';
 import { eskiYarimlariSil } from '../motor/ayir.ts';
+import { yankiNotu } from './aktarNotu.ts';
 import { KullaniciHatasi } from './ipc.ts';
 import type { Oturum } from './oturum.ts';
 import type { Ses } from './ses.ts';
@@ -42,7 +43,7 @@ export class Ayirici {
       if (!s.tamam) return { ileti: s.ileti ?? 'İzler yazılamadı.' };
       this.sonKlasor = klasor;
       const l = s.kirpilanlar ?? [];
-      return { klasorAdi, toplam, notlar: [...(l.length ? [`${l.length === 1 ? `${ad(l[0]!)} izi` : `${l.length} iz (${l.slice(0, 3).map(ad).join(', ')}${l.length > 3 ? '…' : ''})`} tavanı aştı ve kırpıldı. 32 bit seçip yeniden ayır.`] : []), ...s.uyarilar ?? []] };
+      return { klasorAdi, toplam, notlar: [...(l.length ? [`${l.length === 1 ? `${ad(l[0]!)} izi` : `${l.length} iz (${l.slice(0, 3).map(ad).join(', ')}${l.length > 3 ? '…' : ''})`} tavanı aştı ve kırpıldı. 32 bit seçip yeniden ayır.`] : []), ...(s.kuyruk ? [yankiNotu(s.kuyruk, p.oran)] : []), ...s.uyarilar ?? []] };
     };
   }
 }

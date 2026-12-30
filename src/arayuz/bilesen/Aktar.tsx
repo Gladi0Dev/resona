@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Proje } from '../../ortak/proje.ts';
 import { izDegistir, klipTasi, ozgunDegistir, ozgunSes } from '../../cekirdek/islemler.ts';
-import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI } from '../../cekirdek/miks.ts';
+import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI, yankiliMi, zincirKur } from '../../cekirdek/miks.ts';
 import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
@@ -43,6 +43,7 @@ export function Aktar() {
   useEffect(() => { d.current?.showModal(); aktarSonucuSil(); }, []);
   useEffect(() => { const e = d.current; if (e) e.setAttribute('closedby', calisiyor ? 'none' : 'closerequest'); }, [calisiyor]);
   useEffect(() => { if (calisiyor || sonuc) alt.current?.scrollIntoView({ block: 'nearest' }); }, [calisiyor, sonuc]);
+  const yankili = [p.master, ...p.izler].some(z => yankiliMi(zincirKur(z.efektler)));
   const turKoy = (t: AktarTuru): void => { useArayuz.setState({ aktarTuru: t }); aktarSonucuSil(); };
   const al = (): void => void (tur === 'video' ? videoAl(youtube) : tur === 'wav' ? wavAl(bit, youtube) : izleriAl(iz.ayar));
   return <dialog className="pencere" ref={d} aria-label="Dışa aktar" onClose={() => { if (useArayuz.getState().aktar.calisiyor) d.current?.showModal(); else useArayuz.setState({ aktarAcik: false }); }} onCancel={e => { if (calisiyor) e.preventDefault(); }}>
@@ -50,7 +51,7 @@ export function Aktar() {
     <div className="ic">
       <AktarSecimi tur={tur} koy={turKoy} videoVar={videoVar} kapali={calisiyor} />
       {tur === 'wav' && <>
-        <p className="s2">Uzunluğu {kisaZaman(aktarUzunlugu(p) / p.oran)}, stereo, {oranYaz(p.oran)}.{videoVar ? ' Videonun başıyla aynı anda başlar.' : ''}</p>
+        <p className="s2">Uzunluğu {yankili ? 'en az ' : ''}{kisaZaman(aktarUzunlugu(p) / p.oran)}, stereo, {oranYaz(p.oran)}.{videoVar ? ' Videonun başıyla aynı anda başlar.' : ''}{yankili ? ' Sondaki yankı sürüyorsa dosya o kadar uzar.' : ''}</p>
         <fieldset className="secenek" disabled={calisiyor}><legend>Dosya türü</legend>{TURLER.map(([b, ad, acik]) => <label key={b} className={bit === b ? 'secili' : ''}><input type="radio" name="bit" checked={bit === b} onChange={() => { bitKoy(b); aktarSonucuSil(); }} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>
       </>}
       {tur === 'izler' ? <IzleriAyir p={p} s={iz} kapali={calisiyor} /> : <><MiksDenetimi p={p} video={tur === 'video'} kapali={calisiyor} />{!bos && <SinirlayiciAnahtari p={p} kapali={calisiyor} />}{!bos && <div className="sinirS"><Anahtar ad="YouTube yüksekliğine getir" acik={youtube} kapali={calisiyor} ipucu="Hedef −14 LUFS. Yalnız alınan dosyaya uygulanır" koy={v => { youtubeKoy(v); aktarSonucuSil(); try { localStorage.setItem(YOUTUBE, v ? '1' : '0'); } catch { } }} /><span className="s2 k">Yalnız dosyanın sesi ayarlanır, projen değişmez.</span></div>}</>}

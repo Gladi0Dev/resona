@@ -3,6 +3,7 @@ import type { AyirAyari } from '../../ortak/sozlesme.ts';
 import type { Kimlik, Proje } from '../../ortak/proje.ts';
 import { izDurumlari, type IzDurumu } from '../../cekirdek/ayir.ts';
 import { ozgunSes } from '../../cekirdek/islemler.ts';
+import { yankiliMi, zincirKur } from '../../cekirdek/miks.ts';
 import { aktarSonucuSil, cagir } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { aktarUzunlugu } from '../mantik/replik.ts';
@@ -34,9 +35,9 @@ export function useIzSecimi(p: Proje): IzSecimi {
 }
 
 export function IzleriAyir({ p, s, kapali }: { p: Proje; s: IzSecimi; kapali: boolean }) {
-  const { islenmis, bit, izler } = s.ayar, secili = new Set(izler), n = izler.length, toplam = s.izler.length, oz = new Set(ozgunSes(p)?.izler.map(z => z.id));
+  const { islenmis, bit, izler } = s.ayar, secili = new Set(izler), n = izler.length, toplam = s.izler.length, oz = new Set(ozgunSes(p)?.izler.map(z => z.id)), yankili = islenmis && p.izler.some(z => secili.has(z.id) && yankiliMi(zincirKur(z.efektler)));
   return <>
-    <p className="s2">Hepsi baştan başlar ve aynı uzunluktadır ({kisaZaman(aktarUzunlugu(p) / p.oran)}); üst üste koyunca oturur.</p>
+    <p className="s2">Hepsi baştan başlar ve aynı uzunluktadır ({yankili ? 'en az ' : ''}{kisaZaman(aktarUzunlugu(p) / p.oran)}); üst üste koyunca oturur.{yankili ? ' Sondaki yankı sürüyorsa dosyalar o kadar uzar.' : ''}</p>
     <fieldset className="secenek orta" disabled={kapali}><legend>Ses</legend>{TURLER.map(([v, ad, acik]) => <label key={ad} className={islenmis === v ? 'secili' : ''}><input type="radio" name="ayirTur" checked={islenmis === v} onChange={() => s.sec({ islenmis: v, bit: v ? 24 : 32 })} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>
     <label className="satirS"><span>Dosya türü</span><select disabled={kapali} value={bit} onChange={e => s.sec({ bit: Number(e.target.value) as Bit })}><option value={24}>24 bit</option><option value={32}>32 bit float</option></select>{!islenmis && bit === 24 && <span className="s2 k">Kayıtla birebir aynı kalması için 32 bit seç.</span>}</label>
     <fieldset className="izSec" disabled={kapali}><legend>İzler</legend>

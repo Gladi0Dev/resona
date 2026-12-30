@@ -72,10 +72,20 @@ describe.skipIf(!VAR)('YouTube yüksekliği', () => {
     const s = await al(miks('dik', 12 * O, n => n % O < 500 ? 0.9 * Math.sin(2 * Math.PI * 500 * n / O) * (1 - (n % O) / 500) : 0.0005 * Math.sin(n / 7)), { youtube: -1 });
     expect(s.youtube!.durum).toBe('ezilirdi'); expect(s.lufs!).toBeLessThan(-14.3); expect(s.lufs!).toBeGreaterThan(s.youtube!.onceki!); expect(s.youtube!.gercekTepeDb!).toBeLessThanOrEqual(-1);
   });
+  test('tepeleri taşan miks: ses yalnız sınırlanır, ayrıca kısılmaz; kısaldıysa kısıldığı söylenir', async () => {
+    const dik = (ust: number): ((n: number) => number) => n => (n % O < 900 ? ust : 0.06) * Math.sin(n / 13), ham = await al(miks('tasan', 8 * O, dik(4))), s = await al(miks('tasan', 8 * O, dik(4)), { bit: 24, youtube: -1 });
+    expect(db(ham.tepe)).toBeGreaterThan(11); expect(s.youtube!.durum).toBe('kisildi'); expect(s.youtube!.onceki).toBe(ham.lufs); expect(s.lufs!).toBeLessThan(ham.lufs!); expect(s.youtube!.gercekTepeDb!).toBeLessThanOrEqual(-1); expect(s.kirpilan).toBe(0);
+    const orta = (f: Float32Array): number => { let t = 0; for (let n = O + 30000; n < O + 34000; n++) t += f[2 * n]! ** 2; return 10 * Math.log10(t); }; expect(Math.abs(orta(s.f) - orta(ham.f))).toBeLessThan(1.5);
+  });
+  test('hedefin üstündeki tepeli miks yine hedefe iner', async () => { const f = konusma(3), h = await al(miks('ustte', 12 * O, f)), s = await al(miks('ustte', 12 * O, f), { youtube: -1 }); expect(h.lufs!).toBeGreaterThan(-13); expect(s.youtube!.durum).toBe('oldu'); expect(Math.abs(s.lufs! + 14)).toBeLessThanOrEqual(0.2); });
+  test('ölçülemeyecek kadar kısa ama yüksek ses kısılır, ne kadar kısıldığı bilinir', async () => {
+    const f = (n: number): number => 2 * Math.sin(n / 9), h = await al(miks('kisayuksek', 0.3 * O, f)), s = await al(miks('kisayuksek', 0.3 * O, f), { youtube: -1 });
+    expect(h.lufs).toBeNull(); expect(s.youtube).toMatchObject({ onceki: null, durum: 'sessiz' }); expect(s.youtube!.gercekTepeDb!).toBeLessThanOrEqual(-1); expect(s.youtube!.kisilanDb).toBeGreaterThan(6.9); expect(db(h.tepe) - db(s.tepe)).toBeCloseTo(s.youtube!.kisilanDb, 2);
+  });
   test('çok kısık miks en çok 24 dB yükselir', async () => { const s = await al(g('fisilti', 0.006), { youtube: -1 }); expect(s.youtube!.durum).toBe('cokKisik'); expect(s.lufs! - s.youtube!.onceki!).toBeCloseTo(24, 0); });
   test('bütünüyle sessiz ve çok kısa miks olduğu gibi yazılır', async () => {
     const s = await al(miks('sessiz', 3 * O, () => 0), { youtube: -1 }); expect(s).toMatchObject({ lufs: null, tepe: 0, youtube: { durum: 'sessiz', gercekTepeDb: null } }); expect(s.f.every(x => x === 0)).toBe(true);
-    for (const kare of [1, 700, O / 5]) { const f = (n: number): number => 0.3 * Math.sin(n / 9 + 1), h = await al(miks(`kisa${kare}`, kare, f)), y = await al(miks(`kisa${kare}`, kare, f), { youtube: -1 }); expect(y.youtube!.durum).toBe('sessiz'); expect(y.f).toEqual(h.f); }
+    for (const kare of [1, 700, O / 5]) { const f = (n: number): number => 0.3 * Math.sin(n / 9 + 1), h = await al(miks(`kisa${kare}`, kare, f)), y = await al(miks(`kisa${kare}`, kare, f), { youtube: -1 }); expect(y.youtube!.durum).toBe('sessiz'); expect(y.youtube!.kisilanDb).toBe(0); expect(y.f).toEqual(h.f); }
   });
   test('efektler açılamadıysa sınırlayıcısız, tepeye kadar yükseltir', async () => { const s = await al(g('efektsiz', 0.6), { youtube: -1 }, null); expect(s.youtube!.durum).toBe('ezilirdi'); expect(s.youtube!.gercekTepeDb!).toBeLessThanOrEqual(-1); expect(s.youtube!.gercekTepeDb!).toBeGreaterThan(-1.2); });
   test('vazgeçince yarım dosya kalmaz, hedefteki eski dosya durur', async () => {
@@ -89,6 +99,29 @@ describe.skipIf(!VAR)('yankı kuyruğu', () => {
   const vur = (n: number): number => n > 2 * O - 4800 ? 0.4 * Math.sin(n / 11) : 0, eko = [dugum('eko', { gecikme: 0.25, azalma: 0.5 })];
   test('efektsiz ve kuyruksuz mikste uzunluk değişmez', async () => {
     for (const zincir of [[], [dugum('kompresor')], [dugum('limiter')]]) { const s = await al(miks(`duz${zincir[0]?.kimlik}`, 2 * O, vur, { zincir }), { kuyruk: 'uzat' }); expect(s.kare).toBe(2 * O); expect(s.kuyruk).toBeUndefined(); }
+  });
+  const sonaKadar = (n: number): number => 0.3 * Math.sin(n / 11), suzgec = dugum('klasik-suzgec', { yon: 1 }), eq = dugum('grafik-eq', { b1000: 3 });
+  test('süzgeç ve ekolayzer yankı sayılmaz: dosya uzamaz, videonun sonu kısılmaz', async () => {
+    for (const [ad, zincir, ana] of [['suzgec', [suzgec], []], ['eq', [eq], []], ['ana', [], [suzgec]], ['kapali', [suzgec, { ...dugum('yanki'), etkin: false }], []], ['kapi', [dugum('gurultu-kapisi'), dugum('bas-tiz')], []]] as const) {
+      const g = miks(`y-${ad}`, 3 * O, sonaKadar, { zincir: [...zincir], ana: [...ana] }), duz = await al(g);
+      for (const kuyruk of ['uzat', 'sondur'] as const) { const s = await al(g, { kuyruk }); expect(s.kare, ad).toBe(3 * O); expect(s.kuyruk, ad).toBeUndefined(); expect(s.f, ad).toEqual(duz.f); }
+    }
+  });
+  test('sona gelmeden susmuş yankı, süzgeçli müziğin sonunu kısmaz', async () => {
+    const a = miks('erken', O / 2, sonaKadar, { zincir: [dugum('eko', { gecikme: 0.1, azalma: 0.2 })] }), b = miks('muzik', 3 * O, sonaKadar, { zincir: [suzgec] }), g: MiksGoruntusu = { ...a, uzunluk: 3 * O, kaynaklar: [...a.kaynaklar, ...b.kaynaklar], izler: [a.izler[0]!, { ...b.izler[0]!, id: 'j' }], klipler: [...a.klipler, { ...b.klipler[0]!, iz: 1 }] }, duz = await al(g);
+    for (const kuyruk of ['uzat', 'sondur'] as const) { const s = await al(g, { kuyruk }); expect(s.kare).toBe(3 * O); expect(s.kuyruk).toBeUndefined(); expect(s.f).toEqual(duz.f); }
+  });
+  test('duyulmayacak kadar kısık kalan yankı videonun sonunu kısmaz, WAV’da yine de kesilmez', async () => {
+    const g = miks('fisilti-yanki', 2 * O, n => n > 2 * O - 4800 ? 0.0015 * Math.sin(n / 11) : 0, { zincir: eko }), duz = await al(g), v = await al(g, { kuyruk: 'sondur' }), w = await al(g, { kuyruk: 'uzat' });
+    expect(v.kuyruk).toBeUndefined(); expect(v.f).toEqual(duz.f); expect(w.kuyruk).toBeGreaterThan(O / 10);
+  });
+  test('yankı ölçülürken ilerleme bildirilir ve vazgeçilebilir', async () => {
+    const g = miks('olcum', 3 * O, sonaKadar, { zincir: [dugum('yanki')] }), l: number[] = [], o = new Okuyucu(), yol = path.join(k, 'olcum-c.wav'), is = (vazgecti: () => boolean): Promise<AktarSonucu> => aktar(g, { yol, bit: 24, bas: 0, son: 3 * O, kuyruk: 'uzat' }, o, efektler(), () => false, x => l.push(x), vazgecti);
+    const s = await is(() => false), toplam = l.length; expect(toplam).toBeGreaterThan(10); expect(l.every((x, i) => x > 0 && x <= 1 && (!i || x >= l[i - 1]!))).toBe(true);
+    l.length = 0; fs.unlinkSync(yol); await expect(is(() => l.length >= 5)).rejects.toBeInstanceOf(Vazgecildi); expect(l).toHaveLength(5); expect(fs.existsSync(yol)).toBe(false); expect(artik()).toEqual([]); expect(s.kuyruk).toBeGreaterThan(0);
+    const klasor = path.join(k, 'olcum-iz'), d = { goruntu: g, klasor, dosyalar: [{ iz: 0, ad: 'a.wav', kanal: 1 }], bit: 24 as const, islenmis: true, son: 3 * O }; l.length = 0;
+    await expect(ayir(d, o, efektler(), () => l.length >= 5, () => false, x => l.push(x))).rejects.toBeInstanceOf(Vazgecildi); expect(l).toHaveLength(5); expect(fs.existsSync(klasor)).toBe(false);
+    l.length = 0; const t = await ayir(d, o, efektler(), () => false, () => false, x => l.push(x)); o.kapat(); expect(t.kuyruk).toBe(s.kuyruk); expect(t.kare).toBe(3 * O + t.kuyruk!); expect(l.every((x, i) => x > 0 && x <= 1 && (!i || x >= l[i - 1]!))).toBe(true);
   });
   test('yankı sessizleşene kadar dosyaya girer, ondan önceki ses değişmez', async () => {
     for (const [ad, zincir, ana] of [['yanki', [dugum('yanki')], []], ['eko', eko, []], ['ana', [], [dugum('yanki')]]] as const) {

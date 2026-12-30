@@ -2,13 +2,14 @@ import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell, type We
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc, type YoutubeSonucu } from '../ortak/sozlesme.ts';
+import { URUN_ADI, type AktarSonu, type AyirAyari, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
 import { alimDinleme } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { dosyaAdi } from '../cekirdek/yol.ts';
 import { Ayirici } from './ayir.ts';
 import { Guzellestirici } from './guzellestir.ts';
 import { islenmisTemizle } from './temizlik.ts';
+import { kirpmaNotu, ondalik, yankiNotu, youtubeNotu } from './aktarNotu.ts';
 import { bitmisVideo, hedefDenetle } from './bitmis-video.ts';
 import { cozucuyuKur } from './cozucu.ts';
 import { kaydet, kisaIleti, KullaniciHatasi } from './ipc.ts';
@@ -85,11 +86,12 @@ function sonProjeler(): ProjeOzeti[] {
 const acik = (): Oturum => { if (!oturum) throw new KullaniciHatasi('projeYok', 'Açık proje yok.'); return oturum; };
 const kayitsiz = (): Oturum => { const o = acik(); if (kayit.suruyor) throw new KullaniciHatasi('kayitta', 'Kayıt sürüyor. Önce kaydı durdur.'); return o; };
 
-const TEMIZLIK_MS = 4000;
-async function temizle(o: Oturum): Promise<void> {
+const TEMIZLIK_MS = 4000, TEMIZLIK_ARA_MS = 60_000, TEMIZLIK_DENEME = 5;
+async function temizle(o: Oturum, kalan = TEMIZLIK_DENEME): Promise<void> {
   const mesgul = (): boolean => oturum !== o || guzel.suruyor || o.ekleniyor || aktarimda || kayit.suruyor;
-  if (mesgul()) return;
-  try { const s = await islenmisTemizle(o.depo, mesgul); if (s && s.tasinan + s.silinen + s.donen) console.log(`Kullanılmayan işlenmiş ses: ${s.tasinan} çöpe, ${s.silinen} silindi, ${s.donen} geri geldi.`); } catch (e) { console.error('Kullanılmayan sesler ayıklanamadı:', e); }
+  const sonra = (): void => { if (oturum === o && kalan > 1 && o.depo.taranabilir) setTimeout(() => void temizle(o, kalan - 1), TEMIZLIK_ARA_MS); };
+  if (mesgul()) return sonra();
+  try { const s = await islenmisTemizle(o.depo, mesgul, (y, iptal) => guzel.tara(y, iptal)); if (!s) return sonra(); if (s.tasinan + s.silinen + s.donen) console.log(`Kullanılmayan işlenmiş ses: ${s.tasinan} çöpe, ${s.silinen} silindi, ${s.donen} geri geldi.`); } catch (e) { console.error('Kullanılmayan sesler ayıklanamadı:', e); }
 }
 async function projeyiAc(ac: () => Oturum | Promise<Oturum>): Promise<Sonuc> {
   if (hazirlaniyor) throw new KullaniciHatasi('mesgul', 'Bir proje zaten açılıyor.');
@@ -159,18 +161,11 @@ function eksikNotu(o: Oturum): string[] {
   const l = eksikSesler(o);
   return l.length ? [`${l.length === 1 ? `“${l[0]!.ad}” ses dosyası` : `${l.length} ses dosyası`} projenin klasöründe bulunamadı. O yerler sessiz.`] : [];
 }
-const kirpmaNotu = (tepe: number): string => `Ses yer yer tavanı aştı ve kırpıldı. En yüksek izin sesini ${(Math.max(0.1, Math.ceil(200 * Math.log10(tepe)) / 10)).toFixed(1).replace('.', ',')} dB kadar kısıp yeniden al.`;
-const ondalik = (x: number): string => (Math.round(x * 10) / 10 || 0).toFixed(1).replace('-', '−').replace('.', ',');
 function olcum(s: { lufs?: number | null; tepe?: number }): { alan: Pick<AktarSonu, 'lufs' | 'tepeDb'>; not: string[] } {
   const lufs = s.lufs ?? null, tepeDb = s.tepe ? 20 * Math.log10(s.tepe) : null;
   return { alan: { lufs, tepeDb }, not: tepeDb === null ? [] : [`En yüksek tepe ${ondalik(tepeDb)} dB.`] };
 }
 const TAVAN_WAV = -1, TAVAN_VIDEO = -2;
-function youtubeNotu(y: YoutubeSonucu, lufs: number | null): string {
-  if (y.durum === 'sessiz' || lufs === null) return 'Ses çok kısa ya da bütünüyle sessiz. Yüksekliği değiştirilmedi.';
-  if (y.durum === 'oldu') return `YouTube yüksekliğine getirildi.${y.onceki === null ? '' : ` Öncesi: ${ondalik(y.onceki)} LUFS.`}`;
-  return y.durum === 'ezilirdi' ? `Ses ${ondalik(lufs)} LUFS’a kadar getirildi. Daha fazlası sesi ezerdi.` : `Miks çok kısık. ${ondalik(lufs)} LUFS’a kadar getirildi, daha fazlası arkadaki gürültüyü de büyütürdü. İzlerin sesini açıp yeniden al.`;
-}
 const ilerle = (oran: number): void => yay({ t: 'aktar', oran, bitti: false });
 
 async function aktarimaBasla(ne: Aktarilan, hazirla: (o: Oturum, iptal: AbortSignal) => Promise<(() => Promise<AktarSonu>) | null>): Promise<Sonuc> {
@@ -217,7 +212,7 @@ const wavAktar = (bit: 16 | 24 | 32, youtube: boolean): Promise<Sonuc> => aktari
     if (!s.tamam) return { ileti: s.ileti ?? 'WAV yazılamadı.' };
     if ((s.tepe ?? 0) > 1 && s.kirpilan) notlar.unshift(kirpmaNotu(s.tepe!));
     else if ((s.tepe ?? 0) > 1 && bit === 32) notlar.unshift('Ses yer yer 0 dB üstünde. 32 bit dosyada kırpılmadı ama başka programda kısman gerekir.');
-    if (s.kuyruk) notlar.push(`Yankı yarıda kesilmesin diye sona ${ondalik(Math.max(0.1, s.kuyruk / o.proje.oran))} sn eklendi.`);
+    if (s.kuyruk) notlar.push(yankiNotu(s.kuyruk, o.proje.oran));
     const olc = olcum(s);
     return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...s.youtube ? [youtubeNotu(s.youtube, s.lufs ?? null)] : [], ...notlar, ...s.uyarilar ?? [], ...olc.not] };
   };
@@ -253,7 +248,7 @@ const videoAktar = (youtube: boolean): Promise<Sonuc> => aktarimaBasla('Video', 
       miks: async (y, bas, son, ilerleme) => miks = await ses.aktar(randomUUID(), y, 32, bas, son, ilerleme, iptal, { kuyruk: 'sondur', ...(youtube ? { youtube: TAVAN_VIDEO } : {}) }), ilerle,
     });
     const w = miks as Awaited<ReturnType<typeof ses.aktar>> | null, olc = olcum({ lufs: w?.lufs ?? null, tepe: s.tepe });
-    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...w?.youtube ? [youtubeNotu(w.youtube, w.lufs ?? null)] : [], ...(s.kirpilan ? [kirpmaNotu(s.tepe)] : []), ...notlar, ...((w?.kuyruk ?? 0) > p.oran / 10 ? ['Yankı videodan uzun sürüyor. Videonun sonunda yumuşakça kısılır.'] : []), ...s.notlar, ...w?.uyarilar ?? [], ...olc.not] };
+    return { dosyaAdi: path.basename(hedef), ...olc.alan, notlar: [...w?.youtube ? [youtubeNotu(w.youtube, w.lufs ?? null)] : [], ...(s.kirpilan ? [kirpmaNotu(s.tepe)] : []), ...notlar, ...(w?.kuyruk ? ['Yankı videodan uzun sürüyor. Videonun sonunda yumuşakça kısılır.'] : []), ...s.notlar, ...w?.uyarilar ?? [], ...olc.not] };
   };
 });
 

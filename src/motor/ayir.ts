@@ -8,13 +8,13 @@ import { dosyaAkisi } from './aktar.ts';
 import type { Efektler } from './efekt.ts';
 import type { KaynakOku } from './karistir.ts';
 import type { Okuyucu } from './okuyucu.ts';
-import { kuyrukBoyu, sondur } from './kuyruk.ts';
+import { KUYRUKSUZ, kuyrukBoyu, sondur } from './kuyruk.ts';
 import { ornekleyici } from './ornekleyici.ts';
 import { nefes, Vazgecildi } from './yaz.ts';
 
 const BLOK = 4096, DILIM = 32, YARIM_ESKI_MS = 10 * 60_000;
 export interface AyirIsi { goruntu: MiksGoruntusu; klasor: string; dosyalar: AyirDosyasi[]; bit: 24 | 32; islenmis: boolean; son: number }
-export interface AyirSonucu { kare: number; tepe: number; kirpilan: number; kirpilanlar: number[]; olcumler: IzOlcumu[]; uyarilar: string[] }
+export interface AyirSonucu { kare: number; tepe: number; kirpilan: number; kirpilanlar: number[]; olcumler: IzOlcumu[]; uyarilar: string[]; kuyruk?: number }
 
 const yarimMi = (ad: string): boolean => /^\..+\.[0-9a-f]{8}\.yarim$/.test(ad);
 const bekle = (ms: number): Promise<void> => new Promise(c => setTimeout(c, ms));
@@ -72,7 +72,7 @@ export async function ayir(k: AyirIsi, okuyucu: Okuyucu, e: Efektler | null, dur
   if (new Set(adlar.map(a => a.toLowerCase())).size !== adlar.length) throw new Error('dosya adları çakışıyor');
   const bak = (): void => { if (dursun()) throw new Vazgecildi(); };
   const olcumler: IzOlcumu[] = [], uyarilar = new Set<string>(), dinlen = nefes(caliyor);
-  let kare = k.son, tepe = 0, kirpilan = 0, sonIleti = 0, bitti = 0, tamam = false;
+  let kare = k.son, tepe = 0, kirpilan = 0, sonIleti = 0, bitti = 0, olcum = 0, tamam = false;
   await fs.promises.mkdir(k.klasor);
   try {
     for (const d of k.dosyalar) for (const id of new Set(g.klipler.filter(x => x.iz === d.iz).map(x => x.kaynak))) {
@@ -81,7 +81,7 @@ export async function ayir(k: AyirIsi, okuyucu: Okuyucu, e: Efektler | null, dur
       if (okuyucu.kareSayisi(s.yol) < s.kare) throw new Error(`${iz} eksik, sonu yok`);
     }
     const oku: KaynakOku = (kaynak, bas, n) => { const v = okuyucu.al(g.kaynaklar[kaynak]!.yol, bas, n, true); if (!v) throw new Error('ses dosyası okunamadı'); return v; };
-    const secili = new Set(k.dosyalar.map(d => d.iz)), kalan = k.islenmis ? await kuyrukBoyu(e, { ...g, izler: g.izler.map((z, i) => secili.has(i) ? z : { ...z, sustur: true }) }, oku, k.son, caliyor, dinlen) : { kare: 0, sonme: 0 };
+    const secili = new Set(k.dosyalar.map(d => d.iz)), kalan = k.islenmis ? await kuyrukBoyu(e, { ...g, izler: g.izler.map((z, i) => secili.has(i) ? z : { ...z, sustur: true }) }, oku, k.son, { caliyor, dinlen, vazgecti: dursun, ilerle: (v, t) => { olcum = v / (t + k.son); ilerle(olcum / k.dosyalar.length); } }) : KUYRUKSUZ;
     kare += kalan.kare;
     for (const d of k.dosyalar) {
       const klipler = g.klipler.map((x, sira) => ({ x, sira })).filter(({ x }) => x.iz === d.iz && x.uzunluk > 0).sort((a, b) => a.x.kat - b.x.kat || a.sira - b.sira).map(({ x }) => x);
@@ -109,7 +109,7 @@ export async function ayir(k: AyirIsi, okuyucu: Okuyucu, e: Efektler | null, dur
           for (let o = 0; o < cikis.length;) o += (await h.write(cikis, o, cikis.length - o, baslik.length + n * blok + o)).bytesWritten;
           n += bu;
           const s = performance.now();
-          if (s - sonIleti > 100) { sonIleti = s; ilerle((bitti + n / kare) / k.dosyalar.length); }
+          if (s - sonIleti > 100) { sonIleti = s; ilerle((bitti + (bitti ? n / kare : olcum + (1 - olcum) * n / kare)) / k.dosyalar.length); }
         }
         if (kare * blok % 2) await h.write(new Uint8Array(1), 0, 1, baslik.length + kare * blok);
         await h.sync();
@@ -122,5 +122,5 @@ export async function ayir(k: AyirIsi, okuyucu: Okuyucu, e: Efektler | null, dur
     for (const [i, y] of gecici.entries()) { bak(); await adKoy(y, path.join(k.klasor, adlar[i]!)); }
     tamam = true;
   } finally { if (!tamam) ayirTemizle(k.klasor, adlar); }
-  return { kare, tepe, kirpilan, kirpilanlar, olcumler, uyarilar: [...uyarilar] };
+  return { kare, tepe, kirpilan, kirpilanlar, olcumler, uyarilar: [...uyarilar], ...(kare > k.son ? { kuyruk: kare - k.son } : {}) };
 }

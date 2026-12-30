@@ -42,6 +42,16 @@ try {
   denet('yankı bitene kadar WAV uzar', kw.kare > SN * O + O / 4 && kw.kare < (SN + 20) * O && son < 1e-3 && ky.notlar.some(x => x.startsWith('Yankı yarıda kesilmesin')), `${(kw.kare / O).toFixed(2)} sn; ${ky.notlar.join(' ')}`);
   await u.tikla('.pencere input[value=video]'); await bekle(150); const kv = await al('video', 'yanki.mp4');
   denet('yankı videoyu uzatmaz, yumuşakça biter ve söylenir', Math.abs(Number(izler(probe(kv.y), 'audio')[0].duration) - SN) < 0.03 && kv.notlar.some(x => x.startsWith('Yankı videodan uzun')), kv.notlar.join(' '));
+  await u.tikla('.pencere input[value=izler]'); await bekle(200); const ay = await yazi(); await u.js('__o = __o.filter(o => o.t !== "aktar"); true'); await u.tikla(/^Ayır$/); const io = await u.kadar('__o.find(o => o.t === "aktar" && o.bitti)', 90000), is = fs.readdirSync(path.join(P, io.klasorAdi)).map(x => wavOku(path.join(P, io.klasorAdi, x)).kare); await bekle(200); if (RESIM) await u.resim(path.join(RESIM, 'izler-yanki.png'));
+  denet('yankılı izleri ayırınca hepsi aynı boyda uzar, pencere bunu önce ve sonra söyler', is.length > 0 && is.every(x => x === kw.kare) && /en az 00:20/.test(ay) && /Sondaki yankı sürüyorsa/.test(ay) && io.notlar.some(x => x.startsWith('Yankı yarıda kesilmesin')) && /Yankı yarıda kesilmesin/.test(await yazi()), `${is.join()}; ${io.notlar.join(' ')}`);
+  klasorSil(path.join(P, io.klasorAdi));
+
+  const ton = path.join(k, 'Ton.wav'), T = Float32Array.from({ length: SN * O }, (_, n) => 0.1 * Math.sin(2 * Math.PI * 440 * n / O)); wavYaz(ton, 1, 'f32', T.length, n => T.subarray(n)); await u.cagir('uygula', islemKur(await u.p(), 'Yankıyı kaldır', [{ tablo: 'izler', id: iz.id, alan: 'efektler', deger: [] }])); await u.dosyaEkle('ses', ton);
+  p = await u.projede(q => q.klipler.some(x => x.ad === 'Ton'), 'ton'); const tk = p.klipler.find(x => x.ad === 'Ton'); await u.cagir('uygula', islemKur(p, 'Süzgeç', [{ tablo: 'izler', id: tk.iz, alan: 'efektler', deger: [{ id: crypto.randomUUID(), tur: 'klasik-suzgec', surum: 1, acik: true, karisim: 1, konum: 'faderOnce', param: { yon: 1 } }] }, ...(tk.bas ? [{ tablo: 'klipler', id: tk.id, alan: 'bas', deger: 0 }] : [])])); await bekle(300);
+  const sonDb = v => { let t = 0; const n = 2 * O / 10; for (const x of v.subarray(v.length - n)) t += x * x; return 10 * Math.log10(t / n); };
+  await u.tikla('.pencere input[value=wav]'); await bekle(150); const sw = await al('wav', 'suzgec.wav'), sk = wavOku(sw.y); await u.tikla('.pencere input[value=video]'); await bekle(150); const sv = await al('video', 'suzgec.mp4'), sy = path.join(k, 'suzgec-video.wav'); ffk(k, '-i', sv.y, '-vn', '-c:a', 'pcm_f32le', '-t', String(SN), sy); const vk = wavOku(sy).v.subarray(0, 2 * SN * O);
+  denet('yalnız süzgeç açıkken WAV uzamaz, yankıdan söz edilmez', sk.kare === SN * O && ![...sw.notlar, ...sv.notlar].some(x => /Yankı/.test(x)), `${sk.kare} örnek; ${sw.notlar.join(' ')}`);
+  denet('yalnız süzgeç açıkken videonun sonu kısılmaz', sonDb(sk.v) > -40 && Math.abs(sonDb(vk) - sonDb(sk.v)) < 1.5, `son 100 ms WAV ${sonDb(sk.v).toFixed(1)}, video ${sonDb(vk).toFixed(1)} dB`);
   await u.tikla('.pencere input[value=wav]'); await bekle(150); await u.tikla(/YouTube yüksekliğine getir/); await bekle(100);
   denet('artık yarım dosya yok', !fs.readdirSync(k).some(x => /yarim|\.ses$/.test(x)), fs.readdirSync(k).join());
 
@@ -51,12 +61,14 @@ try {
   u = await Kullanici.ac(k); const pr = await u.k_('sonProjeler'); await u.cagir('projeAc', pr[0].kimlik); await u.hazir(); await bekle(6000); p = await u.p();
   const calan = q => { const kl = q.klipler.find(x => x.id === bas.id), b = q.belgeler.find(x => x.id === kl.ekler?.['resona.guzellestir']?.belge); return b?.kanallar[0][0].medya; }, kullanilan = calan(p);
   denet('işlerken zorla kapanınca: proje açılır, geri alınabilen dosyaların hepsi durur', islenmis().length >= 3 && islenmis().includes(`${kullanilan}.wav`) && p.medya.filter(m => m.tur === 'islenmis').every(m => islenmis().includes(`${m.id}.wav`)));
-  await u.tikla(/Dışa aktar$/); await bekle(300); await u.tikla('.pencere input[value=wav]'); await bekle(150); denet('anahtar yeniden açılışta hatırlanır', await anahtar() === 'true'); await u.kapat();
+  const wavSec = async () => { await u.tikla(/Dışa aktar$/); await bekle(300); await u.tikla('.pencere input[value=wav]'); await bekle(150); };
+  await wavSec(); if (await anahtar() !== 'true') { await u.tikla(/YouTube yüksekliğine getir/); await bekle(150); } await u.kapat();
 
   const sahipsiz = islenmis().filter(a => !p.medya.some(m => `${m.id}.wav` === a)), saat2 = new Date(Date.now() - 2 * 3600_000); for (const a of sahipsiz) { const y = path.join(P, 'medya', 'islenmis', a); fs.chmodSync(y, 0o666); fs.utimesSync(y, saat2, saat2); fs.chmodSync(y, 0o444); }
   for (let i = 0, z = iz.id; i < 24; i++) { const dp = Depo.ac(P); for (let j = 0; j < 25; j++) dp.uygula(islemKur(dp.proje, 'Düzey', [{ tablo: 'izler', id: z, alan: 'kazanc', deger: -1 - (i * 25 + j) % 30 }])); dp.kapat(); }
   u = await Kullanici.ac(k); await u.cagir('projeAc', (await u.k_('sonProjeler'))[0].kimlik); await u.hazir(); for (let i = 0; i < 100 && islenmis().length > 1; i++) await bekle(100);
   denet('hiçbir adımın başvurmadığı denemeler çöpe gitti, çalan durur', islenmis().join() === `${kullanilan}.wav` && fs.readdirSync(path.join(P, 'cop')).length === 1, `${islenmis().length} kaldı, ${sahipsiz.length} sahipsizdi; ${(u.cikti.match(/Kullanılmayan.*/) ?? [''])[0]}`);
+  await wavSec(); denet('anahtar yeniden açılışta hatırlanır', await anahtar() === 'true', String(await anahtar()));
   denet('ham kayıtlar yerinde', hamYol.every((y, i) => oz(y) === hamlar[i]));
   await u.kapat(); u = await Kullanici.ac(k); await u.cagir('projeAc', (await u.k_('sonProjeler'))[0].kimlik); await u.hazir();
   denet('sonraki açılışta “dosya kayıp” uyarısı çıkmaz', !(await u.olaylar('uyari')).length && !(await u.durum()).kayipSes, JSON.stringify(await u.olaylar('uyari')));

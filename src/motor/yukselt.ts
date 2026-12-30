@@ -43,7 +43,7 @@ export async function yukselt(ham: string, ilk: Olcu, k: YukseltAyari): Promise<
   const d = await fs.promises.open(ham, 'r');
   try {
     const { veriBas } = await wavBasligiOku(async (konum, n) => { const t = new Uint8Array(n), { bytesRead } = await d.read(t, 0, n, konum); return t.subarray(0, bytesRead); }, (await d.stat()).size);
-    const L = ilk.lufs, tavan = k.tavanDb, ezme = L === null ? 0 : k.e ? Math.min(tavan + YOGUN_EZME - db(ilk.yogun), tavan + TEPE_EZME - db(ilk.gercek)) : tavan - db(ilk.gercek), enCok = Math.min(ezme, EN_COK_KAZANC);
+    const L = ilk.lufs, tavan = k.tavanDb, ezme = L === null ? 0 : k.e ? Math.max(0, Math.min(tavan + YOGUN_EZME - db(ilk.yogun), tavan + TEPE_EZME - db(ilk.gercek))) : tavan - db(ilk.gercek), enCok = Math.min(ezme, EN_COK_KAZANC);
     let kazanc = L === null ? Math.min(0, tavan - db(ilk.gercek)) : Math.min(YOUTUBE_LUFS - L, enCok), son = 0, bitti = 0, once: { kazanc: number; son: number; lufs: number } | null = null, olcu: Olcu;
     for (let tur = 1; ; tur++) {
       const pay = (1 - bitti) * 0.7, taban = bitti, i = await islenmis(d, veriBas, k, kazanc, son, k.e !== null && L !== null && db(ilk.gercek) + kazanc > tavan);
@@ -59,7 +59,7 @@ export async function yukselt(ham: string, ilk: Olcu, k: YukseltAyari): Promise<
       son -= duzelt;
       if (L !== null) kazanc = yeni;
     }
-    const durum = L === null || olcu.lufs === null ? 'sessiz' : Math.abs(YOUTUBE_LUFS - olcu.lufs) <= ULASTI_LU ? 'oldu' : ezme > EN_COK_KAZANC ? 'cokKisik' : 'ezilirdi';
-    return { olcu, sonuc: { onceki: L, gercekTepeDb: olcu.gercek > 0 ? db(olcu.gercek) : null, durum } };
+    const durum = L === null || olcu.lufs === null ? 'sessiz' : Math.abs(YOUTUBE_LUFS - olcu.lufs) <= ULASTI_LU ? 'oldu' : olcu.lufs < L - YETER_LU ? 'kisildi' : ezme > EN_COK_KAZANC ? 'cokKisik' : 'ezilirdi';
+    return { olcu, sonuc: { onceki: L, gercekTepeDb: olcu.gercek > 0 ? db(olcu.gercek) : null, kisilanDb: L === null ? Math.max(0, -kazanc - son) : 0, durum } };
   } finally { await d.close(); }
 }

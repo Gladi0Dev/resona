@@ -1,4 +1,4 @@
-import type { Proje, Kimlik, KOrnek, Ornek, Kesir } from './proje.ts';
+import type { Kesir, Kimlik, KOrnek, Medya, Ornek, Proje } from './proje.ts';
 
 export const URUN_ADI = 'Resona';
 export const UCRETSIZ_METNI = 'Bu program ücretsizdir. Para ödediyseniz dolandırıldınız.';
@@ -98,10 +98,12 @@ export interface SesCozumu { oran: number; kanal: number; kare: KOrnek; lufs: nu
   konusmaDb: number | null; konusmaSn: number; temelHz: number | null; sesli: number; patlama: number; patlamaDb: number | null; kirpik: number; kirpikUzun: number; dagilim: [number, number][] }
 export interface IslenmisDosya { boy: number; sha256: string; oran: number; kanal: number; kare: KOrnek; lufs: number | null; tepeDb: number | null }
 export interface UretimParam { dertler: string[]; guc: number; duzey: boolean; duzeyDb: number; lufsHam: number | null; lufs: number | null; adimlar: IslemAdimi[]; surum: number; ornek: Kimlik | null }
+export interface BasvuruVerisi { kokler: Set<string>; baglar: Map<string, Set<string>>; medya: Map<Kimlik, Medya> }
 export type IsciKomut =
   | { t: 'cozumle'; is: Kimlik; kaynak: string }
   | { t: 'isle'; is: Kimlik; kaynak: string; hedef: string; adimlar: IslemAdimi[]; ornek: string | null }
   | { t: 'olc'; is: Kimlik; kaynak: string; bas: KOrnek; son: KOrnek }
+  | { t: 'tara'; is: Kimlik; proje: string }
   | { t: 'iptal'; is: Kimlik };
 export type IsciOlay =
   | { t: 'hazir'; efektler: EfektListesi }
@@ -109,6 +111,7 @@ export type IsciOlay =
   | { t: 'cozumlendi'; is: Kimlik; cozum: SesCozumu }
   | { t: 'islendi'; is: Kimlik; dosya: IslenmisDosya }
   | { t: 'olculdu'; is: Kimlik; lufs: number | null }
+  | { t: 'tarandi'; is: Kimlik; veri: BasvuruVerisi | null }
   | { t: 'hata'; is: Kimlik; kod: string; ileti: string };
 
 export interface ProjeOzeti { kimlik: string; ad: string; klasor: string; degisti: string; replik: number; tamam: number; kurtarilan: number }
@@ -125,7 +128,7 @@ export interface SesDurumu {
   girisAciliyor: boolean; cikisAciliyor: boolean; girisKoptu: boolean; cikisKoptu: boolean;
   girisKanallar: number[]; girisKanalSayisi: number | null; asio: AsioBilgisi | null; windowsOner: boolean;
 }
-export interface YoutubeSonucu { onceki: number | null; gercekTepeDb: number | null; durum: 'oldu' | 'ezilirdi' | 'cokKisik' | 'sessiz' }
+export interface YoutubeSonucu { onceki: number | null; gercekTepeDb: number | null; kisilanDb: number; durum: 'oldu' | 'ezilirdi' | 'kisildi' | 'cokKisik' | 'sessiz' }
 export interface AktarSonu { lufs?: number | null; tepeDb?: number | null; dosyaAdi?: string; klasorAdi?: string; toplam?: number; vazgecildi?: true; ileti?: string; notlar?: string[] }
 export type KopruOlay =
   | { t: 'durum'; durum: Durum }
