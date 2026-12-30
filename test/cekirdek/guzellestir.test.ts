@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 import type { Medya, Proje, SesBelgesi } from '../../src/ortak/proje.ts';
 import type { GuzelAyar, Islem } from '../../src/ortak/sozlesme.ts';
 import { ayirGoruntusu } from '../../src/cekirdek/ayir.ts';
@@ -99,8 +99,13 @@ test('önce/sonra kesik klipte klibin aralığına göre eşitlenir; ölçü yok
 });
 test('yarım kalmış işlenmiş dosya yok sayılır, ham çalar', () => {
   const x = hazir(), d = Depo.olustur(path.join(kok, 'yarim'), 'x', 48000), y: Medya = { ...islenmis(x.ham), boy: 400, konum: { tur: 'proje', yol: 'medya/islenmis/a.wav' } }, h: Medya = { ...y, tur: 'acilmis' }, f = path.join(d.klasor, 'medya', 'islenmis', 'a.wav');
-  expect(d.yolCoz(y)).toBeNull(); fs.writeFileSync(f, Buffer.alloc(400)); expect(d.yolCoz(y)).toBe(f);
-  fs.truncateSync(f, 200); expect(d.yolCoz(y)).toBeNull(); expect(d.yolCoz(h)).toBe(f); d.kapat();
+  vi.useFakeTimers({ toFake: ['performance'] });
+  try {
+    expect(d.yolCoz(y)).toBeNull(); fs.writeFileSync(f, Buffer.alloc(400)); expect(d.yolCoz(y)).toBe(f);
+    vi.advanceTimersByTime(60); expect(d.yolCoz(y)).toBe(f); expect(d.yolCoz(y)).toBe(f);
+    fs.truncateSync(f, 200); vi.advanceTimersByTime(3000); expect(d.yolCoz(y)).toBeNull(); expect(d.yolCoz(h)).toBe(f);
+    fs.rmSync(f); vi.advanceTimersByTime(51); expect(d.yolCoz(y)).toBeNull(); expect(d.yolCoz(h)).toBeNull();
+  } finally { vi.useRealTimers(); d.kapat(); }
 });
 test('notlar hangi ses olduğunu söyler', () => {
   const izler = ['Ses 1', 'Ses 2', 'Ses 3', 'Ses 4', 'Ses 5'].map((ad, i) => ({ id: `z${i}`, ad })), k = (iz: number, ...l: number[]) => l.map(n => ({ iz: `z${iz}`, kayit: `k${iz}-${n}` })), n = (metin: string, l: { iz: string; kayit: string }[]) => l.map(x => ({ metin, ...x }));

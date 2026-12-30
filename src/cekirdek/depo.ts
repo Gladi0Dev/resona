@@ -23,6 +23,7 @@ export interface AcilisRaporu {
 export interface Nokta { ad: string; zaman: string; dosya: string }
 
 const EN_COK_GECMIS = 500, NESIL_ISLEM = 500, NESIL_BAYT = 8 * 1024 * 1024, SAKLA = 20, SAKLA_GUN = 7;
+const DIZIN_MS = 50, BOY_MS = 3000;
 const KOK = /^(\d{6,9})-([0-9a-f]{32})$/, EXLOCK = 0x10000000;
 export const MEDYA_KLASORLERI = ['kayit', 'ice-alinan', 'islenmis', 'video', 'altyazi'] as const;
 const ICERIK = ['nesil', 'islem', 'cop', 'onbellek', 'medya', ...MEDYA_KLASORLERI.map(m => `medya/${m}`)];
@@ -386,14 +387,30 @@ export class Depo {
   acilisaDon(): boolean { this.yazilabilir(); return this.farkUygula(this.acilis, 'Açılıştaki hâline dön'); }
   private farkUygula(hedef: Proje, ad: string): boolean { const i = farkIslemi(this.proje, hedef, ad); if (i) this.uygula(i); return i !== null; }
 
+  private dizinler = new Map<string, { zaman: number; dosyalar: Set<string> }>();
+  private boylar = new Map<string, number>();
+  private dizindeVar(m: Medya, yol: string): boolean {
+    const k = yol.lastIndexOf('/'), gore = yol.slice(0, k), simdi = performance.now(), y = path.join(this.klasor, gore);
+    let d = this.dizinler.get(gore);
+    if (!d || simdi - d.zaman > DIZIN_MS) {
+      try {
+        for (let i = gore.indexOf('/'); ; i = gore.indexOf('/', i + 1)) { const s = fs.lstatSync(i < 0 ? y : path.join(this.klasor, gore.slice(0, i))); if (s.isSymbolicLink() || !s.isDirectory()) return false; if (i < 0) break; }
+        d = { zaman: simdi, dosyalar: new Set(fs.readdirSync(y, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name)) };
+      } catch { return false; }
+      this.dizinler.set(gore, d);
+    }
+    return d.dosyalar.has(yol.slice(k + 1)) && (m.tur !== 'islenmis' || simdi - (this.boylar.get(yol) ?? -Infinity) < BOY_MS);
+  }
   yolCoz = (m: Medya): string | null => {
     if (m.konum.tur !== 'proje' || !medyaYoluGecerli(m.konum.yol)) return null;
+    if (this.dizindeVar(m, m.konum.yol)) return path.join(this.klasor, m.konum.yol);
     let y = this.klasor;
     const p = m.konum.yol.split('/');
     for (let i = 0; i < p.length; i++) {
       y = path.join(y, p[i]!);
-      try { const s = fs.lstatSync(y); if (s.isSymbolicLink() || (i < p.length - 1 ? !s.isDirectory() : !s.isFile() || (m.tur === 'islenmis' && s.size !== m.boy))) return null; } catch { return null; }
+      try { const s = fs.lstatSync(y); if (s.isSymbolicLink() || (i < p.length - 1 ? !s.isDirectory() : !s.isFile() || (m.tur === 'islenmis' && s.size !== m.boy))) { this.boylar.delete(m.konum.yol); return null; } } catch { this.boylar.delete(m.konum.yol); return null; }
     }
+    if (m.tur === 'islenmis') this.boylar.set(m.konum.yol, performance.now());
     return y;
   };
 
