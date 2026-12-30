@@ -2,6 +2,7 @@ import { protocol, type Session } from 'electron';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { durgunSn, sesYerleri, type Oku } from './mp4.ts';
 
 export const KOKEN = 'resona://uygulama';
 export const COZUCU_KOKEN = 'resona://cozucu';
@@ -28,11 +29,30 @@ export function jetonVer(yol: string): string {
   jetonlar.set(j, yol);
   return j;
 }
-export function jetonlariSil(): void { jetonlar.clear(); }
+export function jetonlariSil(): void { jetonlar.clear(); sessizler.clear(); }
+
+const BOS = new Uint8Array([0x66, 0x72, 0x65, 0x65]), sessizler = new Map<string, Promise<readonly number[]>>();
+export function sesiOrt(t: Uint8Array, konum: number, yerler: readonly number[]): void {
+  for (const y of yerler) for (let i = Math.max(0, konum - y); i < 4 && y + i < konum + t.length; i++) t[y + i - konum] = BOS[i]!;
+}
+async function mp4te<T>(yol: string, f: (oku: Oku, boy: number) => Promise<T>, yoksa: T): Promise<T> {
+  let d: fs.promises.FileHandle | null = null;
+  try {
+    d = await fs.promises.open(yol, 'r');
+    const dosya = d;
+    return await f(async (konum, boy) => { const t = new Uint8Array(boy), { bytesRead } = await dosya.read(t, 0, boy, konum); return t.subarray(0, bytesRead); }, (await dosya.stat()).size);
+  } catch { return yoksa; } finally { await d?.close().catch(() => {}); }
+}
+export const durgunBul = (yol: string): Promise<number | null> => mp4te(yol, durgunSn, null);
+function sessiz(yol: string): Promise<readonly number[]> {
+  let y = sessizler.get(yol);
+  if (!y) sessizler.set(yol, y = mp4te<readonly number[]>(yol, sesYerleri, []));
+  return y;
+}
 
 const yanit = (durum: number, govde: BodyInit | null = null, ek: Record<string, string> = {}): Response => new Response(govde, { status: durum, headers: { ...BASLIKLAR, ...ek } });
 
-async function dosya(yol: string, tur: string, aralik: string | null, kafa: boolean): Promise<Response> {
+async function dosya(yol: string, tur: string, aralik: string | null, kafa: boolean, ort: readonly number[] = []): Promise<Response> {
   const d = await fs.promises.open(yol, 'r');
   let kapandi = false;
   const kapat = async (): Promise<void> => { if (!kapandi) { kapandi = true; await d.close().catch(() => {}); } };
@@ -55,7 +75,7 @@ async function dosya(yol: string, tur: string, aralik: string | null, kafa: bool
         try {
           const n = Math.min(256 * 1024, son - p + 1), t = new Uint8Array(n), { bytesRead } = await d.read(t, 0, n, p);
           if (!bytesRead) { await kapat(); k.close(); return; }
-          p += bytesRead; k.enqueue(t.subarray(0, bytesRead));
+          sesiOrt(t.subarray(0, bytesRead), p, ort); p += bytesRead; k.enqueue(t.subarray(0, bytesRead));
           if (p > son) { await kapat(); k.close(); }
         } catch (e) { await kapat(); k.error(e); }
       },
@@ -80,7 +100,7 @@ export function protokoluKur(o: Session, a: ProtokolAyari): void {
       const m = /^\/medya\/([0-9a-f]{32})$/.exec(u.pathname);
       if (m) {
         const yol = a.medya ? jetonlar.get(m[1]!) : undefined;
-        return yol ? await dosya(yol, TUR[path.extname(yol).toLowerCase()] ?? 'application/octet-stream', aralik, kafa) : yanit(404);
+        return yol ? await dosya(yol, TUR[path.extname(yol).toLowerCase()] ?? 'application/octet-stream', aralik, kafa, await sessiz(yol)) : yanit(404);
       }
       if (a.sayfa !== undefined && u.pathname === '/') return yanit(200, a.sayfa, { 'Content-Type': TUR['.html']! });
       const d = tablo.get(decodeURIComponent(u.pathname === '/' ? 'index.html' : u.pathname.slice(1)));

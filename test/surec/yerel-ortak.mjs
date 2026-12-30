@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
+const SABIR = process.env.CI ? 6 : 1;
 export const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const ORAN = 48000;
 export const uyu = ms => new Promise(r => setTimeout(r, ms));
@@ -47,8 +48,8 @@ export class Aygit {
     });
   }
   ham(b) { this.c.stdin.write(b); }
-  komut(k) { const no = ++this.no, g = Buffer.from(JSON.stringify({ no, ...k })), h = Buffer.alloc(4); h.writeUInt32LE(g.length); this.ham(Buffer.concat([h, g])); return this.bekle(o => o.t === 'yanit' && o.no === no, `yanıt ${k.k}`, 9000); }
-  bekle(f, ad = 'olay', ms = 8000) {
+  komut(k) { const no = ++this.no, g = Buffer.from(JSON.stringify({ no, ...k })), h = Buffer.alloc(4); h.writeUInt32LE(g.length); this.ham(Buffer.concat([h, g])); return this.bekle(o => o.t === 'yanit' && o.no === no, `yanıt ${k.k}`, 9000 * SABIR); }
+  bekle(f, ad = 'olay', ms = 8000 * SABIR) {
     const v = this.olaylar.find(f); if (v) return Promise.resolve(v);
     return new Promise((ok, red) => { const w = { f, ad, ok: o => { clearTimeout(z); ok(o); }, red: e => { clearTimeout(z); red(e); } }; const z = setTimeout(() => { this.bekleyen = this.bekleyen.filter(x => x !== w); red(new Error(`zaman aşımı: ${ad}; son: ${JSON.stringify(this.olaylar.slice(-3)).slice(0, 400)}`)); }, ms); this.bekleyen.push(w); });
   }

@@ -33,7 +33,6 @@ const ortam = (ad: string): string | undefined => TASLAK ? process.env[ad] : und
 const UZAKTAN = ['remote-debugging-port', 'remote-debugging-pipe'];
 if (!TASLAK && [...UZAKTAN, 'no-sandbox', 'disable-web-security', 'load-extension', 'inspect', 'inspect-brk', 'gpu-launcher', 'renderer-cmd-prefix', 'utility-cmd-prefix', 'browser-subprocess-path', 'js-flags'].some(a => app.commandLine.hasSwitch(a))) app.exit(1);
 if (UZAKTAN.some(a => app.commandLine.hasSwitch(a))) app.exit(1);
-app.commandLine.appendSwitch('disable-audio-output');
 if (ortam('RESONA_CDP') === '1') app.commandLine.appendSwitch('remote-debugging-port', '0');
 
 if (ortam('RESONA_GIZLI')) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -372,7 +371,7 @@ function ipcKur(): void {
     return tamam;
   });
   k('birakilan', [dizge(32767, 3), bosOlur(mantik)], async (yol, yeniIz) => { await kayitsiz().ekle(yol, null, yeniIz ?? false); return tamam; });
-  k('videoAdresi', [kimlik], id => ({ tamam: true, deger: acik().videoAdresi(id) }));
+  k('videoAdresi', [kimlik], async id => ({ tamam: true, deger: await acik().videoAdresi(id) }));
   k('tepeler', [kimlik, tam(0, 63), ornek, ornek, tam(1, 16384)], async (b, kanal, bas, son, sutun) => ({ tamam: true, deger: await acik().tepeler(b, kanal, bas, son, sutun) }));
   k('sesDurumu', [], async (): Promise<SesDurumu> => { if (!ses.durum.girisler.length && !ses.durum.cikislar.length) await ses.listele(); return ses.durum; });
   k('girisSec', [bosOlur(dizge(1000)), kip], async (id, kp) => { if (kayit.suruyor) kayitsiz(); await ses.girisSec(id, kp); return tamam; });

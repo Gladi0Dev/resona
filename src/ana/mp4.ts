@@ -11,6 +11,7 @@ export interface Mp4Izi {
   sunumSure: number | null;
   cokParca: boolean;
   gecikmeSn: number;
+  enUzunSn: number;
   en: number; boy: number; kareSayisi: number; hiz: Kesir | null;
   oran: number; kanal: number; tanim: Uint8Array | null; nesneTuru: number;
   pcm: Pcm | null;
@@ -49,6 +50,7 @@ export class Dilim {
     }
     return l;
   }
+  adYeri(k: Kutu): number { const bas = k.bas - 8; return ad4(this.b, bas + 4) === k.ad ? bas + 4 : bas - 4; }
   bul(k: Kutu, ...yol: string[]): Kutu | null {
     let s: Kutu | null = k;
     for (const a of yol) { s = this.kutular(s.bas, s.son).find(x => x.ad === a) ?? null; if (!s) return null; }
@@ -91,12 +93,12 @@ function esds(b: Uint8Array): { tur: number; tanim: Uint8Array | null } {
   return { tur, tanim: null };
 }
 
-export interface Moof { konum: number; d: Dilim }
-export interface UstBolumler { moov: Dilim; moof: Moof[]; ftyp: Uint8Array | null; ustler: string[]; yarim: boolean }
+export interface Moof { konum: number; govde: number; d: Dilim }
+export interface UstBolumler { moov: Dilim; moovKonum: number; moof: Moof[]; ftyp: Uint8Array | null; ustler: string[]; yarim: boolean }
 export async function ustBolumler(oku: Oku, dosyaBoyu: number): Promise<UstBolumler> {
   const bas = await oku(0, 12);
   if (bas.length < 12 || !['ftyp', 'moov', 'mdat', 'free', 'wide', 'skip'].includes(ad4(bas, 4))) throw new Mp4Hatasi('MP4 değil');
-  let moov: Dilim | null = null, ftyp: Uint8Array | null = null, yarim = false, moofBoyu = 0;
+  let moov: Dilim | null = null, ftyp: Uint8Array | null = null, yarim = false, moofBoyu = 0, moovKonum = 0;
   const moof: Moof[] = [], ustler: string[] = [];
   for (let k = 0, i = 0; k + 8 <= dosyaBoyu; i++) {
     if (i > 300_000) throw new Mp4Hatasi('çok fazla bölüm');
@@ -110,16 +112,42 @@ export async function ustBolumler(oku: Oku, dosyaBoyu: number): Promise<UstBolum
     if (ad === 'ftyp' && !ftyp) ftyp = await oku(k + baslik, Math.min(4096, boy - baslik));
     if (ad === 'moov' && !moov) {
       if (boy > EN_COK_MOOV || k + boy > dosyaBoyu) throw new Mp4Hatasi('dosya yarım ya da bozuk');
-      moov = new Dilim(await oku(k + baslik, boy - baslik));
+      moov = new Dilim(await oku(k + baslik, boy - baslik)); moovKonum = k + baslik;
     } else if (ad === 'moof') {
       if (k + boy > dosyaBoyu) { yarim = true; break; }
       if ((moofBoyu += boy) > EN_COK_MOOV) throw new Mp4Hatasi('içindekiler tablosu çok büyük');
-      moof.push({ konum: k, d: new Dilim(await oku(k + baslik, boy - baslik)) });
+      moof.push({ konum: k, govde: k + baslik, d: new Dilim(await oku(k + baslik, boy - baslik)) });
     } else if (ad === 'mdat' && k + boy > dosyaBoyu) yarim = true;
     k += boy;
   }
   if (!moov) throw new Mp4Hatasi('dosya yarım kalmış (içindekiler bölümü yok)');
-  return { moov, moof, ftyp, ustler, yarim };
+  return { moov, moovKonum, moof, ftyp, ustler, yarim };
+}
+
+export async function durgunSn(oku: Oku, dosyaBoyu: number): Promise<number | null> {
+  const m = await mp4Oku(oku, dosyaBoyu), v = m.izler.find(i => i.tur === 'video');
+  return !v || m.parcali || v.cokParca ? null : v.gecikmeSn + v.enUzunSn;
+}
+
+export async function sesYerleri(oku: Oku, dosyaBoyu: number): Promise<number[]> {
+  const bas = await oku(0, 12);
+  if (bas.length < 12 || !['ftyp', 'moov', 'mdat', 'free', 'wide', 'skip'].includes(ad4(bas, 4))) return [];
+  const { moov: m, moovKonum, moof } = await ustBolumler(oku, dosyaBoyu), sesler = new Set<number>(), yerler: number[] = [];
+  let goruntu = false;
+  for (const trak of m.kutular(0, m.b.length)) {
+    if (trak.ad !== 'trak') continue;
+    const tkhd = m.bul(trak, 'tkhd'), hdlr = m.bul(trak, 'mdia', 'hdlr'), tur = hdlr && ad4(m.b, hdlr.bas + 8);
+    if (tur === 'vide') goruntu = true;
+    if (tur !== 'soun' || !tkhd) continue;
+    sesler.add(m.u32(tkhd.bas + (m.b[tkhd.bas] === 1 ? 20 : 12)));
+    yerler.push(moovKonum + m.adYeri(trak));
+  }
+  if (!goruntu || !yerler.length) return [];
+  for (const t of trafOku(moof)) {
+    if (sesler.has(t.no)) yerler.push(t.govde + t.d.adYeri(t.kutu));
+    else if (!(t.d.u32(t.tfhd.bas) & 0x020001)) return [];
+  }
+  return yerler;
 }
 
 export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
@@ -136,7 +164,7 @@ export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
     if (!tkhd || !mdhd || !hdlr || !stbl) continue;
     const iz: Mp4Izi = {
       no: m.u32(tkhd.bas + (m.b[tkhd.bas] === 1 ? 20 : 12)), tur: 'diger', kod: '', zaman: m.u32(mdhd.bas + (m.b[mdhd.bas] === 1 ? 20 : 12)),
-      sure: 0, gorunenSon: 0, sunumBas: 0, sunumSure: null, cokParca: false, gecikmeSn: 0, en: 0, boy: 0, kareSayisi: 0, hiz: null, oran: 0, kanal: 0, tanim: null, nesneTuru: 0, pcm: null, paketler: [],
+      sure: 0, gorunenSon: 0, sunumBas: 0, sunumSure: null, cokParca: false, gecikmeSn: 0, enUzunSn: 0, en: 0, boy: 0, kareSayisi: 0, hiz: null, oran: 0, kanal: 0, tanim: null, nesneTuru: 0, pcm: null, paketler: [],
     };
     if (!iz.zaman) continue;
     const isleyici = ad4(m.b, hdlr.bas + 8);
@@ -213,7 +241,7 @@ export async function mp4Oku(oku: Oku, dosyaBoyu: number): Promise<Mp4> {
     }
     for (const t of parca.get(iz.no) ?? []) if (!parcaEkle(v0, t, iz, blok, sureler, dosyaBoyu, sayac)) { yarim = true; break; }
     if (iz.sunumSure !== null && Math.abs(gorunenBoy(iz) - iz.sunumSure) <= 2 * iz.zaman / (zaman || 1000)) iz.sunumSure = null;
-    if (iz.tur === 'video') iz.hiz = kareHizi(sureler, iz.zaman, iz.kareSayisi);
+    if (iz.tur === 'video') { iz.hiz = kareHizi(sureler, iz.zaman, iz.kareSayisi); for (const s of sureler.keys()) iz.enUzunSn = Math.max(iz.enUzunSn, s / iz.zaman); }
     izler.push(iz);
   }
   return { izler, zaman, sureSn: Math.max(0, ...izler.filter(i => i.tur !== 'diger').map(sunumSn)), parcali: moof.length > 0, yarim };
@@ -250,12 +278,12 @@ function pcmPaketleri(iz: Mp4Izi, konum: number, kare: number, blok: number, say
   for (let k = 0; k < kare; k += PCM_PARCA) { const n = Math.min(PCM_PARCA, kare - k); sayac.ekle(1); iz.paketler.push({ konum: konum + k * blok, boy: n * blok, sure: iz.oran ? n * iz.zaman / iz.oran : n }); }
 }
 
-interface Traf { no: number; konum: number; d: Dilim; tfhd: Kutu; trun: Kutu[] }
-function trafOku(moof: { konum: number; d: Dilim }[]): Traf[] {
+interface Traf { no: number; konum: number; govde: number; d: Dilim; kutu: Kutu; tfhd: Kutu; trun: Kutu[] }
+function trafOku(moof: Moof[]): Traf[] {
   const l: Traf[] = [];
-  for (const { konum, d } of moof) for (const k of d.kutular(0, d.b.length)) if (k.ad === 'traf') {
+  for (const { konum, govde, d } of moof) for (const k of d.kutular(0, d.b.length)) if (k.ad === 'traf') {
     const ic = d.kutular(k.bas, k.son), tfhd = ic.find(x => x.ad === 'tfhd' && x.bas + 8 <= x.son);
-    if (tfhd) l.push({ no: d.u32(tfhd.bas + 4), konum, d, tfhd, trun: ic.filter(x => x.ad === 'trun') });
+    if (tfhd) l.push({ no: d.u32(tfhd.bas + 4), konum, govde, d, kutu: k, tfhd, trun: ic.filter(x => x.ad === 'trun') });
   }
   return l;
 }
