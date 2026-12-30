@@ -48,7 +48,7 @@ try {
   denet('ortadan çalma çabuk başlar', Date.now() - t1 < 1500, `${Date.now() - t1} ms`);
   await u.cagir('dur');
   const o = await u.wavAl(32, path.join(k, 'islenmis.wav')), w = wavOku(path.join(k, 'islenmis.wav')), h = wavOku(path.join(k, 'ham.wav')), enUst = d => d.v.reduce((x, y) => Math.max(x, Math.abs(y)), 0), tepe = enUst(w);
-  denet('dışa aktarılan ses zincirli, tepe tavanın altında', w.kare === h.kare && enUst(h) > 1.1 && tepe < 10 ** (-0.95 / 20), `tepe ${tepe.toFixed(3)}, ham ${enUst(h).toFixed(3)}`);
+  denet('dışa aktarılan ses zincirli, yankı kuyruğu kadar uzun, tepe tavanın altında', w.kare >= h.kare && w.kare <= h.kare + 20 * O && o.notlar.some(x => x.startsWith('Yankı yarıda kesilmesin')) === w.kare > h.kare && enUst(h) > 1.1 && tepe < 10 ** (-0.95 / 20), `${w.kare - h.kare} örnek kuyruk, tepe ${tepe.toFixed(3)}, ham ${enUst(h).toFixed(3)}`);
   denet('sonuçta ses yüksekliği ve tepe var', typeof o.lufs === 'number' && Math.abs(o.tepeDb - 20 * Math.log10(tepe)) < 1e-6 && o.notlar.some(n => /En yüksek tepe/.test(n)) && !o.notlar.some(n => /LUFS/.test(n)), o.notlar.join(' | '));
   denet('ham dosyalar değişmedi', ham.every((y, i) => sha(y) === once[i]));
 
