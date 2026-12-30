@@ -37,5 +37,11 @@ jobs:
             node "test/surec/yerel-$ad.mjs"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Efektler
         run: node yerel/efekt/sinama/hepsi.mjs derle cpp yorum node
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}

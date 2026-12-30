@@ -48,8 +48,9 @@ export class Aygit {
     });
   }
   ham(b) { this.c.stdin.write(b); }
-  komut(k) { const no = ++this.no, g = Buffer.from(JSON.stringify({ no, ...k })), h = Buffer.alloc(4); h.writeUInt32LE(g.length); this.ham(Buffer.concat([h, g])); return this.bekle(o => o.t === 'yanit' && o.no === no, `yanıt ${k.k}`, 9000 * SABIR); }
-  bekle(f, ad = 'olay', ms = 8000 * SABIR) {
+  komut(k) { const no = ++this.no, g = Buffer.from(JSON.stringify({ no, ...k })), h = Buffer.alloc(4); h.writeUInt32LE(g.length); this.ham(Buffer.concat([h, g])); return this.bekle(o => o.t === 'yanit' && o.no === no, `yanıt ${k.k}`, 9000); }
+  bekle(f, ad = 'olay', ms = 8000) {
+    ms *= SABIR;
     const v = this.olaylar.find(f); if (v) return Promise.resolve(v);
     return new Promise((ok, red) => { const w = { f, ad, ok: o => { clearTimeout(z); ok(o); }, red: e => { clearTimeout(z); red(e); } }; const z = setTimeout(() => { this.bekleyen = this.bekleyen.filter(x => x !== w); red(new Error(`zaman aşımı: ${ad}; son: ${JSON.stringify(this.olaylar.slice(-3)).slice(0, 400)}`)); }, ms); this.bekleyen.push(w); });
   }
@@ -111,6 +112,6 @@ export function kurtar(wav, gunluk) {
 let gecen = 0, kalan = 0;
 export async function sina(ad, f) { const t = performance.now(); try { const s = await f(); gecen++; console.log(`GEÇTİ  ${ad}${s ? `: ${s}` : ''} (${((performance.now() - t) / 1000).toFixed(1)} sn)`); } catch (e) { kalan++; process.exitCode = 1; console.log(`KALDI  ${ad}: ${String(e.stack ?? e).split('\n').slice(0, 3).join(' ')}`); } }
 export const say = (k, ileti) => { if (!k) throw new Error(ileti); };
-export async function paralel(n, isci, f) { let i = 0; const s = []; await Promise.all(Array.from({ length: isci }, async () => { while (i < n) { const x = i++; s[x] = await f(x); } })); return s; }
+export async function paralel(n, isci, f) { if (process.env.CI) isci = Math.min(2, isci); let i = 0; const s = []; await Promise.all(Array.from({ length: isci }, async () => { while (i < n) { const x = i++; s[x] = await f(x); } })); return s; }
 export const ozet = () => console.log(`${gecen} geçti, ${kalan} kaldı`);
 export const enc = a => Math.max(...a).toFixed(1), ort = a => [...a].sort((x, y) => x - y)[a.length >> 1].toFixed(1);
