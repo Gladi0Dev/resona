@@ -21,6 +21,10 @@ ASIO uyumluluk işareti
   Dosya: src/arayuz/gorsel/asio-uyumlu.svg. Marka işaretidir, GPL kapsamında değildir.
   ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 
+Hazır pakette gelen parçalar
+  Electron, Chromium, Node.js ve FFmpeg: ELECTRON.txt. Arayüzdeki npm kodları: NPM.txt.
+  Bu iki dosya ve KAYNAK.txt paketlenirken üretilir, depoda durmaz.
+
 
 Resona, Audacity ya da Steinberg'in ürünü değildir ve onlarca onaylanmamıştır.
 Audacity, Muse Group'un tescilli markasıdır.

@@ -28,7 +28,9 @@
     "sina": "vitest run",
     "yerel": "node yerel/derle.mjs",
     "derle": "node betik/derle.mjs",
-    "basla": "node betik/derle.mjs && electron ."
+    "basla": "node betik/derle.mjs && electron .",
+    "simge": "node betik/simge.mjs",
+    "paket": "node betik/paket.mjs"
   },
   "repository": {
     "type": "git",
