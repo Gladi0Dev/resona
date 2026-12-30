@@ -60,11 +60,11 @@ function Alt({ p, z, h, kapali }: { p: Proje; z: Iz; h: SesHali; kapali: boolean
     <div className="eylemS">
       <div className="onceS" role="group" aria-label="Önce ve sonra">{TARAFLAR.map(([t, ad, ipucu]) => <button key={t} aria-pressed={taraf === t} disabled={kapali || !h.islenmis.length} title={`${ipucu}, ikisi eşit yükseklikte (O tuşu değiştirir)`} onClick={() => void karsilastirDinle(t)}><Simge ad="cal" />{ad}</button>)}</div>
       {is ? <><div className="islemS" role="status"><span className="kirp">{is.vazgeciliyor ? 'Vazgeçiliyor…' : <>{is.ad} işleniyor, yüzde <b>{Math.round(is.oran * 100)}</b></>}</span><div className="cubukI" role="progressbar" aria-label="Ses işleniyor" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(is.oran * 100)}><i style={degisken({ '--oran': is.oran })} /></div></div>
-        <button className="dg" disabled={is.vazgeciliyor} onClick={guzelVazgec}>Vazgeç</button></>
+        <button className="dg" disabled={is.vazgeciliyor} onClick={e => { if (e.detail < 2) guzelVazgec(); }}>Vazgeç</button></>
         : <><p className="ipucu" role="status">{ipucu}</p>
           <button className="dg duz cizgili" disabled={kapali || hamMi(p, z)} title="Bu sesin bütün işlemlerini kaldırır. Kaydın hiç değişmedi, olduğu gibi çalar." onClick={() => void hamaCevir()}>Ham hâline dön</button>
           {oteki.length > 0 && <button className="dg" disabled={kapali || (bos && h.hal === 'ham')} title={`Bu ayarı şunlara da uygular: ${oteki.map(x => x.ad).join(', ')}`} onClick={() => void hepsineUygula()}>Hepsine uygula</button>}
-          <button className="dg asil" disabled={kapali || !h.bekleyen.length} onClick={() => void guzelUygula()}>Uygula</button></>}
+          <button className="dg asil" disabled={kapali || !h.bekleyen.length} onClick={e => { if (e.detail < 2) void guzelUygula(); }}>Uygula</button></>}
     </div>
   </div></div>;
 }

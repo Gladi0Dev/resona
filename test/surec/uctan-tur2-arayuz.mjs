@@ -32,6 +32,7 @@ await bolum('birakma', async () => {
   denet('açılmayan videolar proje kurmaz', !fs.existsSync(kok) || !fs.readdirSync(kok).length);
   await temizle(); await birak([film]); await u.projede(p => p.klipler.length === 1, 'video'); await u.hazir(); denet('tek ses izli videoda iz uyarısı çıkmaz', !await var_(/ses izi/), await hepsi());
   await birak([y('film.mkv')]); denet('açık projeye MKV bırakınca da aynısı söylenir', await var_(/film\.mkv.*Önce MP4’e.*dönüştür/), await hepsi()); denet('açık proje MKV’den etkilenmez', (await u.p()).medya.length === 2);
+  await temizle(); const kendi = fs.readdirSync(u.klasoru()).find(a => a.endsWith('.resona')), onceki = await u.p(); await birak([path.join(u.klasoru(), kendi)]); denet('açık projeye proje dosyası bırakınca ne yapılacağı söylenir, proje açık kalır', (await seritler()).length === 1 && await var_(/bir proje dosyası.*önce bu projeyi kapat/) && (await u.p()).id === onceki.id, await hepsi());
   const id = (await u.p()).id, dosya = path.join(u.klasoru(), fs.readdirSync(u.klasoru()).find(a => a.endsWith('.resona'))); await kapatP();
   fs.mkdirSync(y('tek')); fs.copyFileSync(dosya, y('tek', path.basename(dosya))); await birak([y('tek', path.basename(dosya))]);
   denet('açılışa tek başına proje dosyası bırakınca çift tıktaki açıklama çıkar', await var_(/tek başına açılmaz.*klasörün tamamını/) && await u.js('!!document.querySelector(".acAd")'), await hepsi()); await resim('a-tek');
@@ -74,6 +75,23 @@ await bolum('aktar', async () => {
   for (const [tus, vur] of [['Enter', () => enter(1)], ['Boşluk', () => u.tus('Space')]]) { await sifirla(); once = izler(); await u.js('[...document.querySelectorAll("dialog footer button")].at(-1).focus()'); await vur(); await bitince(1); await vur(); await bitince(2); await bekle(200); denet(`${tus} ile başlatılır, art arda iki iş engellenmez`, await bittiler() === 'BB' && izler() === once + 2, `${await bittiler()}, ${izler() - once} klasör`); }
   await sifirla(); once = izler(); await enter(25); await bitince(1); await bekle(300);
   denet('Enter’a basılı tutmak tek iş yapar', await bittiler() === 'B' && izler() === once + 1, `${await bittiler()}, ${izler() - once} klasör`);
+});
+
+await bolum('kirpma', async () => {
+  await bos(); await u.dosyaEkle('ses', ton('kirp.wav', 8)); const k0 = (await u.projede(q => q.klipler.length === 1, 'ses')).klipler[0]; await u.tikla(/^2Düzelt$/); await bekle(250);
+  const c = await u.cizelge(), yy = c.y(k0), x = c.x(k0.bas + k0.uzunluk) - 2, cek = async (...l) => { await u.fare('mouseMoved', x, yy); await u.fare('mousePressed', x, yy, { button: 'left', buttons: 1, clickCount: 1 }); for (const n of l) { await u.fare('mouseMoved', x + n, yy, { button: 'left', buttons: 1 }); await bekle(30); } await u.fare('mouseReleased', x + l.at(-1), yy, { button: 'left', clickCount: 1 }); await bekle(300); return (await u.p()).klipler[0].uzunluk; };
+  const geri = await cek(-20, -60, -100, 15); denet('kenarı içeri çekip sesin ucunun ötesine geri götürünce klip kısalmaz', geri === k0.uzunluk, `${k0.uzunluk} / ${geri}`);
+  const kisa = await cek(-20, -60, -100); denet('kenarı içeri çekip bırakınca klip kısalır', kisa < k0.uzunluk, `${k0.uzunluk} / ${kisa}`);
+});
+
+await bolum('guzeltik', async () => {
+  await bos(); await u.dosyaEkle('ses', (ff('-f', 'lavfi', '-i', 'anoisesrc=r=48000:a=0.1:d=400', '-c:a', 'pcm_s16le', y('uzungurultu.wav')), y('uzungurultu.wav'))); await u.projede(q => q.klipler.length === 1, 'ses'); await u.tikla(/^3Sesi güzelleştir$/); await bekle(250); await u.tikla('.kart'); await bekle(300);
+  const sifirla = () => u.js('__o = __o.filter(o => o.t !== "guzel"); true'), bittiler = () => u.js('__o.filter(o => o.t === "guzel" && o.bitti).map(o => o.vazgecildi ? "V" : "B").join("")'), suruyor = () => u.js('!!document.querySelector(".islemS")');
+  const cift = async (sec, ara) => { const n = await u.nokta(sec); for (const clickCount of [1, 2]) { if (clickCount > 1) await bekle(ara); await u.fare('mousePressed', n.x, n.y, { button: 'left', buttons: 1, clickCount }); await bekle(15); await u.fare('mouseReleased', n.x, n.y, { button: 'left', clickCount }); } };
+  for (const ara of [80, 300]) {
+    await sifirla(); await cift(/^Uygula$/, ara); await bekle(600); denet(`Uygula’ya çift tıklamak işi durdurmaz (${ara} ms)`, await bittiler() === '' && await suruyor(), await bittiler());
+    await cift(/^Vazgeç$/, ara); await u.kadar('__o.some(o => o.t === "guzel" && o.bitti)', 30000); await bekle(700); denet(`Vazgeç’e çift tıklamak işi yeniden başlatmaz (${ara} ms)`, await bittiler() === 'V' && !await suruyor(), await bittiler());
+  }
 });
 
 await bolum('guzel', async () => {

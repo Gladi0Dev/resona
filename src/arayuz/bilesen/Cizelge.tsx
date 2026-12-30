@@ -195,7 +195,7 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
     } else {
       const kenar = d.yer === 'bas' ? k.bas : k.bas + k.uzunluk, f = yapis([kenar], ham, noktalar, s.gorunum);
       cizgi.current = f.nokta;
-      islem = f.fark === 0 ? null : klipKirp(d.p0, d.id, d.yer, Math.max(0, kenar + f.fark)) ?? d.islem;
+      islem = f.fark === 0 ? null : klipKirp(d.p0, d.id, d.yer, Math.max(0, kenar + f.fark));
     }
     d.islem = islem;
     koy({ onizleme: islem ? uygula(d.p0, islem, 'ileri') : d.p0 === s.durum?.proje ? null : d.p0 });
