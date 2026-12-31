@@ -74,8 +74,7 @@ export class Kisi {
   readonly uye = kimlik();
   readonly anahtar = randomBytes(32).toString('hex');
   readonly kunye = kutu();
-  readonly ip = yeniIp();
-  constructor(readonly s: Sunucu, readonly oda: string) {}
+  constructor(readonly s: Sunucu, readonly oda: string, readonly ip = yeniIp()) {}
   get yetki(): string { return `Resona ${this.uye}.${this.anahtar}`; }
 
   async iste<T = OdaHatasi>(yontem: string, yol: string, govde?: unknown, ek: Record<string, string> = {}): Promise<Yanit<T>> {

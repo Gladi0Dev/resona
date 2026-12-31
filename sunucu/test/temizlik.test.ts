@@ -88,6 +88,54 @@ describe('OS8 temizlik', () => {
     expect((await a!.gor()).veri.bayt).toBe(0);
     expect((await a!.gonder('donus', boy, dosya)).sira).toBe(1);
   });
+  test('yeni gidiş ve video aynı türden yarım kalanı bırakır', async () => {
+    const { yonetmen, oyuncular: [a], oda } = await odaKur(s), eski = kimlik(), ustveri = kutu(), [p] = sifreliParcalar(100), GB = 2 ** 30;
+    await a!.baslat(kimlik(), 'donus', 1, kutu());
+    await yonetmen.baslat(eski, 'gidis', 100, ustveri);
+    expect((await yonetmen.parca(eski, 1, p!)).durum).toBe(200);
+    await s.sinama(oda, 'arizala', 'sil');
+    await yonetmen.baslat(kimlik(), 'video', 6 * GB, kutu());
+    expect((await yonetmen.baslat(eski, 'gidis', 100, ustveri)).veri.var).toEqual([1]);
+    for (let i = 0; i < 9; i++) expect((await yonetmen.baslat(kimlik(), 'gidis', 100, kutu())).durum).toBe(200);
+    for (const y of [await yonetmen.parca(eski, 1, p!), await yonetmen.bitir(eski), await yonetmen.baslat(eski, 'gidis', 100, ustveri)]) expect(y).toMatchObject({ durum: 409, veri: { kod: 'bastan' } });
+    for (let i = 0; i < 3; i++) expect((await yonetmen.baslat(kimlik(), 'video', 6 * GB, kutu())).durum).toBe(200);
+    expect((await yonetmen.gor()).veri.bayt).toBe(17 + 116 + 6 * GB + Math.ceil(6 * GB / PARCA_DUZ) * 16);
+    await s.sinama(oda, 'arizala');
+    await s.sinama(oda, 'ilerlet', 61_000);
+    await olana(async () => (await icerik(oda)).yuklemeler.length === 3);
+    expect((await yonetmen.gonder('gidis', 100, eski)).sira).toBe(1);
+  });
+  test('bitirilirken yerine yenisi geçen gidiş dirilmez', async () => {
+    const { yonetmen, oda } = await odaKur(s, 0), eski = kimlik(), [p] = sifreliParcalar(100);
+    await yonetmen.baslat(eski, 'gidis', 100, kutu());
+    await yonetmen.parca(eski, 1, p!);
+    await s.sinama(oda, 'arizala', 'bitirGec');
+    const biten = yonetmen.bitir(eski);
+    await bekle(700);
+    expect((await yonetmen.baslat(kimlik(), 'gidis', 100, kutu())).durum).toBe(200);
+    expect(await biten).toMatchObject({ durum: 409, veri: { kod: 'bastan' } });
+    await s.sinama(oda, 'arizala');
+    await olana(async () => (await icerik(oda)).yuklemeler.length === 1);
+    expect((await yonetmen.gor()).veri.bayt).toBe(116);
+  });
+  test('kotaya sığmayan yeni video eskisini bırakmaz', async () => {
+    const { yonetmen, oyuncular: [a, b], oda } = await odaKur(s, 2), GB = 2 ** 30, eski = kimlik(), ustveri = kutu();
+    for (const k of [a!, b!]) for (let i = 0; i < 8; i++) await k.baslat(kimlik(), 'donus', GB, kutu());
+    expect((await yonetmen.baslat(eski, 'video', 3 * GB, ustveri)).durum).toBe(200);
+    expect((await yonetmen.baslat(kimlik(), 'video', 5 * GB, kutu())).durum).toBe(507);
+    expect((await yonetmen.baslat(eski, 'video', 3 * GB, ustveri)).veri).toEqual({ bitti: false, sira: null, var: [] });
+    expect((await icerik(oda)).yuklemeler).toHaveLength(17);
+  });
+  test.each(['çıkarılan', 'ayrılan'])('%s üyenin yarım yüklemeleri yer tutmaz', async nasil => {
+    const { yonetmen, oyuncular, oda } = await odaKur(s, 3), GB = 2 ** 30;
+    await s.sinama(oda, 'ilerlet', 25 * SAAT);
+    for (const [i, n] of [8, 8, 3].entries()) for (let j = 0; j < n; j++) expect((await oyuncular[i]!.baslat(kimlik(), 'donus', GB, kutu())).durum).toBe(200);
+    expect((await yonetmen.baslat(kimlik(), 'video', 2 * GB, kutu())).durum).toBe(507);
+    for (const o of oyuncular) expect((await (nasil === 'ayrılan' ? o : yonetmen).iste('DELETE', `/uye/${o.uye}`)).durum).toBe(200);
+    expect((await yonetmen.gor()).veri.bayt).toBe(0);
+    await olana(async () => !(await icerik(oda)).yuklemeler.length);
+    expect((await yonetmen.baslat(kimlik(), 'video', 2 * GB, kutu())).durum).toBe(200);
+  });
   test('ses vermeyen soket kapanır, bağlı görünmez', async () => {
     const { yonetmen, oyuncular: [a], oda } = await odaKur(s), bag = await a!.bag();
     bag.soket.send('p');
@@ -166,8 +214,9 @@ describe('OS8 temizlik', () => {
     await olana(async () => !(await depo(oda)).length);
     expect((await yonetmen.gor()).veri.dosyalar[0]!.hal).toBe('alindi');
   });
-  test('5000 dosya satırı dolunca kota', async () => {
+  test('5000 dosya satırı dolunca kota, silinmiş gidiş ve video sayılmaz', async () => {
     const { oyuncular: [a], oda } = await odaKur(s);
+    await s.sinama(oda, 'doldur', '100?hal=silindi');
     await s.sinama(oda, 'doldur', 4999);
     const dosya = kimlik(), ustveri = kutu();
     expect((await a!.baslat(dosya, 'donus', 1, ustveri)).durum).toBe(200);

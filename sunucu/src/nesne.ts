@@ -71,11 +71,12 @@ export class Oda extends DurableObject<Ortam> {
     const d = this.dosya(dosya);
     if (!d) throw new Red('bastan');
     if (d.gonderen !== k.uye) throw new Red('rol');
+    if (d.sira === null && !d.ilerleme) throw new Red('bastan');
     return d;
   }
   private anahtar(dosya: string): string { return `o/${this.satirlar<OdaSatiri>('SELECT * FROM oda')[0]!.oda}/${dosya}`; }
   private degisim(): number { return this.satirlar<{ degisim: number }>('UPDATE oda SET degisim = degisim + 1 RETURNING degisim')[0]!.degisim; }
-  private bayt(): number { return this.satirlar<{ boy: number }>('SELECT boy FROM dosya WHERE nesne = 1').reduce((n, d) => n + sifreliBoy(d.boy), 0); }
+  private bayt(): number { return this.satirlar<{ boy: number }>('SELECT boy FROM dosya WHERE nesne = 1 AND (sira IS NOT NULL OR ilerleme > 0)').reduce((n, d) => n + sifreliBoy(d.boy), 0); }
 
   private async yanitla<T>(uc: string, f: () => T | Promise<T>): Promise<Sonuc<T>> {
     try { return { deger: await f() }; } catch (e) { return { hata: redOku(e, uc) }; }
@@ -157,7 +158,7 @@ export class Oda extends DurableObject<Ortam> {
     });
   }
   uyeSil(k: Kisi, uye: string): Promise<Sonuc<object>> {
-    return this.yanitla('uyeSil', () => {
+    return this.yanitla('uyeSil', async () => {
       this.oda();
       const ben = this.uye(k.uye), hedef = this.uye(uye);
       if (ben?.cikti && ben.uye === uye && ayni(ben.ozet, k.ozet)) return {};
@@ -167,10 +168,12 @@ export class Oda extends DurableObject<Ortam> {
       if (hedef.cikti) return {};
       this.ctx.storage.transactionSync(() => {
         this.yaz('UPDATE uye SET cikti = 1, bagli = 0, durum = NULL WHERE uye = ?', uye);
+        this.yaz('UPDATE dosya SET ilerleme = 0 WHERE gonderen = ? AND sira IS NULL', uye);
         if (rol === 'yonetmen') this.yaz('UPDATE oda SET davetBitis = NULL');
       });
       this.kes(this.soketler(uye), ODA_KAPANIS.atildin);
       this.yay({ t: 'uyeGitti', uye });
+      await this.alarmKur();
       return {};
     });
   }
@@ -190,11 +193,15 @@ export class Oda extends DurableObject<Ortam> {
       if (d) {
         if (d.gonderen !== k.uye || d.tur !== i.tur || d.boy !== i.boy || d.ustveri !== i.ustveri) throw new Red('farkli');
         if (d.sira !== null) return { bitti: true, sira: d.sira, var: Array.from({ length: parcaSayisi(d.boy) }, (_, n) => n + 1) };
+        if (!d.ilerleme) throw new Red('bastan');
       } else {
         if (i.boy > TUR_SINIRI[i.tur]) throw new Red('buyuk');
-        if (this.satirlar('SELECT dosya FROM dosya WHERE gonderen = ? AND sira IS NULL', k.uye).length >= ODA_SINIR.acikDosya) throw new Red('yavas', 60);
-        if (this.satirlar('SELECT dosya FROM dosya').length >= ODA_SINIR.dosyaSatiri || this.bayt() + sifreliBoy(i.boy) > ODA_SINIR.odaBayt) throw new Red('kota');
-        this.yaz("INSERT INTO dosya VALUES (?, ?, ?, ?, ?, NULL, 0, 'duruyor', NULL, ?, NULL, 1)", dosya, k.uye, i.tur, i.boy, i.ustveri, this.simdi());
+        this.ctx.storage.transactionSync(() => {
+          if (i.tur !== 'donus') this.yaz('UPDATE dosya SET ilerleme = 0 WHERE gonderen = ? AND tur = ? AND sira IS NULL', k.uye, i.tur);
+          if (this.satirlar('SELECT dosya FROM dosya WHERE gonderen = ? AND sira IS NULL AND ilerleme > 0', k.uye).length >= ODA_SINIR.acikDosya) throw new Red('yavas', 60);
+          if (this.satirlar("SELECT dosya FROM dosya WHERE hal <> 'silindi'").length >= ODA_SINIR.dosyaSatiri || this.bayt() + sifreliBoy(i.boy) > ODA_SINIR.odaBayt) throw new Red('kota');
+          this.yaz("INSERT INTO dosya VALUES (?, ?, ?, ?, ?, NULL, 0, 'duruyor', NULL, ?, NULL, 1)", dosya, k.uye, i.tur, i.boy, i.ustveri, this.simdi());
+        });
         await this.alarmKur();
       }
       if (!d?.yukleme) {
@@ -235,7 +242,7 @@ export class Oda extends DurableObject<Ortam> {
           const { uploadId } = await this.env.DEPO.createMultipartUpload(anahtar);
           this.ctx.storage.transactionSync(() => {
             this.yaz('DELETE FROM parca WHERE dosya = ?', dosya);
-            this.yaz('UPDATE dosya SET yukleme = ?, ilerleme = ? WHERE dosya = ?', uploadId, this.simdi(), dosya);
+            this.yaz('UPDATE dosya SET yukleme = ?, ilerleme = iif(ilerleme, ?, 0) WHERE dosya = ?', uploadId, this.simdi(), dosya);
           });
           await y.abort().catch(() => {});
           throw new Red('bastan');
@@ -280,7 +287,7 @@ export class Oda extends DurableObject<Ortam> {
   override async fetch(i: Request): Promise<Response> {
     try {
       const { uye } = this.kim({ uye: i.headers.get('uye') ?? '', ozet: i.headers.get('ozet') ?? '' });
-      if (this.ctx.getWebSockets().length >= ODA_SINIR.baglanti) throw new Red('yavas', 10);
+      if (this.soketler().length >= ODA_SINIR.baglanti) throw new Red('yavas', 10);
       const { 0: istemci, 1: soket } = new WebSocketPair(), eski = this.soketler(uye), t = this.simdi();
       this.ctx.acceptWebSocket(soket, [uye]);
       soket.serializeAttachment({ uye, bas: t } satisfies Ek);
@@ -319,7 +326,7 @@ export class Oda extends DurableObject<Ortam> {
     const o = this.satirlar<OdaSatiri>('SELECT * FROM oda')[0]!, t = this.simdi();
     const { sil, ilerleme } = this.satirlar<{ sil: number | null; ilerleme: number | null }>('SELECT min(sil) AS sil, min(CASE WHEN sira IS NULL THEN ilerleme END) AS ilerleme FROM dosya')[0]!;
     const bagli = this.soketler().length > 0 || this.satirlar('SELECT uye FROM uye WHERE bagli = 1').length > 0;
-    const hedef = Math.max(this.bekle, o.siliniyor ? t : Math.min(bitisi(o), sil ?? Infinity, ilerleme === null ? Infinity : ilerleme + TAKILI, bagli ? t + SUPURME : Infinity));
+    const hedef = Math.max(this.bekle, t, o.siliniyor ? t : Math.min(bitisi(o), sil ?? Infinity, ilerleme === null ? Infinity : ilerleme + TAKILI, bagli ? t + SUPURME : Infinity));
     const kurulan = await this.alarmOku();
     if (kurulan === null || hedef < kurulan) await this.alarmYaz(hedef);
   }

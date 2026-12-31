@@ -1,6 +1,6 @@
 import sunucu, { Oda as Asil, type Ortam } from '../src/index.ts';
 
-type Ariza = 'sil' | 'bitir' | 'bitirSonra' | null;
+type Ariza = 'sil' | 'bitir' | 'bitirSonra' | 'bitirGec' | null;
 
 export class Oda extends Asil {
   constructor(ctx: DurableObjectState, env: Ortam) {
@@ -14,8 +14,9 @@ export class Oda extends Asil {
             abort: () => y.abort(),
             complete: async (p: R2UploadedPart[]) => {
               const a = ariza();
-              if (a !== 'bitir') await y.complete(p);
-              if (a === 'bitir' || a === 'bitirSonra') throw new Error('sinama');
+              if (a === 'bitirGec') await new Promise(c => setTimeout(c, 2000));
+              else if (a !== 'bitir') await y.complete(p);
+              if (a === 'bitir' || a === 'bitirGec' || a === 'bitirSonra') throw new Error('sinama');
             },
           };
         };
@@ -32,8 +33,8 @@ export class Oda extends Asil {
 
   async ilerlet(ms: number): Promise<void> { const a = await this.alarmOku(); this.ctx.storage.kv.put('kayma', this.kayma() + ms); if (a !== null) await this.alarmYaz(a); }
   arizala(a: Ariza): void { this.ctx.storage.kv.put('ariza', a); }
-  doldur(n: number): void {
-    for (let i = 0; i < n; i++) this.yaz("INSERT INTO dosya VALUES (?, 'x', 'donus', 1, 'YWJj', ?, ?, 'alindi', NULL, 0, NULL, 0)", `dolgu${i}`, i + 1, i + 1);
+  doldur(n: number, hal: string): void {
+    for (let i = 0; i < n; i++) this.yaz("INSERT INTO dosya VALUES (?, 'x', 'donus', 1, 'YWJj', ?, ?, ?, NULL, 0, NULL, 0)", `${hal}${i}`, i + 1, i + 1, hal);
   }
   async icerik(): Promise<{ kurulu: boolean; tablo: number; alarm: number | null; yuklemeler: string[] }> {
     return {
@@ -50,7 +51,7 @@ export default {
     const n = o.ODA.getByName(oda!);
     if (is === 'ilerlet') await n.ilerlet(Number(v));
     else if (is === 'arizala') await n.arizala((v || null) as Ariza);
-    else if (is === 'doldur') await n.doldur(Number(v));
+    else if (is === 'doldur') await n.doldur(Number(v), u.searchParams.get('hal') ?? 'alindi');
     else if (is === 'depo') return Response.json((await o.DEPO.list({ prefix: `o/${oda}/` })).objects.map(x => ({ ad: x.key.split('/')[2], boy: x.size })));
     else if (is === 'icerik') return Response.json(await n.icerik());
     else if (is === 'yukleme') {

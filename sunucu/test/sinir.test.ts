@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import net from 'node:net';
 import { kimlik, Kisi, kutu, odaKur, ozet, sifreliParcalar, Sunucu } from './duzenek.ts';
 
 const GB = 2 ** 30;
@@ -26,12 +27,12 @@ describe('OS9 sınırlar', () => {
     expect((await a!.baslat(kimlik(), 'donus', 1, kutu())).durum).toBe(200);
   });
   test('tür sınırları ve oda kotası', async () => {
-    const { yonetmen, oyuncular: [a] } = await odaKur(s);
+    const { yonetmen, oyuncular: [a, b, c] } = await odaKur(s, 3);
     for (const [k, tur, boy] of [[yonetmen, 'gidis', 64 * 2 ** 20], [yonetmen, 'video', 6 * GB], [a!, 'donus', GB]] as const) {
       expect(await k.baslat(kimlik(), tur, boy + 1, kutu())).toMatchObject({ durum: 413, veri: { kod: 'buyuk', tekrar: false } });
       expect((await k.baslat(kimlik(), tur, boy, kutu())).durum).toBe(200);
     }
-    for (const _ of [2, 3]) expect((await yonetmen.baslat(kimlik(), 'video', 6 * GB, kutu())).durum).toBe(200);
+    for (const [k, n] of [[b!, 8], [c!, 4]] as const) for (let i = 0; i < n; i++) expect((await k.baslat(kimlik(), 'donus', GB, kutu())).durum).toBe(200);
     expect(await a!.baslat(kimlik(), 'donus', GB, kutu())).toMatchObject({ durum: 507, veri: { kod: 'kota', tekrar: false } });
     expect((await a!.baslat(kimlik(), 'donus', GB / 2, kutu())).durum).toBe(200);
     expect((await yonetmen.gor()).veri.bayt).toBeLessThanOrEqual(20 * GB);
@@ -63,11 +64,36 @@ describe('OS9 sınırlar', () => {
     expect(await b.kapandi).toBe(4004);
     await izleyen.kapat();
   });
+  test('tek adresin ardındaki 16 kişilik oda bir dakikada kurulur, herkes bir kez yineler', async () => {
+    const oda = kimlik(), katilma = kimlik(), [yonetmen, ...oyuncular] = Array.from({ length: 16 }, () => new Kisi(s, oda, '10.200.0.1'));
+    for (const _ of [1, 2]) {
+      expect((await yonetmen!.kur(katilma)).durum).toBe(200);
+      for (const o of oyuncular) expect((await o.katil(katilma)).durum).toBe(200);
+    }
+    expect((await yonetmen!.gor()).veri.uyeler).toHaveLength(16);
+  });
+  test('kapanışı yanıtlamayan soketler odayı kapatmaz', async () => {
+    const { yonetmen, oyuncular: [a] } = await odaKur(s), hamlar: net.Socket[] = [], [ad, kapi] = s.adres.split(':');
+    try {
+      for (let i = 0; i < 26; i++) {
+        const h = net.connect(Number(kapi), ad);
+        hamlar.push(h);
+        h.on('error', () => {});
+        h.write(`GET /v1/oda/${a!.oda}/bag HTTP/1.1\r\nHost: ${s.adres}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${kutu(16)}\r\nResona-Protokol: 1\r\nAuthorization: ${a!.yetki}\r\nCF-Connecting-IP: ${a!.ip}\r\n\r\n`);
+        expect(await new Promise<string>(c => h.once('data', d => c(d.toString('latin1').slice(9, 12))))).toBe('101');
+      }
+      const bag = await yonetmen.bag();
+      expect((await yonetmen.gor()).veri.uyeler.map(u => u.bagli)).toEqual([true, true]);
+      expect((await yonetmen.iste('DELETE', `/uye/${a!.uye}`)).durum).toBe(200);
+      await bag.kapat();
+      await (await yonetmen.bag()).kapat();
+    } finally { for (const h of hamlar) h.destroy(); }
+  });
   test('hız sınırları', async () => {
     const k = new Kisi(s, kimlik()), kapi: number[] = [], genel: number[] = [];
     await new Promise(c => setTimeout(c, Date.now() % 60_000 > 50_000 ? 60_100 - Date.now() % 60_000 : 0));
-    for (let i = 0; i < 12; i++) kapi.push((await k.katil(kimlik())).durum);
-    expect([kapi.filter(d => d === 404).length, kapi.filter(d => d === 429).length]).toEqual([10, 2]);
+    for (let i = 0; i < 42; i++) kapi.push((await k.katil(kimlik())).durum);
+    expect([kapi.filter(d => d === 404).length, kapi.filter(d => d === 429).length]).toEqual([40, 2]);
     expect(await k.katil(kimlik())).toMatchObject({ durum: 429, veri: { kod: 'yavas', tekrar: true, bekleSn: 60 } });
     const g = new Kisi(s, kimlik());
     await new Promise(c => setTimeout(c, 10_050 - Date.now() % 10_000));

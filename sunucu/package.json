@@ -17,7 +17,8 @@
     "tip": "tsc -p . && tsc -p test",
     "sina": "vitest run",
     "yerel": "node betik/yerel.mjs",
-    "kod": "node betik/kod.ts"
+    "kod": "node betik/kod.ts",
+    "yasam": "wrangler r2 bucket lifecycle add resona-oda oda-100-gun o/ --expire-days 100"
   },
   "engines": {
     "node": ">=24"
