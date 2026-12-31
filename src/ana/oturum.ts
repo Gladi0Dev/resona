@@ -100,7 +100,7 @@ export class Oturum {
     const kur = (p: Proje): MiksGoruntusu => miksGoruntusu(p, this.depo.surum, this.depo.yolCoz, { karsilastirma: this.a.karsilastirma?.() ?? null, olcu: this.a.olcu });
     this.a.miks(this.a.miksKur ? this.a.miksKur(this.proje, kur) : kur(this.proje));
   }
-  async islemUygula(i: Islem): Promise<void> { this.depo.uygula(i); this.degisti(!yalnizIsaret(i)); }
+  async islemUygula(i: Islem, gelen = false): Promise<void> { this.depo.uygula(i, gelen); this.degisti(!yalnizIsaret(i)); }
   geriAl(): void { if (this.depo.geriAl()) this.degisti(); }
   yinele(): void { if (this.depo.yinele()) this.degisti(); }
   nokta(ad: string): boolean { const yeni = this.depo.nokta(ad); if (yeni) this.degisti(); return yeni; }
