@@ -342,6 +342,8 @@ input[type=text].isaretAd{position:absolute;left:0;top:28px;transform:translateX
 .pr:nth-child(4n+2) .kapakR{background:linear-gradient(180deg,#49352B 0 60%,#241A16 60%);color:#B0958A}.pr:nth-child(4n+3) .kapakR{background:linear-gradient(180deg,#3B3350 0 60%,#1C1829 60%);color:#A396C0}.pr:nth-child(4n) .kapakR{background:linear-gradient(180deg,#2C4A3F 0 60%,#14251F 60%);color:#86AC9C}
 .acAc{height:58px;border:1px solid var(--cizgi);justify-content:flex-start;text-align:left;background:var(--panel);border-radius:8px;padding:0 18px;gap:12px}
 .acAc small{display:block;font-size:12px;line-height:16px;color:var(--metin2)}
+.acIki{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}.acIki .acAc{height:auto;min-height:62px;padding:8px 14px;white-space:normal;min-width:0}.acAc>span{min-width:0}
+.acKurtar.acGiden{background:var(--vurguKoyu);border-color:var(--vurgu)}.acKurtar.acGiden>.ik{color:var(--vurgu)}
 .acKurtar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--uyariZemin);border-color:var(--uyari)}
 .acKurtar>.ik{color:var(--uyari);width:24px;height:24px}.acKurtar div{flex:1;min-width:0}.acKurtar b{display:block;font-weight:600}.acKurtar span{color:var(--metin2)}
 .acAlt{flex:none;color:var(--metin2);font-size:13px;line-height:18px;padding-top:16px;text-align:center;user-select:text;-webkit-user-select:text}

@@ -31,7 +31,7 @@ export function VideoCubugu({ p }: { p: Proje }) {
 
 const KENAR_SN = 1, SERBEST_SN = 10;
 function ReplikSeridi({ p, r, renk }: { p: Proje; r: Replik | null; renk: string }) {
-  const kutu = useRef<HTMLDivElement>(null), c = useRef<HTMLCanvasElement>(null), [en, boy] = useBoy(kutu), dalga = useRef(new CanliDalga()), akan = useRef(new AkanImlec());
+  const kutu = useRef<HTMLDivElement>(null), c = useRef<HTMLCanvasElement>(null), [en, boy] = useBoy(kutu), dalga = useRef(new CanliDalga()), akan = useRef(new AkanImlec()), degisti = useArayuz(s => r !== null && s.metniDegisen === r.id);
   useHerKare(() => {
     const x = c.current && en && boy ? tuvalHazirla(c.current, en, boy) : null;
     if (!x) return;
@@ -45,7 +45,7 @@ function ReplikSeridi({ p, r, renk }: { p: Proje; r: Replik | null; renk: string
     const y = px(konum);
     if (y >= -1 && y <= en + 1) { x.fillStyle = kayit ? '#FF5A4D' : '#fff'; x.fillRect(Math.round(y) - 1, 0, 2, boy); }
   });
-  return <div className="replikS" ref={kutu}><canvas ref={c} aria-hidden="true" /></div>;
+  return <div className="replikS" ref={kutu}><canvas ref={c} aria-hidden="true" />{degisti && <span className="metinY" role="status">Bu repliğin metni değişti.</span>}</div>;
 }
 
 const PUNTO_EN_AZ = 13;
