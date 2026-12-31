@@ -1,13 +1,15 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { Depo, diskBasvurulari } from '../../src/cekirdek/depo.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
-import { donusHazirla, donusIslemi, gidisIslemi, gidisManifesti, paketOku } from '../../src/cekirdek/paket.ts';
+import { sonGidisIslemi } from '../../src/cekirdek/oda.ts';
+import { donusHazirla, donusIslemi, geriGelenSahipsizler, gidisIslemi, gidisManifesti, paketOku } from '../../src/cekirdek/paket.ts';
 import type { DonusManifesti, GidisManifesti } from '../../src/ortak/paket.ts';
 import type { Alim, Kimlik, Klip, Medya, Proje, Replik } from '../../src/ortak/proje.ts';
 import type { Islem } from '../../src/ortak/sozlesme.ts';
-import { gecici, ozet, sesMedyasi, temizle, yeni } from './uretec.ts';
+import { gecici, ozet, rast, sec, sesMedyasi, tam, temizle, yeni } from './uretec.ts';
 
 const kok = gecici('yuzen'), yer = (ad: string): string => path.join(kok, ad);
 afterAll(() => temizle(kok));
@@ -125,4 +127,62 @@ test('2000 yüzen gelen adımın altındaki iş beklemeden geri alınır', () =>
   expect(d.proje.klipler).toHaveLength(N); expect(d.dusen).toBe(0); d.yinele(); d.yinele(); expect(duz(d.proje)).toEqual(duz(once));
   d.kapat(); d = Depo.ac(k); expect(d.geriAd).toBe('Klibi sil'); d.kapat();
   expect(Math.max(olcum.geriAl, olcum.yinele, olcum.geriAl2, olcum.geriAl3)).toBeLessThan(1500);
+});
+test('600 yüzen kaydın altında geri alıp yinelemek günlüğü büyütmez, açılınca geçmiş durur', () => {
+  const k = yer('gunluk'), N = 600, bosalt = vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {}); let d = Depo.olustur(k, 'Bölüm', 48000);
+  d.uygula(I.replikEkle(d.proje, { giris: 0, cikis: 40_000, metin: 'ilk' })!); const kr = d.proje.replikler[0]!.karakter, l = Array.from({ length: N }, (_, i) => ({ ...I.bosReplik(i + 2, kr, 48_000 + i * 96_000, 108_000 + i * 96_000, `söz ${i + 2}`) }));
+  d.uygula(I.islemOlustur(d.proje, 'çok replik', l.map(r => I.ekle('replikler', r)))!); d.uygula(kayit(d.proje, d.proje.replikler[0]!.id));
+  const o = oyuncu(d.proje), boy = (): number => fs.readdirSync(path.join(k, 'islem')).reduce((n, a) => n + fs.statSync(path.join(k, 'islem', a)).size, 0);
+  for (const r of l) { const m = yap({ ...o, replikler: o.replikler.filter(x => x.id === r.id) }, kayit(o, r.id)); d.uygula(donus(m, d.proje, m.alimlar[0]!.id), true); }
+  const once = boy(); for (let i = 0; i < 20; i++) { expect(d.geriAl()).toBe(true); expect(d.yinele()).toBe(true); }
+  expect(boy() - once).toBeLessThan(1e6); const { geriAd } = d, son = d.proje; expect(geriAd).not.toBeNull();
+  d.kapat(); d = Depo.ac(k); expect(d.geriAd).toBe(geriAd); expect(d.proje).toEqual(duz(son)); expect(d.geriAl()).toBe(true); expect(d.dusen).toBe(0); expect(d.proje.klipler).toHaveLength(N); d.kapat(); bosalt.mockRestore();
+});
+test('silinen repliğe gelen kayıt asıl repliğini saklar; silme geri alınınca sayılır, bağlanınca yerine oturur', () => {
+  const d = Depo.olustur(yer('geriGelen'), 'Bölüm', 48000); for (const i of replikli(d.proje, 3)) d.uygula(i);
+  let o = oyuncu(d.proje); const [r, q] = d.proje.replikler.map(x => x.id) as [Kimlik, Kimlik]; o = yap(yap(o, kayit(o, r)), kayit(yap(o, kayit(o, r)), q)); const [a, b] = o.alimlar.map(x => x.id) as [Kimlik, Kimlik];
+  d.uygula(I.replikSil(d.proje, [r])!); d.uygula(donus(o, d.proje, a), true); d.uygula(donus(o, d.proje, b), true);
+  expect(d.proje.alimlar.find(x => x.id === a)!.replik).toBeNull(); const once = d.proje;
+  expect(d.geriAl()).toBe(true); expect(d.dusen).toBe(0); expect(geriGelenSahipsizler(once, d.proje)).toEqual([a]);
+  expect(geriGelenSahipsizler(d.proje, d.proje)).toEqual([]); expect(geriGelenSahipsizler(d.proje, once)).toEqual([]);
+  d.uygula(I.alimBagla(d.proje, a, r)!); expect(klipleri(d.proje, r).map(k => k.bas)).toEqual(klipleri(o, r).map(k => k.bas)); expect(geriGelenSahipsizler(once, d.proje)).toEqual([]); d.kapat();
+});
+const uyuyor = (p: Proje, m: GidisManifesti): void => { for (const q of m.replikler) expect(replik(p, q.id)).toMatchObject({ metin: q.metin, giris: q.giris, cikis: q.cikis, karakter: q.karakter }); for (const k of m.karakterler) expect(p.karakterler.find(x => x.id === k.id)).toMatchObject({ ad: k.ad }); };
+const hepsi = (m: GidisManifesti): Kimlik[] => m.karakterler.map(k => k.id);
+test('oyuncu: geri alma ya da yineleme güncellemeyi düşürünce son gidiş yeniden uygulanır, yineleme korunur', () => {
+  const kur = (ad: string): { d: Depo; y: Proje } => { let y = bosProje('Bölüm', 48000); for (const i of replikli(y, 4)) y = yap(y, i); y = yap(y, I.replikKisi(y, y.replikler[3]!.id, 'Mehmet')); const d = Depo.olustur(yer(ad), 'Bölüm', 48000); d.uygula(gidisIslemi(d.proje, gidis(y)).islem!); return { d, y }; };
+  const metinler = (y: Proje): Proje => y.replikler.reduce((p, r) => yap(p, I.replikDegistir(p, r.id, { metin: `${r.metin} YENI` })), y);
+  const onar = (d: Depo, m: GidisManifesti): void => {
+    expect(d.dusen).toBe(1); expect(d.proje.replikler.some(r => !r.metin.endsWith('YENI'))).toBe(true); const ileri = d.yineleAd, { geriAd } = d;
+    expect(sonGidisIslemi(d.proje, m, [])).toBeNull(); expect(sonGidisIslemi(d.proje, { ...m, proje: { ...m.proje, id: yeni() } }, hepsi(m))).toBeNull();
+    const i = sonGidisIslemi(d.proje, m, hepsi(m)); expect(i).not.toBeNull(); d.uygula(i!, true); uyuyor(d.proje, m); expect([d.yineleAd, d.geriAd]).toEqual([ileri, geriAd]); expect(sonGidisIslemi(d.proje, m, hepsi(m))).toBeNull();
+    const son = d.proje; d.kapat(); const e = Depo.ac(d.klasor); expect(e.proje).toEqual(duz(son)); e.kapat();
+  };
+  { const { d, y: ilk } = kur('ad'); d.uygula(kayit(d.proje, ilk.replikler[0]!.id)); const y = metinler(ilk), kr = y.replikler[0]!.karakter, m = gidis({ ...y, karakterler: y.karakterler.map(k => k.id === kr ? { ...k, ad: 'Ayşegül' } : k) }); d.uygula(gidisIslemi(d.proje, m).islem!, true); uyuyor(d.proje, m); expect(d.geriAl()).toBe(true); onar(d, m); }
+  { const { d, y: ilk } = kur('silme'); d.uygula(I.replikSil(d.proje, [ilk.replikler[1]!.id])!); const m = gidis(metinler(ilk)); d.uygula(gidisIslemi(d.proje, m).islem!, true); expect(d.geriAl()).toBe(true); onar(d, m); }
+  { const { d, y: ilk } = kur('birlesen'); const r = ilk.replikler[3]!.id; d.uygula(kayit(d.proje, r)); d.geriAl(); let y = metinler(ilk); y = yap(y, I.replikKisi(y, r, y.karakterler.find(k => k.id === y.replikler[0]!.karakter)!.ad)); y = { ...y, karakterler: y.karakterler.filter(k => k.ad !== 'Mehmet') }; const m = gidis(y); d.uygula(gidisIslemi(d.proje, m).islem!, true); expect(d.yinele()).toBe(true); onar(d, m); }
+});
+test('elle açılan daha yeni paketin üstüne eski gidiş yeniden uygulanmaz', () => {
+  let y = bosProje('Bölüm', 48000); for (const i of replikli(y, 2)) y = yap(y, i);
+  const eski = gidis(y), o = oyuncu(y); expect(sonGidisIslemi(o, { ...eski, replikler: eski.replikler.map(r => ({ ...r, metin: 'eski' })) }, hepsi(eski))).toBeNull();
+});
+test('oyuncu: rastgele sıralarda düşen her güncelleme son gidişle tam onarılır', () => {
+  const bosalt = vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {}); let dusen = 0;
+  for (let t = 0; t < 300; t++) {
+    const r = rast(t), k = yer(`r${t}`), d = Depo.olustur(k, 'Bölüm', 48000); let y = bosProje('Bölüm', 48000); for (const i of replikli(y, 6)) y = yap(y, i);
+    for (const q of y.replikler) y = I.uygula(y, I.replikKisi(y, q.id, sec(r, ['Ayşe', 'Mehmet', 'Zeynep'])) ?? { ad: '', geri: [], ileri: [] }, 'ileri');
+    let m = gidis(y); d.uygula(gidisIslemi(d.proje, m).islem!);
+    for (let i = 0; i < 25; i++) {
+      const z = r(), q = sec(r, y.replikler), kendi = d.proje.replikler.length ? sec(r, d.proje.replikler) : null;
+      if (z < 0.25 && kendi) d.uygula(kayit(d.proje, kendi.id));
+      else if (z < 0.33 && kendi && d.proje.replikler.length > 2) d.uygula(I.replikSil(d.proje, [kendi.id])!);
+      else if (z < 0.6) {
+        const l = [I.replikDegistir(y, q.id, { metin: `m${i}` }), r() < 0.5 ? I.replikDegistir(y, sec(r, y.replikler).id, { cikis: q.cikis + 400_000 + tam(r, 0, 9000) }) : null]; for (const x of l) if (x) y = I.uygula(y, x, 'ileri');
+        const p = I.replikKisi(y, sec(r, y.replikler).id, sec(r, ['Ayşe', 'Mehmet', 'Zeynep'])); if (p) y = yap(y, p); const x = sec(r, y.karakterler); if (r() < 0.3) y = { ...y, karakterler: y.karakterler.map(e => e === x ? { ...e, ad: `${x.ad.slice(0, 6)}${i}` } : e) };
+        m = gidis(y); const { islem } = gidisIslemi(d.proje, m); if (islem) d.uygula(islem, true);
+      } else if ((z < 0.85 ? d.geriAl() : d.yinele()) && d.dusen) { dusen++; const x = sonGidisIslemi(d.proje, m, hepsi(m)); if (x) d.uygula(x, true); try { uyuyor(d.proje, m); } catch (h) { throw new Error(`tohum ${t}, adım ${i}`, { cause: h }); } }
+    }
+    const son = d.proje; d.kapat(); const e = Depo.ac(k); expect(e.proje).toEqual(duz(son)); e.kapat(); temizle(k);
+  }
+  bosalt.mockRestore(); expect(dusen).toBeGreaterThan(30);
 });

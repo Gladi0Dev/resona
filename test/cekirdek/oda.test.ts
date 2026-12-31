@@ -1,8 +1,9 @@
+import { createCipheriv } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
 import * as D from '../../src/cekirdek/oda.ts';
-import { donusHazirla, gidisIslemi, gidisManifesti, paketOku } from '../../src/cekirdek/paket.ts';
+import { donusHazirla, donusIslemi, gidisIslemi, gidisManifesti, paketOku } from '../../src/cekirdek/paket.ts';
 import { islemOku, SemaHatasi, semaOku } from '../../src/cekirdek/sema.ts';
 import { ODA_SINIR, type DosyaUstverisi, type OdaDosyaTuru, type OdaGorunumu, type SunucuDosyasi, type SunucuUyesi, type UyeDurumu } from '../../src/ortak/oda.ts';
 import type { DonusManifesti, GidisManifesti } from '../../src/ortak/paket.ts';
@@ -38,6 +39,13 @@ test('OS10 davet ve sunucu kodu bölünmüş, küçük harfli, yazıyla sarılı
   for (const m of [KOD, KOD.toLowerCase(), `kurdum:\n${KOD.replace(/(.{20})/g, '$1\n')}\nbitti`]) expect(D.sunucuKoduOku(m)).toEqual({ kurma: KURMA, sunucu: SUNUCU });
   expect(D.davetMetni('Bölüm 3', beklenen)).toBe(`“Bölüm 3” dublajına davetlisin.\n1. Resona’yı aç, “Odaya katıl”a bas.\n2. Bu iletinin tamamını yapıştır.\n${DAVET}`);
   expect(D.davetMetni('x'.repeat(1024), beklenen).length).toBeLessThan(ODA_SINIR.davet);
+});
+test('OS10 birden çok davet varsa en sondaki geçerli davet okunur, uzun sohbetin içindeki bulunur', () => {
+  const eski = D.davetYaz({ odaSirri: SIR, katilma: dizi(0x70, 16), sunucu: SUNUCU }), sohbet = '[12:01] Ali: selam\n'.repeat(400), ileti = (d: string): string => `[31.12.2026 12:00] Yönetmen: katıl\n${d}\n`;
+  for (const m of [ileti(eski) + ileti(DAVET), `${ileti(eski)}${ileti(DAVET)}RESONA1 bozuk`, sohbet + ileti(DAVET), ileti(eski) + sohbet + ileti(DAVET) + sohbet]) expect(D.davetOku(m).katilma).toEqual(KATILMA);
+  const t = performance.now();
+  expect(hatasi(() => D.davetOku('RESONA1 '.repeat(200_000)))).toBe('davetBozuk'); expect(hatasi(() => D.davetOku(`RESONA1${' '.repeat(2_000_000)}`))).toBe('davetBozuk');
+  expect(performance.now() - t).toBeLessThan(3000);
 });
 test('OS10 tek harfi bozulan, kısalan ya da olmayan davet okunmaz', () => {
   const [bas, kod] = DAVET.split(' ') as [string, string], harfler = '0123456789ABCDEFGHJKMNPQRSTVWXYZU*';
@@ -139,6 +147,16 @@ test('OS23 hata ancak başlık, geçerli gövde ve doğru durumla tanınır', ()
   for (const [d, p, g] of [[404, null, yok], [404, '', yok], [404, '1', Buffer.from('<html>404</html>')], [404, '1', Buffer.alloc(0)], [500, '1', yok], [404, '1', json({ kod: 'baska' })], [404, '1', json({ kod: 'toString' })], [404, '1', json(null)], [404, '1', json({ kod: 'yok', dolgu: 'x'.repeat(17_000) })]] as const) expect(D.hataOku(d, p, g)).toBeNull();
   expect(D.hataOku(429, '1', json({ kod: 'yavas', tekrar: false, bekleSn: 7 }))).toEqual({ kod: 'yavas', tekrar: true, bekleSn: 7 });
   for (const bekleSn of [-1, 0, 1e9, '5', null]) expect(D.hataOku(429, '1', json({ kod: 'yavas', tekrar: true, bekleSn }))).toEqual({ kod: 'yavas', tekrar: true });
+});
+test('çok derin iç içe kutu, ileti, hata ve yanıt okuyucuyu çökertmez', () => {
+  const ic = (n: number): string => '['.repeat(n) + ']'.repeat(n), derin = ic(8000), nonce = dizi(0x60, 12), oda = (s: string): Buffer => Buffer.from(s, 'hex');
+  const kutula = (s: string): string => { const c = createCipheriv('aes-256-gcm', A.ileti, nonce).setAAD(Buffer.concat([Buffer.from('resona-oda-1/kutu\0'), Buffer.of(2), oda(A.oda), oda(UYE), Buffer.alloc(16)])); return Buffer.concat([nonce, c.update(s), c.final(), c.getAuthTag()]).toString('base64'); };
+  const d: UyeDurumu = { karakterler: [], kayitta: false, tamam: 0, toplam: 0, yolda: 0, yoldakiler: [] }, durumu = (n: number): string => kutula(JSON.stringify(d).replace('{', `{"x":${ic(n)},`));
+  expect(durumu(8000).length).toBeLessThan(ODA_SINIR.durum);
+  expect(D.durumAc(A, UYE, durumu(5))).toEqual(d); expect(D.durumAc(A, UYE, durumu(8000))).toBeNull(); expect(D.uyeCoz(A, uye({ durum: durumu(8000) }))).toMatchObject({ uye: UYE, ad: 'Ayşe', durum: null });
+  expect(() => D.iletiOku(`{"t":"uyeGitti","uye":"${UYE}","x":${ic(20_000)}}`)).toThrow(SemaHatasi);
+  expect(D.hataOku(404, '1', Buffer.from(`{"kod":"yok","x":${derin.slice(100, -100)}}`))).toBeNull();
+  expect(D.yanitCoz(200, '1', Buffer.from(`{"sira":4,"x":${derin}}`), D.YANIT.bitir)).toEqual({ tamam: false, hata: null });
 });
 test('sunucu iletisi okunur, bilinmeyen tür atlanır, bozuk olan reddedilir', () => {
   for (const x of [{ t: 'uye', uye: uye() }, { t: 'uyeGitti', uye: UYE }, { t: 'dosya', dosya: dosya() }]) expect(D.iletiOku(JSON.stringify(x))).toEqual(x);
@@ -253,7 +271,7 @@ test('OS20 değişen replikler sayılır; kalkan yeniden, not ve paket kimliği 
   expect(D.sonrakiZaman(null, 5)).toBe('1970-01-01T00:00:00.005Z'); expect(D.sonrakiZaman('2026-10-01T00:00:00.000Z', Date.UTC(2027, 0))).toBe('2027-01-01T00:00:00.000Z');
 });
 
-test('OS19 gelen dönüş paketi: yanlış tür, proje, replik, iki tekrar ve başkasının göndereni reddedilir', () => {
+test('OS19 gelen dönüş paketi: yanlış tür, proje, replik, iki tekrar reddedilir', () => {
   const y = yonetmen();
   let o = ac(gidis(y), ['Ayşe']);
   const [a, b] = onun(o, 'Ayşe') as [Replik, Replik]; o = kaydet(kaydet(o, a.id), b.id);
@@ -263,8 +281,32 @@ test('OS19 gelen dönüş paketi: yanlış tür, proje, replik, iki tekrar ve ba
   expect(D.donusDenetle(m, { ...bek, baglar: s.baglar })!.baglar).toBe(s.baglar);
   expect(D.donusDenetle(al([z]), bek)).toBeNull(); expect(D.donusDenetle(al([x, z]), bek)).toBeNull(); expect(D.donusDenetle(al([]), bek)).toBeNull();
   expect(D.donusDenetle(gidis(y), bek)).toBeNull(); expect(D.donusDenetle(m, { ...bek, proje: yeni() })).toBeNull();
-  expect(D.donusDenetle(m, { ...bek, uye: UYE2, baglar: s.baglar })).toBeNull();
   expect(D.donusDenetle(m, { ...bek, uye: UYE2, baglar: s.baglar, uyeler: new Set([UYE2]) })!.baglar).toEqual({ [o.id]: UYE2 });
+});
+
+test('OS19 aynı projeden yeni üyelikle gelen kayıt kararlı ayrı gönderenle kabul edilir, eski üyenin klibini değiştirmez', () => {
+  let y = yonetmen(), o = ac(gidis(y), ['Ayşe']), baglar: D.GonderenBaglari = {};
+  const [a, b] = onun(o, 'Ayşe') as [Replik, Replik], hepsi = new Set([UYE, UYE2]), gonderenler: Kimlik[] = [];
+  const gelsin = (r: Kimlik, uye: string, uyeler: ReadonlySet<string> = hepsi): Kimlik => {
+    o = kaydet(o, r);
+    const m = gecir(donusHazirla(o, { kisi: 'x', hepsi: false, yalniz: new Set([sonAlim(o)]) }, yeni(), simdi()).manifest), s = D.donusDenetle(m, { proje: y.id, replik: r, uye, ad: 'Ayşe', baglar, uyeler })!;
+    expect(s).not.toBeNull(); baglar = s.baglar; gonderenler.push(gecir(s.manifest).gonderen);
+    y = yap(y, donusIslemi(y, s.manifest, new Map(s.manifest.alimlar.map(e => [e.id, { ...sesMedyasi(e.dosyaBas + e.dosyaBoy), sha256: e.dosya.sha256 }]))).islem);
+    return sonAlim(o);
+  }, calan = (r: Kimlik): Kimlik[] => { const l = I.replikKlipleri(y, r).map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : ''); return y.alimlar.filter(e => l.includes(e.belge)).map(e => e.id); };
+  const ilk = gelsin(a.id, UYE); gelsin(b.id, UYE2); const yenisi = gelsin(b.id, UYE2);
+  expect(calan(b.id)).toEqual([yenisi]);
+  const oteki = gelsin(a.id, UYE2); expect(calan(a.id)).toEqual([ilk]); expect(y.alimlar.find(e => e.id === oteki)!.replik).toBe(a.id);
+  const [ham, turev] = gonderenler as [Kimlik, Kimlik];
+  expect(ham).toBe(o.id); expect(turev).not.toBe(ham); expect(gonderenler).toEqual([ham, turev, turev, turev]); expect(baglar).toEqual({ [ham]: UYE, [turev]: UYE2 });
+  const sonra = gelsin(b.id, UYE2, new Set([UYE2])); expect(gonderenler.at(-1)).toBe(turev); expect(calan(b.id)).toEqual([sonra]); expect(baglar[ham]).toBe(UYE);
+  baglar = { [ham]: UYE, [turev]: DOSYA }; gelsin(b.id, UYE2, new Set([...hepsi, DOSYA])); expect([ham, turev]).not.toContain(gonderenler.at(-1)); expect(baglar[turev]).toBe(DOSYA); expect(calan(b.id)).toEqual([sonra]);
+});
+test('gönderilmiş kayıt başka repliğe bağlanınca yeni replikte gitti ya da yönetmende görünmez', () => {
+  let o = ac(gidis(yonetmen()), ['Ayşe']);
+  const [a, b, c] = onun(o, 'Ayşe') as [Replik, Replik, Replik]; o = kaydet(o, a.id); const ilk = sonAlim(o); o = kaydet(o, b.id); const alim = sonAlim(o);
+  o = yap(yap(o, I.replikSil(o, [b.id])), I.alimBagla(yap(o, I.replikSil(o, [b.id])), alim, c.id));
+  for (const hal of ['yuklendi', 'alindi'] as const) expect(D.oyuncuHalleri(o, new Map([[ilk, { replik: a.id, hal }], [alim, { replik: b.id, hal }]]))).toEqual({ [a.id]: hal === 'alindi' ? 'yonetmende' : 'gitti' });
 });
 
 test('durum ve replik işaretleri kuyruğa göre hesaplanır', () => {

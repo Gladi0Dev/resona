@@ -191,9 +191,13 @@ export function donusHazirla(p: Proje, a: DonusAyari & { yalniz?: ReadonlySet<Ki
 
 type Yazgi = 'ayni' | 'kullan' | 'tekrar' | 'sahipsiz';
 export interface DonusAdimi { a: PaketAlimi; q: PaketRepligi; ne: Yazgi; kopya: boolean; eski: boolean; yerlesen: Alim | null }
-interface AlimBagi extends Zaman { alim: Kimlik }
-const alimBagi = (a: Alim): AlimBagi | null => { const b = a.ekler?.[PAKET_BAGI]; return nesneMi(b) && typeof b['alim'] === 'string' ? { alim: b['alim'], yazildi: ms(b['yazildi']), ham: ms(b['ham']) } : null; };
-const alimEki = (a: PaketAlimi, m: Hamli<DonusManifesti>): Json => ({ alim: a.id, yazildi: m.yazildi, ...(m.ham === undefined ? {} : { ham: m.ham }) });
+interface AlimBagi extends Zaman { alim: Kimlik; replik: Kimlik | null }
+const alimBagi = (a: Alim): AlimBagi | null => { const b = a.ekler?.[PAKET_BAGI]; return nesneMi(b) && typeof b['alim'] === 'string' ? { alim: b['alim'], replik: typeof b['replik'] === 'string' ? b['replik'] : null, yazildi: ms(b['yazildi']), ham: ms(b['ham']) } : null; };
+const alimEki = (a: PaketAlimi, m: Hamli<DonusManifesti>, sahipsiz = false): Json => ({ alim: a.id, yazildi: m.yazildi, ...(m.ham === undefined ? {} : { ham: m.ham }), ...(sahipsiz ? { replik: a.replik } : {}) });
+export function geriGelenSahipsizler(once: Proje, sonra: Proje): Kimlik[] {
+  const eski = new Set(once.replikler.map(r => r.id)), gelen = new Set(sonra.replikler.flatMap(r => eski.has(r.id) ? [] : [r.id]));
+  return gelen.size ? sonra.alimlar.flatMap(a => { const r = a.replik !== null || a.copte ? null : alimBagi(a)?.replik; return r && gelen.has(r) ? [a.id] : []; }) : [];
+}
 export function donusPlani(p: Proje, m: Hamli<DonusManifesti>): DonusAdimi[] {
   const alimlar = new Map(p.alimlar.map(a => [a.id, a])), ozetler = new Map(p.medya.map(x => [x.id, x.sha256])), replikler = new Map(p.replikler.map(r => [r.id, r])), sahibi = new Map(p.alimlar.map(a => [a.belge, a])), klipleri = replikKlipDizini(p), calan = belgeKlipDizini(p);
   const kopyalar = new Map(p.alimlar.flatMap(a => { const b = alimBagi(a); return b ? [[`${b.alim}|${ozetler.get(a.hamMedya)}`, a] as const] : []; })), gruplar = new Map<Kimlik, PaketAlimi[]>(), c: DonusAdimi[] = [];
@@ -285,7 +289,7 @@ export function donusIslemi(p: Proje, ham: Hamli<DonusManifesti>, sesler: Readon
       continue;
     }
     const ses = sesler.get(a.id)!, medya: Medya = { ...ses, ad: `${r ? replikAdi(y, r) : `Replik ${q.no}`} (${kisi})` }, belge = belgeKur(medya), klipler = !r || !g.iz ? [] : klipKur(r, g.iz, belge.id, a.klipler);
-    const ekler = { [PAKET_BAGI]: alimEki(a, m), ...(l.some(konacak) ? { [BEKLER]: true } : {}) }, tam: Alim = { ...alimKur(medya, belge), ...(x.kopya ? {} : { id: a.id }), replik: r?.id ?? null, replikSurum: surumu, dosyaBas: a.dosyaBas, dosyaBoy: a.dosyaBoy, gecikme: a.gecikme, ankraj: r ? a.ankraj : giris + a.ankraj,
+    const ekler = { [PAKET_BAGI]: alimEki(a, m, x.ne === 'sahipsiz'), ...(l.some(konacak) ? { [BEKLER]: true } : {}) }, tam: Alim = { ...alimKur(medya, belge), ...(x.kopya ? {} : { id: a.id }), replik: r?.id ?? null, replikSurum: surumu, dosyaBas: a.dosyaBas, dosyaBoy: a.dosyaBoy, gecikme: a.gecikme, ankraj: r ? a.ankraj : giris + a.ankraj,
       puan: a.puan, kisa: a.kisa, kirpma: a.kirpma, tepe: a.tepe, gurultu: a.gurultu, etiket: x.eski ? `${kisi} · eski metin` : kisi, oyuncu: m.gonderen, paket: m.id, ...yerEki({ ekler }, r?.giris ?? null, g.iz?.id ?? null), ...(klipler.length ? { sonKlipler: klipler } : {}) };
     const ilk: Alim = g.yeni ? { ...tam, replik: null, replikSurum: 0, ankraj: giris + a.ankraj, ...yerEki({ ekler }, null, g.iz?.id ?? null) } : tam;
     kalici.push(ekle('medya', medya), ekle('belgeler', belge), ekle('alimlar', ilk));

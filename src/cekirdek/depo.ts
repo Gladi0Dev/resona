@@ -173,7 +173,7 @@ class Gecmis {
 
 type Nesne = Record<string, unknown>;
 const ayni = (a: unknown, b: unknown): boolean => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
-const ayniListe = (a: readonly Degisiklik[], b: readonly Degisiklik[]): boolean => a.length === b.length && a.every((x, i) => { const y = b[i]!; return x.tablo === y.tablo && x.id === y.id && x.alan === y.alan && x.sira === y.sira && ayni(x.deger, y.deger); });
+const ayniListe = (a: readonly Degisiklik[], b: readonly Degisiklik[], sirali = true): boolean => a.length === b.length && a.every((x, i) => { const y = b[i]!; return x.tablo === y.tablo && x.id === y.id && x.alan === y.alan && (!sirali || x.sira === y.sira) && ayni(x.deger, y.deger); });
 function birlestir(once: Nesne, sonra: Nesne, simdi: Nesne): Nesne {
   const c = { ...simdi };
   for (const a of new Set([...Object.keys(once), ...Object.keys(sonra)])) if (!ayni(once[a], sonra[a])) { if (Object.hasOwn(sonra, a)) c[a] = sonra[a]; else delete c[a]; }
@@ -551,7 +551,7 @@ export class Depo {
       for (const g of ust) {
         const islem = yenidenKur(y, g.asil!);
         if (g.islem.ileri.length && !islem.ileri.length) dusen++;
-        if (!ayniListe(islem.ileri, g.islem.ileri) || !ayniListe(islem.geri, g.islem.geri)) gelenler.push({ n: g.n, islem });
+        if (!ayniListe(islem.ileri, g.islem.ileri, false) || !ayniListe(islem.geri, g.islem.geri)) gelenler.push({ n: g.n, islem });
       }
     } catch (e) {
       if (e instanceof IslemHatasi) throw new DepoHatasi('gecersiz', 'Geri alma burada durdu: geçmiş projeyle uyuşmuyor. Proje değişmedi.');

@@ -2,11 +2,12 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 import { ODA_SINIR, type DosyaBaslatYaniti, type DosyaBitirYaniti, type DosyaKimligi, type DosyaUstverisi, type Kutu, type OdaBaglantisi, type OdaDosyaTuru, type OdaDurumu, type OdaGorunumu, type OdaHataKodu, type OdaHatasi, type OdaKimligi, type OdaKisisi, type OdaNedeni, type OdaReplikHali, type OdaSorunu, type SunucuDosyasi, type SunucuIletisi, type SunucuUyesi, type UyeDurumu, type UyeKimligi, type UyeKunyesi } from '../ortak/oda.ts';
 import type { DonusManifesti, GidisManifesti, Hamli, PaketManifesti } from '../ortak/paket.ts';
 import type { Kimlik, Klip, Proje } from '../ortak/proje.ts';
+import type { Islem } from '../ortak/sozlesme.ts';
 import { ayriKlip, katla, kayitliMi } from './islemler.ts';
-import { duzMedya, replikBagi } from './paket.ts';
-import { OKUYUCU as O, SemaHatasi, semaOku, SINIR, type Oku } from './sema.ts';
+import { dahaYenisiAcilmis, duzMedya, gidisIslemi, paketBagi, replikBagi } from './paket.ts';
+import { derinlik, OKUYUCU as O, SemaHatasi, semaOku, SINIR, type Oku } from './sema.ts';
 
-const T = 'resona-oda-1', ETIKET = ODA_SINIR.etiket, NONCE = 12, SIFIR = Buffer.alloc(16), EN_COK_ZAMAN = 8.64e15, EN_COK_ORNEK = 1e10;
+const T = 'resona-oda-1', ETIKET = ODA_SINIR.etiket, NONCE = 12, SIFIR = Buffer.alloc(16), EN_COK_ZAMAN = 8.64e15, EN_COK_ORNEK = 1e10, EN_COK_DERINLIK = 32, EN_COK_BASLIK = 100;
 export const YANIT_SINIRI = 32 * 2 ** 20;
 export const ODA_KIMLIGI = /^[0-9a-f]{32}$/;
 const ANAHTAR = /^[0-9a-f]{64}$/;
@@ -51,7 +52,7 @@ function kutuAc<Tip>(a: OdaAnahtarlari, tur: KutuTuru, uye: UyeKimligi, dosya: D
   const b = Buffer.from(kutu, 'base64'), duz = b.length > NONCE ? sifreAc(a.ileti, b.subarray(0, NONCE), kutuEki(a, tur, uye, dosya), b.subarray(NONCE)) : null;
   try { return duz && semaOku(oku, jsonOku(duz)); } catch (h) { if (h instanceof SemaHatasi) return null; throw h; }
 }
-function jsonOku(b: Uint8Array): unknown { try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new SemaHatasi('JSON bozuk'); } }
+function jsonOku(b: Uint8Array): unknown { if (derinlik(b) > EN_COK_DERINLIK) throw new SemaHatasi('JSON çok derin'); try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch { throw new SemaHatasi('JSON bozuk'); } }
 
 const kural = (iyi: boolean, neden: string): void => { if (!iyi) throw new SemaHatasi(neden); };
 const kalip = (k: RegExp, ne: string): Oku<string> => (x, _b, _y) => typeof x === 'string' && k.test(x) ? x : (() => { throw new SemaHatasi(`${ne} geçersiz`); })();
@@ -150,10 +151,9 @@ function kodYaz(baslik: string, sabit: Uint8Array, sunucu: string): string {
 }
 const baslikKalibi = (b: string): RegExp => new RegExp([...b].join('[\\s\\p{Cf}\\p{Pd}]*'), 'giu');
 function kodOku(metin: string, baslik: RegExp, sabitBoy: number, yerel: boolean): { bulundu: boolean; kod: { sabit: Buffer; sunucu: string } | null } {
-  let bulundu = false;
-  for (const e of metin.matchAll(baslik)) {
-    bulundu = true;
-    const bas = sabitBoy + 2, l = harfOku(metin.slice(e.index + e[0].length), Math.ceil((bas + 104) * 8 / 5)), n = harfCoz(l, bas)?.[bas - 1], b = n === undefined ? null : harfCoz(l, bas + n + 4);
+  const basliklar = [...metin.matchAll(baslik)], bulundu = basliklar.length > 0;
+  for (const e of basliklar.slice(-EN_COK_BASLIK).reverse()) {
+    const bas = sabitBoy + 2, l = harfOku(metin.slice(e.index + e[0].length, e.index + e[0].length + ODA_SINIR.davet), Math.ceil((bas + 104) * 8 / 5)), n = harfCoz(l, bas)?.[bas - 1], b = n === undefined ? null : harfCoz(l, bas + n + 4);
     if (!b || b[0] !== 1 || !ozetle(b.subarray(0, -4)).subarray(0, 4).equals(b.subarray(-4)) || HARF.get(harfle(b).at(-1)!) !== l[Math.ceil(b.length * 8 / 5) - 1]) continue;
     const sunucu = b.toString('latin1', bas, bas + n!);
     if (sunucuGecerli(sunucu, yerel)) return { bulundu, kod: { sabit: Buffer.from(b.subarray(1, bas - 1)), sunucu } };
@@ -168,7 +168,7 @@ export function davetYaz(d: Davet): string {
   return kodYaz('RESONA1', Buffer.concat([d.odaSirri, d.katilma]), d.sunucu);
 }
 export function davetOku(metin: string, yerel = false): Davet {
-  const { bulundu, kod } = kodOku(metin.slice(0, ODA_SINIR.davet), DAVET, 32, yerel);
+  const { bulundu, kod } = kodOku(metin, DAVET, 32, yerel);
   if (!kod) throw new OdaMetniHatasi(bulundu ? 'davetBozuk' : 'davetYok');
   return { odaSirri: kod.sabit.subarray(0, 16), katilma: kod.sabit.subarray(16), sunucu: kod.sunucu };
 }
@@ -213,9 +213,7 @@ const ILETI: { [K in SunucuIletisi['t']]: Oku<Extract<SunucuIletisi, { t: K }>> 
 };
 export function iletiOku(metin: string): SunucuIletisi | null {
   if (metin.length > ODA_SINIR.ws) throw new SemaHatasi('ileti çok uzun');
-  let x: unknown;
-  try { x = JSON.parse(metin); } catch { throw new SemaHatasi('ileti bozuk'); }
-  const t = typeof x === 'object' && x !== null ? (x as { t?: unknown }).t : undefined;
+  const x = jsonOku(Buffer.from(metin)), t = typeof x === 'object' && x !== null ? (x as { t?: unknown }).t : undefined;
   if (typeof t !== 'string') throw new SemaHatasi('ileti türsüz');
   return Object.hasOwn(ILETI, t) ? semaOku<SunucuIletisi>(ILETI[t as SunucuIletisi['t']], x) : null;
 }
@@ -239,6 +237,10 @@ export function gidisUyarla<M extends Hamli<GidisManifesti>>(m: M, karakterler: 
   const secili = new Set(karakterler), secilen = m.karakterler.map(k => k.id).filter(k => secili.has(k));
   return secilen.length ? { ...m, secilen, replikler: m.replikler.map(r => r.yeniden && !secili.has(r.karakter) ? { ...r, yeniden: null } : r) } : null;
 }
+export function sonGidisIslemi(p: Proje, son: Hamli<GidisManifesti>, karakterler: readonly Kimlik[]): Islem | null {
+  const m = gidisUyarla(son, karakterler);
+  return m && paketBagi(p)?.proje === m.proje.id && !dahaYenisiAcilmis(p, m) ? gidisIslemi(p, m).islem : null;
+}
 const siraliJson = (x: unknown): string => JSON.stringify(x, (_a, d: unknown) => typeof d === 'object' && d !== null && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).sort(([a], [b]) => a < b ? -1 : 1)) : d);
 export interface GidisIzi { ozet: string; replikler: Record<Kimlik, [icerik: string, istek: Kimlik | null]> }
 export function gidisIzi(m: Hamli<GidisManifesti>): GidisIzi {
@@ -254,11 +256,17 @@ export const sonrakiZaman = (son: string | null, simdi: number): string => new D
 
 export type GonderenBaglari = Readonly<Record<Kimlik, UyeKimligi>>;
 export interface DonusBeklentisi { proje: Kimlik; replik: Kimlik; uye: UyeKimligi; ad: string; baglar: GonderenBaglari; uyeler: ReadonlySet<UyeKimligi> }
+const uyeninGondereni = (uye: UyeKimligi, gonderen: Kimlik): Kimlik => ozetHex(`${uye}|${gonderen}`).replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5');
 export function donusDenetle(m: PaketManifesti, b: DonusBeklentisi): { manifest: Hamli<DonusManifesti>; baglar: GonderenBaglari } | null {
   if (m.tur !== 'donus' || m.alimlar.length !== 1 || m.proje.id !== b.proje || m.alimlar[0]!.replik !== b.replik) return null;
-  const sahibi = Object.hasOwn(b.baglar, m.gonderen) ? b.baglar[m.gonderen]! : null;
-  if (sahibi !== null && sahibi !== b.uye && b.uyeler.has(sahibi)) return null;
-  return { manifest: { ...m, kisi: b.ad }, baglar: sahibi === b.uye ? b.baglar : { ...b.baglar, [m.gonderen]: b.uye } };
+  const sahibi = (g: Kimlik): UyeKimligi | null => Object.hasOwn(b.baglar, g) ? b.baglar[g]! : null;
+  let gonderen = m.gonderen;
+  for (let s = sahibi(gonderen); s !== null && s !== b.uye; s = sahibi(gonderen)) {
+    const y = uyeninGondereni(b.uye, gonderen);
+    if (!b.uyeler.has(s) && sahibi(y) !== b.uye) break;
+    gonderen = y;
+  }
+  return { manifest: { ...m, gonderen, kisi: b.ad }, baglar: sahibi(gonderen) === b.uye ? b.baglar : { ...b.baglar, [gonderen]: b.uye } };
 }
 
 export type GidenHali = 'hazir' | 'yukleniyor' | 'yuklendi' | 'alindi' | 'gonderilemedi';
@@ -273,7 +281,7 @@ export function uyeDurumu(p: Proje, d: { karakterler: readonly Kimlik[]; kayitta
 export function oyuncuHalleri(p: Proje, gidenler: Gidenler): Record<Kimlik, OdaReplikHali> {
   const c: Record<Kimlik, OdaReplikHali> = {}, gonderilebilir = new Set(yeniBitenler(p, new Set(gidenler.keys())).map(x => x.alim));
   for (const { replik, alim } of duyulanTekrarlar(p)) {
-    const g = gidenler.get(alim), hal = g ? REPLIK_HALI[g.hal] : gonderilebilir.has(alim) ? 'bekliyor' : null, e = c[replik];
+    const kayit = gidenler.get(alim), g = kayit?.replik === replik ? kayit : undefined, hal = g ? REPLIK_HALI[g.hal] : gonderilebilir.has(alim) ? 'bekliyor' : null, e = c[replik];
     if (hal && (e === undefined || HAL_SIRASI.indexOf(hal) < HAL_SIRASI.indexOf(e))) c[replik] = hal;
   }
   return c;
