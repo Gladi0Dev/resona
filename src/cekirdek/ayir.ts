@@ -22,12 +22,13 @@ export interface IzDurumu { iz: Iz; klip: number; sustu: boolean; sec: boolean }
 export function izDurumlari(p: Proje): IzDurumu[] {
   const say = new Map<Kimlik, number>(), ozgun = new Set(ozgunSes(p)?.izler), buslar = new Map(p.buslar.map(b => [b.id, b]));
   for (const k of p.klipler) if (calinir(k)) say.set(k.iz, (say.get(k.iz) ?? 0) + 1);
-  return p.izler.map(iz => {
+  const l = p.izler.map(iz => {
     let sustu = iz.sustur || iz.kazanc === '-inf';
     for (let b = buslar.get(iz.cikis), n = 0; b && n < 32; b = buslar.get(b.cikis), n++) sustu ||= b.sustur;
     const klip = say.get(iz.id) ?? 0;
     return { iz, klip, sustu, sec: klip > 0 && !sustu && !ozgun.has(iz) };
   });
+  return l.some(d => d.sec) ? l : l.map(d => ({ ...d, sec: d.klip > 0 && !d.sustu }));
 }
 
 export function ayirGoruntusu(p: Proje, islenmis: boolean, yolCoz: (m: Medya) => string | null): MiksGoruntusu {

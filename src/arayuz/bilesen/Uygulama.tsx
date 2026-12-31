@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { URUN_ADI } from '../../ortak/sozlesme.ts';
 import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy, geriAl, guzelIzi, isaretAtla, isaretKoy, kayitDugmesi, kaydiDurdur, kayitta, noktaKoy, paketAc, panelKoy, proje, projeKapat, provaDugmesi, replikSec, sarCal, secimiKaldir, sesSec, suruk, tarafCevir, tercihKoy, useArayuz, uyariGecerli, uyariKapat, yerlesimiSifirla, yinele, type Ekran, type PanelAdi } from '../durum.ts';
 import { komsuSes } from '../mantik/guzel.ts';
-import { paketBagi } from '../mantik/paket.ts';
+import { paketBagi } from '../../cekirdek/paket.ts';
 import { komsu, sirali } from '../mantik/replik.ts';
 import { gorunenUyarilar } from '../mantik/uyari.ts';
 import { Acilis } from './Acilis.tsx';

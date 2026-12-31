@@ -5,7 +5,7 @@ import { anaSinirlayici, anaSinirlayiciKoy, SINIRLAYICI, yankiliMi, zincirKur } 
 import { aktarSonucuSil, aktarVazgec, cagir, islemUygula, izleriAl, projesi, sesxAl, useArayuz, videoAl, wavAl, type AktarTuru } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { yukseklikCumlesi } from '../mantik/guzel.ts';
-import { paketBagi } from '../mantik/paket.ts';
+import { paketBagi } from '../../cekirdek/paket.ts';
 import { aktarUzunlugu, eksikler, eksikReplikler, etkinVideo, ilerleme, OLCU_SUTUN, sesPayi, videoKaymasi, type SesYeri } from '../mantik/replik.ts';
 import { kisaZaman, oranYaz, sayiYaz } from '../mantik/yazim.ts';
 import { AktarSecimi, HamKalanlar, KayanKayitlar, VideoDenetimi } from './AktarSecimi.tsx';

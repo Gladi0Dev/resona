@@ -12,7 +12,8 @@ import { cizilenAralik, donguAraligi, donguBasi, sonrakiHiz, type Aralik } from 
 import { anlikKonum, type SaatAni } from './mantik/esleme.ts';
 import { komsuIsaret } from './mantik/isaret.ts';
 import { ayarBos, dinlemeYeri, hepsininAyari, isinHami, izAyari, oyuncuSesleri, seciliSes, sesHali, tamHam } from './mantik/guzel.ts';
-import { oyuncuSuzgeci, paketBagi, paketMetni, paketMi } from './mantik/paket.ts';
+import { paketBagi } from '../cekirdek/paket.ts';
+import { oyuncuSuzgeci, paketMetni, paketMi } from './mantik/paket.ts';
 import { alimlari, hedefBul, imlecSiniri, imlectenHedef, isaretliUzunluk, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali, suzulen, yerineSec } from './mantik/replik.ts';
 import { mikrofonOlu, sessizligiIzle, TAKIP_YOK } from './mantik/seviye.ts';
 import { uyariBiriktir } from './mantik/uyari.ts';

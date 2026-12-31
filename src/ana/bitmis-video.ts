@@ -20,6 +20,7 @@ export interface VideoSonucu { notlar: string[]; tepe: number; kirpilan: number 
 export const AAC_BIT = 192000;
 const PAY = 50e6, ESKI_MS = 10 * 60_000, OKUMA = 65536, GECICI = /^\.{1,2}resona-[0-9a-f]{8}\.(yarim|ses|aac|ses\.[0-9a-f]{8}\.yarim)$/;
 export const sesOrani = (projeOrani: number): number => projeOrani % 44100 === 0 ? 44100 : 48000;
+const geciciSil = (y: string): Promise<void> => fs.promises.rm(y, { force: true, recursive: true, maxRetries: 5, retryDelay: 40 }).catch(() => {});
 const vazgecildi = (): KullaniciHatasi => new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
 
 export async function hedefDenetle(hedef: string, medyaKlasoru: string, kaynak: string, sha256: string | null): Promise<void> {
@@ -100,7 +101,7 @@ export async function bitmisVideo(g: VideoGirdisi): Promise<VideoSonucu> {
         let yer = 0;
         kod = await kodla({ is: { oran, kanal: 2, bit: AAC_BIT }, ses: sesAkisi(wav, oran, bosluk, kare, sonuc, ilerle(pay[1]!)), iptal: g.iptal, yaz: async (b, v) => { dur(); for (const x of b) boylar.push(x); const y = yer; yer += v.length; await tamYaz(a, v, y); } }, g.mainKlasor);
       } finally { await a.close(); }
-      await fs.promises.unlink(wav);
+      await geciciSil(wav);
       taban0 += pay[1]!;
       const ses: SesAkisi = { oran, kanal: 2, bit: AAC_BIT, kare, boylar, ...kod }, plan = planla(k, s, ses), c = await fs.promises.open(cikti, 'wx+');
       try {
@@ -118,7 +119,7 @@ export async function bitmisVideo(g: VideoGirdisi): Promise<VideoSonucu> {
     if (g.iptal.aborted) throw vazgecildi();
     if (e instanceof Mp4Hatasi || e instanceof RangeError) { console.error('Bitmiş video:', e); throw new KullaniciHatasi('mp4', `Bitmiş video yapılamadı: ${e instanceof RangeError ? 'videonun içindekiler tablosu bozuk' : e.message}.`); }
     throw e;
-  } finally { for (const y of [wav, aac, cikti]) await fs.promises.unlink(y).catch(() => {}); }
+  } finally { for (const y of [wav, aac, cikti]) await geciciSil(y); }
 }
 async function tamYaz(d: fs.promises.FileHandle, v: Uint8Array, konum: number): Promise<void> {
   for (let o = 0; o < v.length;) o += (await d.write(v, o, v.length - o, konum + o)).bytesWritten;

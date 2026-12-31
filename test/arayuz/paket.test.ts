@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { alimKur, alimYerlestir, belgeKur, srtEkle, uygula, yenidenIste } from '../../src/cekirdek/islemler.ts';
-import { adlariYaz, boyYaz, donusOzeti, gidisOzeti, okunacaklar, oyuncuSuzgeci, paketBagi, paketMetni, paketMi, sayiEkli, yenidenIstenir } from '../../src/arayuz/mantik/paket.ts';
+import { adlariYaz, boyYaz, donusOzeti, gidisOzeti, okunacaklar, oyuncuSuzgeci, paketMetni, paketMi, sayiEkli, yenidenIstenir } from '../../src/arayuz/mantik/paket.ts';
+import { paketBagi } from '../../src/cekirdek/paket.ts';
 import { siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
 import { PAKET_BAGI, type PaketOnizleme } from '../../src/ortak/paket.ts';
 import type { Medya, Proje } from '../../src/ortak/proje.ts';

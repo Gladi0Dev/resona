@@ -1,16 +1,11 @@
-import { PAKET_BAGI, type PaketBagi, type PaketOnizleme } from '../../ortak/paket.ts';
+import type { PaketOnizleme } from '../../ortak/paket.ts';
 import type { Alim, Karakter, Kimlik, Proje, Replik } from '../../ortak/proje.ts';
 import { metinsizMi } from '../../cekirdek/islemler.ts';
+import { paketBagi } from '../../cekirdek/paket.ts';
 import { alimlari, etkinVideo, sayilir, tamamMi } from './replik.ts';
 import { sayiYaz } from './yazim.ts';
 
 export const paketMi = (ad: string): boolean => /\.(resonapaket|zip)$/i.test(ad);
-export function paketBagi(p: Proje): PaketBagi | null {
-  const b = p.ekler?.[PAKET_BAGI];
-  if (typeof b !== 'object' || b === null || Array.isArray(b)) return null;
-  const { proje, ad, kisi, paket } = b;
-  return typeof proje === 'string' && typeof ad === 'string' && typeof kisi === 'string' && typeof paket === 'string' ? { proje, ad, kisi, paket } : null;
-}
 
 const BIRLER = ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'], ONLAR = ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'];
 export const sayiEkli = (n: number): string => `${n}’${n === 0 ? 'ı' : n % 10 ? BIRLER[n % 10] : n % 100 ? ONLAR[n % 100 / 10] : n % 1000 ? 'ü' : n % 1e6 ? 'i' : 'u'}`;
