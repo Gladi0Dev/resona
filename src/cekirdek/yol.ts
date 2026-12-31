@@ -21,3 +21,4 @@ export const donusturIletisi = (ad: string): string => `“${ad.length > 80 ? `$
 export const ESKI_KILIT = 'dublor.kilit';
 export const projeDosyasiMi = (ad: string): boolean => /\.(resona|dublor)$/i.test(ad);
 export const eskiAdlar = (metin: string): string => metin.replace(/(?<!\\)"dublor(-proje|\.(?:kayit|srtMetni|ayri))"/g, '"resona$1"');
+export const paketMi = (ad: string): boolean => /\.resonapaket( ?\(\d+\))?(\.zip)?$/i.test(ad);

@@ -12,7 +12,7 @@ export interface Artik { yol: Adim[]; ham: string }
 
 interface Yol { ust: Yol | null; ad: Adim }
 interface Baglam { artiklar: Artik[]; artikBayt: number; nokta: number }
-type Oku<T> = (x: unknown, b: Baglam, yol: Yol | null) => T;
+export type Oku<T> = (x: unknown, b: Baglam, yol: Yol | null) => T;
 
 const adimlar = (y: Yol | null): Adim[] => { const c: Adim[] = []; for (; y; y = y.ust) c.push(y.ad); return c.reverse(); };
 const yolMetni = (y: Yol | null): string => adimlar(y).map(a => typeof a === 'string' ? a : 'id' in a ? `[${a.id.slice(0, 8)}]` : `[${a.sira}]`).join('.').slice(0, 200);
@@ -146,6 +146,9 @@ const proje = nesne<Proje>({ ...varlik, ad: metin(1024), oran: secenek(...ORANLA
   isaretler, videolar: varliklar(video, 1000), altyazilar: varliklar(altyazi, 1000) });
 const dosya = nesne<ResonaDosyasi>({ bicim: secenek('resona-proje'), surum: (x, _b, y) => Array.isArray(x) && x.length === 2 && x.every(n => Number.isSafeInteger(n) && n >= 0) ? [x[0], x[1]] : ret(y, 'sürüm geçersiz'),
   gerekenler: dizi(metin(200), 1000), nesil: tam(0, 1e9), oncekiOzet: nul(metin(64)), yazan: metin(200), yazildi: metin(64), proje });
+
+export const OKUYUCU = { metin, tam, ornek, uzunluk, mantik, secenek, kimlik, renk, db, nul, dizi, varliklar, nesne, fade, oran: secenek(...ORANLAR), zamanCizgisi: proje.alanlar.get('zamanCizgisi') as Oku<Proje['zamanCizgisi']>, zamanKodu: proje.alanlar.get('zamanKodu') as Oku<Proje['zamanKodu']> };
+export const semaOku = <T>(f: Oku<T>, x: unknown): T => f(x, { artiklar: [], artikBayt: 0, nokta: 0 }, null);
 
 export function derinlik(b: Uint8Array): number {
   let d = 0, enCok = 0, dizge = false;

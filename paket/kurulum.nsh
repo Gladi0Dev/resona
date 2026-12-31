@@ -3,6 +3,7 @@
 !include "${NSISDIR}\Include\WinMessages.nsh"
 
 !define RESONA_SINIF "Resona.Proje"
+!define RESONA_PAKET_SINIFI "Resona.Paket"
 !define RESONA_ACIK "Resona hâlâ açık, son kaydı diske yazıyor ya da dosyalarını başka bir program kullanıyor.$\r$\n$\r$\nKayıt yapıyorsan önce durdur. Sonra Resona’yı kapat ve Yeniden Dene’ye bas. Kapalıysa biraz bekleyip yeniden dene.$\r$\n$\r$\nBu pencere hiçbir programı kendiliğinden kapatmaz."
 
 !macro resonaDosyaKilidi DOSYA SONUC
@@ -138,30 +139,40 @@
   ${EndIf}
 !macroend
 
+!macro resonaIliskisi UZANTI SINIF AD
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${UZANTI}" "" "${SINIF}"
+  WriteRegNone SHELL_CONTEXT "Software\Classes\${UZANTI}\OpenWithProgids" "${SINIF}"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${SINIF}" "" "${AD}"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${SINIF}\DefaultIcon" "" "$appExe,0"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${SINIF}\shell" "" "open"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${SINIF}\shell\open" "" "Resona ile aç"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${SINIF}\shell\open\command" "" '"$appExe" "%1"'
+!macroend
+
 !macro customInstall
   Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
   ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $R9
   RMDir "$R9"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\.resona" "" "${RESONA_SINIF}"
-  WriteRegNone SHELL_CONTEXT "Software\Classes\.resona\OpenWithProgids" "${RESONA_SINIF}"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}" "" "Resona projesi"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}\DefaultIcon" "" "$appExe,0"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}\shell" "" "open"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}\shell\open" "" "Resona ile aç"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}\shell\open\command" "" '"$appExe" "%1"'
+  !insertmacro resonaIliskisi ".resona" "${RESONA_SINIF}" "Resona projesi"
+  !insertmacro resonaIliskisi ".resonapaket" "${RESONA_PAKET_SINIFI}" "Resona paketi"
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
+!macroend
+
+!macro resonaUzantiyiSil UZANTI SINIF
+  ReadRegStr $R9 SHELL_CONTEXT "Software\Classes\${UZANTI}" ""
+  ${If} $R9 == "${SINIF}"
+    DeleteRegValue SHELL_CONTEXT "Software\Classes\${UZANTI}" ""
+  ${EndIf}
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\${UZANTI}\OpenWithProgids" "${SINIF}"
+  DeleteRegKey /ifempty SHELL_CONTEXT "Software\Classes\${UZANTI}\OpenWithProgids"
+  DeleteRegKey /ifempty SHELL_CONTEXT "Software\Classes\${UZANTI}"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\${SINIF}"
 !macroend
 
 !macro resonaIliskiyiSil
   ${IfNot} ${isUpdated}
-    ReadRegStr $R9 SHELL_CONTEXT "Software\Classes\.resona" ""
-    ${If} $R9 == "${RESONA_SINIF}"
-      DeleteRegValue SHELL_CONTEXT "Software\Classes\.resona" ""
-    ${EndIf}
-    DeleteRegValue SHELL_CONTEXT "Software\Classes\.resona\OpenWithProgids" "${RESONA_SINIF}"
-    DeleteRegKey /ifempty SHELL_CONTEXT "Software\Classes\.resona\OpenWithProgids"
-    DeleteRegKey /ifempty SHELL_CONTEXT "Software\Classes\.resona"
-    DeleteRegKey SHELL_CONTEXT "Software\Classes\${RESONA_SINIF}"
+    !insertmacro resonaUzantiyiSil ".resona" "${RESONA_SINIF}"
+    !insertmacro resonaUzantiyiSil ".resonapaket" "${RESONA_PAKET_SINIFI}"
   ${EndIf}
 !macroend
 

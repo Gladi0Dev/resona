@@ -608,6 +608,8 @@ export function alimBagla(p: Proje, alim: Kimlik, replik: Kimlik): Islem | null 
     : dolu ? [] : alimKlibi(p, r, y, b, r.giris + ankraj, 'secildi', hedef))]);
 }
 
+export { alanlar, alimKlibi, bosKlip, bosReplik, ekle, fadeSigdir, katla, kayitYeri, kur as islemOlustur, repligeKoy, replikYeri, ustKat, yerEki };
+
 export const ISARET_RENGI = RENKLER[1];
 const EN_COK_ISARET = 100_000, ISARET_ADI = /^İşaret (\d{1,6})$/, ISARET_ARASI_SN = 0.02;
 export const yalnizIsaret = (i: Islem): boolean => !i.kalici?.length && i.ileri.length > 0 && [...i.ileri, ...i.geri].every(d => d.tablo === 'isaretler');

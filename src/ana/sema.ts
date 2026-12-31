@@ -1,3 +1,4 @@
+import type { DonusAyari, GidisAyari } from '../ortak/paket.ts';
 import type { AyirAyari, GuzelAyar, Islem, Karsilastirma, Degisiklik, SesKipi } from '../ortak/sozlesme.ts';
 import { guzelAyarOku } from '../cekirdek/guzellestir.ts';
 import { islemOku } from '../cekirdek/sema.ts';
@@ -30,6 +31,13 @@ export const ayirAyari: Denet<AyirAyari> = (v, y) => {
   if (!o || typeof o !== 'object' || !Array.isArray(l) || !l.length || l.length > 10_000) return ret(y, 'ayar geçersiz');
   return { islenmis: mantik(o.islenmis, `${y}.islenmis`), bit: secenek<24 | 32>(24, 32)(o.bit, `${y}.bit`), izler: l.map(x => kimlik(x, `${y}.izler`)) };
 };
+const paketAyari = (v: unknown, y: string): Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : ret(y, 'ayar geçersiz');
+export const gidisAyari: Denet<GidisAyari> = (v, y) => {
+  const o = paketAyari(v, y), l = o.karakterler;
+  if (!Array.isArray(l) || l.length > 10_000) return ret(y, 'karakterler geçersiz');
+  return { kisi: dizge(200, 1)(o.kisi, `${y}.kisi`), video: mantik(o.video, `${y}.video`), karakterler: l.map(x => kimlik(x, `${y}.karakterler`)) };
+};
+export const donusAyari: Denet<DonusAyari> = (v, y) => { const o = paketAyari(v, y); return { kisi: dizge(200, 1)(o.kisi, `${y}.kisi`), hepsi: mantik(o.hepsi, `${y}.hepsi`) }; };
 export const klipListesi: Denet<string[]> = (v, y) => Array.isArray(v) && v.length > 0 && v.length <= EN_COK_DEGISIKLIK ? v.map(x => kimlik(x, y)) : ret(y, 'klip listesi geçersiz');
 export const guzelAyari: Denet<GuzelAyar> = (v, y) => guzelAyarOku(v) ?? ret(y, 'ayar geçersiz');
 export const karsilastirma: Denet<Karsilastirma> = (v, y) => { const o = v as Record<string, unknown> | null; return o && typeof o === 'object' ? { klipler: klipListesi(o['klipler'], y), taraf: secenek<'once' | 'sonra'>('once', 'sonra')(o['taraf'], y) } : ret(y, 'karşılaştırma geçersiz'); };
