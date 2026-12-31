@@ -294,7 +294,7 @@ export function donusIslemi(p: Proje, ham: Hamli<DonusManifesti>, sesler: Readon
   }
   yazim.kaliciYap(kalici);
   yap(sonra);
-  const klipleri = replikKlipDizini(y), girisi = klipGirisi(y), kalkacak = new Set(sirali.flatMap(l => l.some(konacak) ? (klipleri.get(yerler.get(l[0]!.q.id)!.replik ?? '') ?? []).map(k => k.id) : []));
+  const alimlari = Map.groupBy(y.alimlar, a => a.replik), klipleri = replikKlipDizini(y), girisi = klipGirisi(y), kalkacak = new Set(sirali.flatMap(l => l.some(konacak) ? (klipleri.get(yerler.get(l[0]!.q.id)!.replik ?? '') ?? []).map(k => k.id) : []));
   for (const l of sirali) {
     const x = l.find(konacak), g = yerler.get(l[0]!.q.id)!;
     for (const e of l) if (e !== x) sayi[e.ne === 'sahipsiz' ? 'sahipsiz' : 'tekrar']++;
@@ -303,7 +303,7 @@ export function donusIslemi(p: Proje, ham: Hamli<DonusManifesti>, sesler: Readon
     const hazir = tam.map(k => kisalt(k, sonSiniri(y, r, k.iz, k.bas, kalkacak, girisi))).map(k => ({ ...k, kat: ustKat(y, k.iz, k.bas, k.bas + k.uzunluk, eskiler) }));
     if (!hazir.length) { sayi.tekrar++; continue; }
     if (hazir.some((k, i) => k.uzunluk < tam[i]!.uzunluk)) sayi.kisalan++;
-    yap([...repligeKoy(y, r, a, hazir, 'kaydedildi', null, x.yerlesen ? undefined : klipleri.get(r.id) ?? []), ...(!x.yerlesen && a.sonKlipler ? [{ tablo: 'alimlar' as const, id: a.id, alan: 'sonKlipler', deger: null }] : [])]);
+    yap([...repligeKoy(y, r, a, hazir, 'kaydedildi', null, x.yerlesen ? undefined : klipleri.get(r.id) ?? [], alimlari.get(r.id)), ...(!x.yerlesen && a.sonKlipler ? [{ tablo: 'alimlar' as const, id: a.id, alan: 'sonKlipler', deger: null }] : [])]);
     sayi[x.yerlesen ? 'yerlesen' : 'kullanilan']++;
   }
   return { islem: islemOlustur(p, `${kisi} kayıtlarını ${kalici.length ? 'ekle' : 'yerine koy'}`, ileri, kalici), ...sayi };

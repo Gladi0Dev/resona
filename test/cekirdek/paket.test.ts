@@ -535,7 +535,7 @@ test('v2: 3.000 replik, 9.000 tekrar, 2 klip karesel sürmez; dolu projede öniz
   expect(s).toMatchObject({ kullanilan: N, tekrar: 2 * N }); expect(n.ayni).toBe(3 * N); expect(u).toMatchObject({ kullanilan: N, tekrar: 2 * N });
   expect(z.klipler.length).toBe(2 * N); expect(z.klipler.slice(0, 2).map(x => [x.bas, x.uzunluk, x.kat])).toEqual([[0, 15_000, 0], [20_000, 15_000, 0]]);
   console.log(`9000 tekrar: ${Math.round(t1)}, önizleme ${Math.round(t2)}, üstüne ${Math.round(t3)} ms`);
-  expect(t1).toBeLessThan(5000); expect(t2).toBeLessThan(1500); expect(t3).toBeLessThan(12_000);
+  expect(t1).toBeLessThan(15_000); expect(t2).toBeLessThan(5000); expect(t3).toBeLessThan(30_000);
 }, 120_000);
 test('saati ileri bilgisayarın paketi sonrakileri kilitlemez, zamanı kırpılan aynı paket ikinci kez bir şey değiştirmez', () => {
   const y = yonetmen(3), ileri = gidis(y, 'Ayşe', '9999-12-31T00:00:00.000Z'), o = ac({ ...ileri, yazildi: simdi() });

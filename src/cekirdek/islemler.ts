@@ -212,14 +212,14 @@ export function klipBol(p: Proje, ids: Kimlik[], konum: Ornek): Islem | null {
 }
 
 const beklemezEki = (a: Alim): Record<string, Json> => { const { [BEKLER]: _bekler, ...ekler } = a.ekler ?? {}; return ekler; };
-function beklemez(p: Proje, replikler: ReadonlySet<Kimlik>): Degisiklik[] {
-  return p.alimlar.flatMap(a => { if (a.replik === null || a.ekler?.[BEKLER] === undefined || !replikler.has(a.replik)) return []; return alanlar('alimlar', a, { ekler: beklemezEki(a) }); });
+function beklemez(alimlar: readonly Alim[], replikler: ReadonlySet<Kimlik>): Degisiklik[] {
+  return alimlar.flatMap(a => { if (a.replik === null || a.ekler?.[BEKLER] === undefined || !replikler.has(a.replik)) return []; return alanlar('alimlar', a, { ekler: beklemezEki(a) }); });
 }
 function repligiBosalt(p: Proje, silinen: ReadonlySet<Kimlik>): Degisiklik[] {
   const belge = new Map(p.alimlar.filter(a => a.replik !== null).map(a => [a.belge, a.replik!])), etkilenen = new Set<Kimlik>(), duyulan = new Set<Kimlik>();
   for (const k of p.klipler) { const r = k.kaynak.tur === 'comp' ? k.kaynak.replik : belge.get(k.kaynak.belge); if (r !== undefined) (silinen.has(k.id) ? etkilenen : duyulan).add(r); }
   const bosalan = new Set([...etkilenen].filter(r => !duyulan.has(r)));
-  return [...p.replikler.filter(r => bosalan.has(r.id)).flatMap(r => alanlar('replikler', r, { comp: [], durum: r.durum === 'gereksiz' || r.durum === 'yeniden' ? r.durum : 'bos' })), ...beklemez(p, bosalan)];
+  return [...p.replikler.filter(r => bosalan.has(r.id)).flatMap(r => alanlar('replikler', r, { comp: [], durum: r.durum === 'gereksiz' || r.durum === 'yeniden' ? r.durum : 'bos' })), ...beklemez(p.alimlar, bosalan)];
 }
 export function klipSil(p: Proje, ids: Kimlik[]): Islem | null {
   const l = secili(p, ids);
@@ -522,10 +522,10 @@ export function kayitIzi(p: Proje, replik: Kimlik | null, iz?: Kimlik | null): {
   return { yeni: true, iz: bosIz(yeniKimlik(), r ? k?.ad ?? BELIRSIZ : bosIzAdi(p.izler, 'Ses', 1), k?.renk ?? renkci(p)(), 'diyalog', p.master.id, r?.karakter ?? null) };
 }
 
-function klipleriSakla(p: Proje, l: readonly Klip[]): Degisiklik[] {
+function klipleriSakla(alimlar: readonly Alim[], l: readonly Klip[]): Degisiklik[] {
   const belge = new Map<Kimlik, Klip[]>();
   for (const k of l) if (k.kaynak.tur === 'belge') { const b = belge.get(k.kaynak.belge); if (b) b.push(k); else belge.set(k.kaynak.belge, [k]); }
-  return belge.size ? p.alimlar.filter(a => belge.has(a.belge)).flatMap(a => alanlar('alimlar', a, { sonKlipler: belge.get(a.belge)! })) : [];
+  return belge.size ? alimlar.filter(a => belge.has(a.belge)).flatMap(a => alanlar('alimlar', a, { sonKlipler: belge.get(a.belge)! })) : [];
 }
 export function klipGirisi(p: Proje): (k: Klip) => Ornek {
   const sahip = new Map(p.alimlar.map(a => [a.belge, a.replik])), giris = new Map(p.replikler.map(x => [x.id, x.giris]));
@@ -544,10 +544,10 @@ const kisalt = (k: Klip, son: Ornek): Klip => {
   const uzunluk = son - k.bas, girisFade = fadeSigdir(k.girisFade, uzunluk);
   return { ...k, uzunluk, girisFade, cikisFade: fadeSigdir(k.cikisFade, uzunluk - (girisFade?.uzunluk ?? 0)) };
 };
-function repligeKoy(p: Proje, r: Replik, a: Alim, yeniler: Klip[], durum: Replik['durum'], yeniIz: Iz | null, eski: Klip[] = [...replikKlipleri(p, r.id), ...belgeKlipleri(p, a.belge).filter(ayriKlip)]): Degisiklik[] {
+function repligeKoy(p: Proje, r: Replik, a: Alim, yeniler: Klip[], durum: Replik['durum'], yeniIz: Iz | null, eski: Klip[] = [...replikKlipleri(p, r.id), ...belgeKlipleri(p, a.belge).filter(ayriKlip)], alimlar: readonly Alim[] = p.alimlar): Degisiklik[] {
   const bas = Math.min(...yeniler.map(k => k.bas)), son = Math.max(...yeniler.map(k => k.bas + k.uzunluk));
-  return [...klipleriSakla(p, eski.filter(k => k.kaynak.tur !== 'belge' || k.kaynak.belge !== a.belge)), ...sil('klipler', eski, new Set(eski.map(k => k.id))), ...(yeniIz ? [ekle('izler', yeniIz)] : []), ...yeniler.map(k => ekle('klipler', k)),
-    ...alanlar('replikler', r, { durum, comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }], ...(metinsizMi(r) ? { cikis: Math.max(r.giris + 1, son) } : {}) }), ...beklemez(p, new Set([r.id]))];
+  return [...klipleriSakla(alimlar, eski.filter(k => k.kaynak.tur !== 'belge' || k.kaynak.belge !== a.belge)), ...sil('klipler', eski, new Set(eski.map(k => k.id))), ...(yeniIz ? [ekle('izler', yeniIz)] : []), ...yeniler.map(k => ekle('klipler', k)),
+    ...alanlar('replikler', r, { durum, comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }], ...(metinsizMi(r) ? { cikis: Math.max(r.giris + 1, son) } : {}) }), ...beklemez(alimlar, new Set([r.id]))];
 }
 function alimKlibi(p: Proje, r: Replik, a: Alim, b: SesBelgesi, konum: Ornek, durum: Replik['durum'], hedef: { iz: Iz; yeni: boolean }): Degisiklik[] {
   const yer = alimYeri(p, a, b, konum);
@@ -635,7 +635,7 @@ export function alimBagla(p: Proje, alim: Kimlik, replik: Kimlik): Islem | null 
   const y: Alim = { ...a, replik: r.id, replikSurum: r.surum, ankraj, ...yerEki(a, r.giris, hedef.iz.id) }, bagla = alanlar('alimlar', a, { replik: y.replik, replikSurum: y.replikSurum, ankraj, ekler: y.ekler! });
   const bas = Math.min(...kendi.map(k => k.bas)), son = Math.max(...kendi.map(k => k.bas + k.uzunluk));
   return kur(p, `Tekrarı ${metinsizMi(r) ? replikAdi(p, r) : `replik ${r.no}`} için kullan`, [...bagla, ...(kendi.length
-    ? dolu ? [...klipleriSakla(p, kendi), ...sil('klipler', p.klipler, new Set(kendi.map(k => k.id)))] : [...kendi.flatMap(k => klipEki(k, AYRI, undefined)), ...alanlar('replikler', r, { durum: 'secildi', comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }] })]
+    ? dolu ? [...klipleriSakla(p.alimlar, kendi), ...sil('klipler', p.klipler, new Set(kendi.map(k => k.id)))] : [...kendi.flatMap(k => klipEki(k, AYRI, undefined)), ...alanlar('replikler', r, { durum: 'secildi', comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }] })]
     : dolu ? [] : alimKlibi(p, r, y, b, r.giris + ankraj, 'secildi', hedef))]);
 }
 
