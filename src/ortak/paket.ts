@@ -29,4 +29,4 @@ export interface PaketOnizleme {
   gidis?: { replik: number; onun: number; karakterler: string[]; video: boolean; yeni: number; degisen: number; yeniden: number; kalkan: number };
   donus?: { kayit: number; ayni: number; kullanilacak: number; tekrara: number; eskiMetin: number; sahipsiz: number; yeniReplik: number; yenidenKonacak?: number };
 }
-export interface PaketSonucu { ileti: string; notlar: string[] }
+export interface PaketSonucu { ileti: string; notlar: string[]; bozuk?: number }
