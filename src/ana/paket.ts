@@ -96,7 +96,7 @@ export function gidisYazisi(o: Oturum, a: GidisAyari): PaketYazisi {
   const video = v && m && kaynak ? { yol: paketVideoAdi(m.ad, /\.mov$/i.test(kaynak) ? 'mov' : 'mp4'), boy: m.boy, sha256: '', ad: m.ad, bas: v.bas, ilkKare: v.ilkKare } : null;
   return { notlar, manifest: gidisManifesti(p, a, randomUUID(), new Date().toISOString(), video), dosyalar: video && kaynak && m ? [{ yol: video.yol, kaynak, boy: m.boy, beklenen: m.sha256, koy: (sha256, boy) => { video.sha256 = sha256; video.boy = boy; } }] : [] };
 }
-export function donusYazisi(o: Oturum, a: DonusAyari): PaketYazisi {
+export function donusYazisi(o: Oturum, a: DonusAyari & { yalniz?: ReadonlySet<Kimlik> }): PaketYazisi {
   if (!a.kisi.trim()) throw new KullaniciHatasi('kisi', 'Kendi adını yaz.');
   let h: ReturnType<typeof donusHazirla>;
   try { h = donusHazirla(o.proje, a, randomUUID(), new Date().toISOString(), m => o.depo.yolCoz(m) !== null); } catch (e) { throw e instanceof PaketHatasi ? new KullaniciHatasi('bagYok', e.message) : e; }
@@ -211,10 +211,14 @@ async function araKlasorde<T>(o: Oturum, f: (klasor: string) => Promise<T>): Pro
   await fs.promises.mkdir(klasor);
   try { return await f(klasor); } finally { await araSil(klasor); }
 }
-export const paketiIsle = (o: Oturum, p: AcikPaket): Promise<PaketSonucu> => o.eklerken(iptal => p.manifest.tur === 'gidis' ? gidisiIsle(o, p, p.manifest, iptal) : donusuIsle(o, p, p.manifest, iptal));
+export interface CanliAyari { canli: true; iptal: AbortSignal; uygunMu(): boolean }
+export const paketiIsle = (o: Oturum, p: AcikPaket, s?: CanliAyari): Promise<PaketSonucu> => o.eklerken(iptal => p.manifest.tur === 'gidis' ? gidisiIsle(o, p, p.manifest, iptal, s) : donusuIsle(o, p, p.manifest, iptal, s), s?.iptal);
+const uygunOl = (s: CanliAyari | undefined, iptal: AbortSignal): void => { if (!s) return; vazgec(iptal); if (!s.uygunMu()) throw new KullaniciHatasi('bekle', 'Şimdi eklenemiyor, bekliyor.'); };
 
-async function gidisiIsle(o: Oturum, pk: AcikPaket, m: GidisManifesti, iptal: AbortSignal): Promise<PaketSonucu> {
+async function gidisiIsle(o: Oturum, pk: AcikPaket, m: PaketManifesti & { tur: 'gidis' }, iptal: AbortSignal, canli?: CanliAyari): Promise<PaketSonucu> {
   o.yazilabilir(); o.klasorDenetle('video');
+  if (canli && (paketBagi(o.proje)?.proje !== m.proje.id || o.proje.oran !== m.proje.oran)) throw new KullaniciHatasi('baskaProje', 'Bu paket açık projeye ait değil.');
+  if (canli && dahaYenisiAcilmis(o.proje, m)) return { ileti: 'Bu paketteki her şey zaten projede.', notlar: [] };
   const notlar: string[] = [], yeniMi = !o.proje.replikler.length, { video: mv } = m;
   let video: VideoHazirligi | null = null;
   if (mv && !videoAyni(o.proje, mv)) await araKlasorde(o, async ara => {
@@ -237,8 +241,9 @@ async function gidisiIsle(o: Oturum, pk: AcikPaket, m: GidisManifesti, iptal: Ab
     if (h && !v) { await h.birak(); notlar.push('Video projeye eklenemedi.'); }
     if (s.islem || v) {
       const soyle = v && h ? h.soyle(once) : null;
-      if (!yeniMi) o.otoNokta('Paketi açmadan önce');
-      await o.islemUygula(islemKur(once, s.islem?.ad ?? 'Paketle güncelle', [...s.islem?.ileri ?? [], ...v?.ileri ?? []]));
+      if (!yeniMi && !canli) o.otoNokta('Paketi açmadan önce');
+      uygunOl(canli, iptal);
+      await o.islemUygula(islemKur(once, s.islem?.ad ?? 'Paketle güncelle', [...s.islem?.ileri ?? [], ...v?.ileri ?? []]), canli !== undefined);
       soyle?.();
     }
   } catch (e) { if (o.proje === once) await h?.birak(); throw e; }
@@ -248,7 +253,7 @@ async function gidisiIsle(o: Oturum, pk: AcikPaket, m: GidisManifesti, iptal: Ab
   return { ileti: l.length ? `Proje güncellendi: ${l.join(', ')}. Kayıtların olduğu gibi duruyor.` : 'Bu paketteki her şey zaten projede.', notlar };
 }
 
-async function donusuIsle(o: Oturum, pk: AcikPaket, m: DonusManifesti, iptal: AbortSignal): Promise<PaketSonucu> {
+async function donusuIsle(o: Oturum, pk: AcikPaket, m: DonusManifesti, iptal: AbortSignal, canli?: CanliAyari): Promise<PaketSonucu> {
   o.yazilabilir(); o.klasorDenetle('kayit');
   if (o.proje.id !== m.proje.id || o.proje.oran !== m.proje.oran) throw new KullaniciHatasi('baskaProje', 'Bu paket açık projeye ait değil.');
   const hepsi = donusPlani(o.proje, m), plan = hepsi.filter(x => x.ne !== 'ayni'), yerlesecek = hepsi.some(x => x.yerlesen);
@@ -274,8 +279,9 @@ async function donusuIsle(o: Oturum, pk: AcikPaket, m: DonusManifesti, iptal: Ab
       const s = donusIslemi(o.proje, m, sesler);
       if (!s.islem) throw new KullaniciHatasi('eklenemedi', 'Paketteki kayıtlar projeye eklenemedi. Hiçbir şey değişmedi.');
       const giren = new Set(s.islem.kalici?.filter(d => d.tablo === 'medya').map(d => d.id));
-      o.otoNokta('Paketi açmadan önce');
-      await o.islemUygula(s.islem);
+      if (!canli) o.otoNokta('Paketi açmadan önce');
+      uygunOl(canli, iptal);
+      await o.islemUygula(s.islem, canli !== undefined);
       await geriAl(hazir.filter(x => !giren.has(x.medya)).map(x => x.hedef));
       konan.length = 0;
       const kisi = m.kisi.trim() || 'Oyuncu', toplam = s.kullanilan + s.tekrar + s.sahipsiz;
@@ -283,10 +289,10 @@ async function donusuIsle(o: Oturum, pk: AcikPaket, m: DonusManifesti, iptal: Ab
       if (s.eskiMetin) notlar.push(`${adet(s.eskiMetin, 'kayıt')} repliğin eski metniyle yapılmış.`);
       if (s.sahipsiz) notlar.push(`${adet(s.sahipsiz, 'kaydın')} repliği projede yok. Kayıtlar duruyor, istediğin repliğe bağlayabilirsin.`);
       if (s.kisalan) notlar.push(`${adet(s.kisalan, 'kayıt')} aynı izdeki sonraki kaydı örtmesin diye erken bitirildi. Kaydın tamamı duruyor; klibin sonunu çekince açılır.`);
-      if (!toplam) return { ileti: `${kisi}: ${adet(s.yerlesen, 'kayıt')} çizelgeye kondu.`, notlar };
+      if (!toplam) return { ileti: `${kisi}: ${adet(s.yerlesen, 'kayıt')} çizelgeye kondu.`, notlar, bozuk };
       const zaten = s.ayni - s.yerlesen, ileti = [`${kisi}: ${adet(toplam, 'kayıt')} eklendi.`, s.kullanilan && `${s.kullanilan === toplam && toplam > 1 ? 'Hepsi' : s.kullanilan} çizelgede.`, s.tekrar && `${s.tekrar} tanesi Tekrarlar’da.`,
         s.yeniReplik && `${adet(s.yeniReplik, 'metinsiz kayıt')} ${kisi} adıyla eklendi.`, s.yerlesen && `${adet(s.yerlesen, 'kayıt')} zaten projedeydi, çizelgeye kondu.`, zaten > 0 && `${adet(zaten, 'kayıt')} zaten projedeydi.`];
-      return { ileti: ileti.filter(Boolean).join(' '), notlar };
+      return { ileti: ileti.filter(Boolean).join(' '), notlar, bozuk };
     } catch (e) { const giren = new Set(o.proje.medya.map(x => x.id)); await geriAl(konan.filter(y => !giren.has(path.basename(y, '.wav')))); throw e; }
   });
 }

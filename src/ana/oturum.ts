@@ -121,11 +121,13 @@ export class Oturum {
   }
 
   get ekleniyor(): boolean { return this.eklenen > 0; }
+  get eklemeSayisi(): number { return this.eklenen; }
   private izle<T>(p: Promise<T>): Promise<T> { this.isler.add(p); const b = (): void => { this.isler.delete(p); }; p.then(b, b); return p; }
   ekle(yol: string, tur: 'video' | 'ses' | 'srt' | null, yeniIz = false): Promise<void> { return this.eklerken(() => this.ekle_(yol, tur, yeniIz)); }
-  eklerken<T>(f: (iptal: AbortSignal) => Promise<T>): Promise<T> {
+  private birlesik(iptal?: AbortSignal): AbortSignal { return iptal ? AbortSignal.any([this.iptal.signal, iptal]) : this.iptal.signal; }
+  eklerken<T>(f: (iptal: AbortSignal) => Promise<T>, iptal?: AbortSignal): Promise<T> {
     this.eklenen++;
-    return this.izle(f(this.iptal.signal).catch((e: unknown) => { throw (e as NodeJS.ErrnoException)?.code === 'ENOSPC' ? new KullaniciHatasi('yerYok', 'Diskte yer kalmadı, dosya eklenemedi. Yer açıp yeniden dene.') : e; }).finally(() => { this.eklenen--; }));
+    return this.izle(f(this.birlesik(iptal)).catch((e: unknown) => { throw (e as NodeJS.ErrnoException)?.code === 'ENOSPC' ? new KullaniciHatasi('yerYok', 'Diskte yer kalmadı, dosya eklenemedi. Yer açıp yeniden dene.') : e; }).finally(() => { this.eklenen--; }));
   }
 
   private async ekle_(yol: string, tur: 'video' | 'ses' | 'srt' | null, yeniIz: boolean): Promise<void> {
@@ -176,20 +178,21 @@ export class Oturum {
     await this.islemUygula(i);
     soyle();
   }
-  async videoHazirla(yol: string, m: Mp4, hazir: { ad: string; boy: number; sha256: string; bas: number; ilkKare: number } | null = null): Promise<VideoHazirligi> {
+  async videoHazirla(yol: string, m: Mp4, hazir: { ad: string; boy: number; sha256: string; bas: number; ilkKare: number; id?: Kimlik } | null = null, iptal?: AbortSignal): Promise<VideoHazirligi> {
+    const dur = this.birlesik(iptal);
     this.klasorDenetle('video'); this.klasorDenetle('islenmis');
     const v = m.izler.find(i => i.tur === 'video' && VIDEO_KOD.has(i.kod)) ?? m.izler.find(i => i.tur === 'video' && i.kareSayisi > 1)!, iz = m.izler.find(i => i.tur === 'ses' && i.paketler.length);
     if (!VIDEO_KOD.has(v.kod)) throw new KullaniciHatasi('goruntuTuru', `Bu videonun görüntü türü (${v.kod.trim()}) açılamıyor. H.264 MP4 olarak dışa aktarıp ekle.`);
-    const id = randomUUID(), goreli = `medya/video/${id}.${/\.mov$/i.test(yol) ? 'mov' : 'mp4'}`, hedef = path.join(this.klasor, goreli);
+    const id = hazir?.id ?? randomUUID(), goreli = `medya/video/${id}.${/\.mov$/i.test(yol) ? 'mov' : 'mp4'}`, hedef = path.join(this.klasor, goreli);
     const boy = (await fs.promises.stat(yol)).size;
     await this.yerDenetle((hazir ? 0 : boy) + (iz ? sesBoyu(sunumSn(iz), iz.kanal, this.proje.oran) : 0));
-    const k = hazir ?? await kopyala(yol, hedef, this.iptal.signal);
+    const k = hazir ?? await kopyala(yol, hedef, dur), geriVer = (): Promise<void> => hazir && iptal ? fs.promises.chmod(hedef, 0o666).then(() => fs.promises.rename(hedef, yol)) : this.sil(hedef);
     if (hazir) await fs.promises.rename(yol, hedef);
     await muhurle(hedef);
     const sureSn = sunumSn(v);
     const medya: Medya = { id, ad: hazir?.ad ?? tabanAd(yol), konum: { tur: 'proje', yol: goreli }, boy: k.boy, sha256: k.sha256, tur: 'video', video: { en: v.en, boy: v.boy, hiz: v.hiz, kareSayisi: v.kareSayisi } };
     let ses: { m: Medya; bas: number } | null = null, sesHatasi: string | null = null;
-    try { ses = await this.sesiCoz(hedef, id, medya.ad, !m.yarim); } catch (e) { if (this.iptal.signal.aborted) { await this.sil(hedef); throw e; } sesHatasi = e instanceof KullaniciHatasi ? e.message : (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Diskte yer kalmadı.' : 'Videonun sesi alınamadı.'; if (!(e instanceof KullaniciHatasi)) console.error(e); }
+    try { ses = await this.sesiCoz(hedef, id, medya.ad, !m.yarim, dur); if (dur.aborted) throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); } catch (e) { if (dur.aborted) { const acilan = ses as { m: Medya } | null; if (acilan?.m.konum.tur === 'proje') await this.sil(path.join(this.klasor, acilan.m.konum.yol)); await geriVer(); throw e; } sesHatasi = e instanceof KullaniciHatasi ? e.message : (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Diskte yer kalmadı.' : 'Videonun sesi alınamadı.'; if (!(e instanceof KullaniciHatasi)) console.error(e); }
     this.yazilabilir();
     const { oran } = this.proje, kayma = hazir ? hazir.bas - (v.hiz ? Math.round(hazir.ilkKare * v.hiz.payda / v.hiz.pay * oran) : 0) : 0;
     const kurulum = (p: Proje): Islem | null => {
@@ -204,7 +207,7 @@ export class Oturum {
       return is ? islemKur(p, 'Video ekle', [...temel.ileri, ...is.ileri.map(d => kes && d.tablo === 'klipler' && d.deger ? { ...d, deger: { ...d.deger as Klip, icerikBas: kes, uzunluk: Math.max(1, (d.deger as Klip).uzunluk - kes) } } : d)]) : temel;
     };
     const kur = (p: Proje): Islem | null => { try { const i = kurulum(p); if (i) islemOku(i); return i; } catch (e) { if (e instanceof SemaHatasi || e instanceof IslemHatasi) return null; throw e; } };
-    return { kur, birak: async () => { await this.sil(hedef); if (ses?.m.konum.tur === 'proje') await this.sil(path.join(this.klasor, ses.m.konum.yol)); }, soyle: once => { const eskiVar = once.videolar.some(x => x.goster); return () => this.videoyuSoyle(m, v, iz, medya.ad, eskiVar, !!ses, sesHatasi); } };
+    return { kur, birak: async () => { await geriVer(); if (ses?.m.konum.tur === 'proje') await this.sil(path.join(this.klasor, ses.m.konum.yol)); }, soyle: once => { const eskiVar = once.videolar.some(x => x.goster); return () => this.videoyuSoyle(m, v, iz, medya.ad, eskiVar, !!ses, sesHatasi); } };
   }
   private videoyuSoyle(m: Mp4, v: Mp4['izler'][number], iz: Mp4['izler'][number] | undefined, ad: string, eskiVar: boolean, ses: boolean, sesHatasi: string | null): void {
     if (eskiVar) this.uyar('bilgi', 'Yeni video öncekinin yerine geçti. Geri al ile eskisine dönersin.');
@@ -227,8 +230,8 @@ export class Oturum {
     const n = m.izler.filter(i => i.tur === 'ses' && i.paketler.length).length;
     if (n > 1) this.uyar('uyari', `“${ad}” içinde ${n} ses izi var, yalnız ilki alındı. Başkası gerekirse onu WAV yapıp ekle.`);
   }
-  private async sesiCoz(kaynak: string, kaynakId: Kimlik, ad: string, soyle = true): Promise<{ m: Medya; bas: number } | null> {
-    const id = randomUUID(), goreli = `medya/islenmis/${id}.wav`, s = await sesiAc(kaynak, path.join(this.klasor, goreli), this.proje.oran, this.a.mainKlasor, this.iptal.signal);
+  private async sesiCoz(kaynak: string, kaynakId: Kimlik, ad: string, soyle = true, iptal: AbortSignal = this.iptal.signal): Promise<{ m: Medya; bas: number } | null> {
+    const id = randomUUID(), goreli = `medya/islenmis/${id}.wav`, s = await sesiAc(kaynak, path.join(this.klasor, goreli), this.proje.oran, this.a.mainKlasor, iptal);
     if (s?.eksik && soyle) this.uyar('uyari', `“${ad}” yarım kalmış görünüyor: ${s.eksik}`);
     const bas = s ? Math.max(0, Math.round(s.basSn * this.proje.oran)) : 0;
     return s && { bas, m: { id, ad, konum: { tur: 'proje', yol: goreli }, boy: s.boy, sha256: s.sha256, tur: 'acilmis', ses: { oran: this.proje.oran, kanal: s.kanal, ornekSayisi: s.kare, depo: 'f32' }, uretim: { islem: 'sesAc', kaynaklar: [kaynakId], param: bas ? { bas } : {} } } };
