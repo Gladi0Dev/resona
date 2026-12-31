@@ -5,7 +5,7 @@ import { karedenOrnek, kareyeCevir } from '../../src/cekirdek/zamanKodu.ts';
 import type { Medya, Proje } from '../../src/ortak/proje.ts';
 import { anlikKonum, Esleyici, hamKonum, kareOrtasi, videoSaniyesi } from '../../src/arayuz/mantik/esleme.ts';
 import { cetvelAdimi, enSeyrek, EN_SIK, goster, kaydir, ornekte, pikselde, sigdir, yakinlastir } from '../../src/arayuz/mantik/gorunum.ts';
-import { aktarUzunlugu, alimlari, altyazisi, eksikler, eksikReplikler, hedefBul, ilerleme, imlectenHedef, replikAdi, replikYaz, sesPayi, suzulen, yerineSec, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
+import { aktarUzunlugu, alimlari, altyazisi, eksikler, eksikReplikler, gezilen, hedefBul, ilerleme, imlectenHedef, replikAdi, replikYaz, sesPayi, suzulen, yerineSec, videoKaymasi, klipAlimi, komsu, kullanilan, projeUzunlugu, siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
 import { kontrast, turet } from '../../src/arayuz/mantik/renk.ts';
 import { bolmeEngeli, cizimSirasi, KENARDAN_KESILMEZ, klipBul, secimTikla, tasimaFarki, yapis } from '../../src/arayuz/mantik/secim.ts';
 import { IZ_BOY, izSirasi, izYerleri, paylastir } from '../../src/arayuz/mantik/yerlesim.ts';
@@ -223,6 +223,11 @@ describe('kayıt hedefi', () => {
 
 describe('replikler', () => {
   const p0 = ornekProje(), r = sirali(p0);
+  it('gezinirken okunması gerekmeyen replikler atlanır, seçili olanınki listede kalır', () => {
+    const p = ornekProje(), l = sirali(p).map((r, i) => i === 1 ? { ...r, durum: 'gereksiz' as const } : r), [a, b, c] = l as [typeof l[0], typeof l[0], typeof l[0]], git = (s: string, yon: 1 | -1) => komsu(gezilen(l, null, s), s, yon)?.no ?? null;
+    expect([git(a.id, 1), git(c.id, -1), git(b.id, 1), git(b.id, -1), git(c.id, 1)]).toEqual([3, 1, 3, 1, null]); expect(gezilen(l, b.karakter, a.id)).toEqual([]); expect(gezilen(l, a.karakter, null).map(r => r.no)).toEqual([1, 3]);
+    expect(komsu(gezilen(l.map(r => ({ ...r, durum: 'gereksiz' as const })), null, a.id), a.id, 1)).toBeNull();
+  });
   it('ilerleme ve sıradaki eksik', () => {
     const p = alim(p0, r[1]!.id, 3 * S), l = sirali(p);
     expect(ilerleme(l)).toEqual({ tamam: 1, toplam: 3 });

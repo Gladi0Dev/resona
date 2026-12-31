@@ -44,6 +44,9 @@ const PAKETLER: Record<string, Senaryo> = {
   donus: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, kullanilacak: 9, tekrara: 2, ayni: 1 } },
   donusUyarili: { tur: 'donus', hedef: 'baska', hedefAdi: 'Tuz Rotası, bölüm 2', donus: { ...DONUS, kayit: 27, kullanilacak: 15, tekrara: 4, ayni: 5, eskiMetin: 2, sahipsiz: 3, yeniReplik: 1 } },
   donusAyni: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, ayni: 12 } },
+  donusYerinde: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, ayni: 12, yenidenKonacak: 12 } },
+  donusKarisik: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, kullanilacak: 4, ayni: 8, yenidenKonacak: 3 } },
+  kopya: { kopya: true, gidis: GIDIS },
   engel: { tur: 'donus', hedef: 'yok', engel: 'Bu kayıtların projesi bu bilgisayarda bulunamadı. Paketi projeyi hazırlayan kişi açmalı.' },
   uzun: { projeAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü', kisi: 'Şükriye Hanımefendi’nin Büyük Oğlu Çağrı', dosyaAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü - Şükriye için.resonapaket', gidis: { ...GIDIS, replik: 1240, onun: 312, karakterler: ['Nehir', 'Rıza Kaptan', 'Sarp', 'Telsiz', 'Mualla', 'Liman Görevlisi', 'Kalabalık'] } },
 };
@@ -185,7 +188,7 @@ export function sahteKopru(): KopruApi {
       if (paketler.hata) return hata('paket', paketler.hata);
       acikPaketler.delete(kimlik); paketler.alinan.push(ad);
       if (PAKETLER[ad]?.hedef === undefined) oyuncuProjesi('Eren');
-      return { tamam: true, deger: { ileti: PAKETLER[ad]?.tur === 'donus' ? '9 kayıt yerine kondu.' : 'Proje hazır. Repliklerini kaydetmeye başlayabilirsin.', notlar: paketler.notlar } };
+      return { tamam: true, deger: { ileti: PAKETLER[ad]?.tur === 'donus' ? `${PAKETLER[ad].donus?.yenidenKonacak ?? 9} kayıt yerine kondu.` : 'Proje hazır. Repliklerini kaydetmeye başlayabilirsin.', notlar: paketler.notlar } };
     },
     paketBirak: async kimlik => { const ad = acikPaketler.get(kimlik); if (ad) paketler.birakilan.push(ad); acikPaketler.delete(kimlik); return tamam; },
     izleriAyir: async a => yazar({ klasorAdi: `${proje?.ad} - izler`, toplam: a.izler.length }), aktarVazgec: async () => { aktarDur = true; return tamam; },

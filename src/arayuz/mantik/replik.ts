@@ -54,6 +54,7 @@ export function replikAdi(p: Proje, r: Replik): string {
   return k ? `${r.no} · ${k.ad}` : String(r.no);
 }
 export const suzulen = (l: Replik[], karakter: Kimlik | null): Replik[] => karakter ? l.filter(r => r.karakter === karakter) : l;
+export const gezilen = (l: Replik[], karakter: Kimlik | null, secili: Kimlik | null): Replik[] => suzulen(l, karakter).filter(r => sayilir(r) || r.id === secili);
 export function yerineSec(eski: Replik[], secili: Kimlik, kalan: Replik[]): Replik | null {
   const i = eski.findIndex(r => r.id === secili), var_ = new Set(kalan.map(r => r.id));
   return eski.slice(i + 1).find(r => var_.has(r.id)) ?? eski.slice(0, Math.max(0, i)).findLast(r => var_.has(r.id)) ?? null;

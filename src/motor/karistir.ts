@@ -57,7 +57,7 @@ export function izBilgisi(g: MiksGoruntusu, i: number): IzBilgisi | null {
   for (const { k, kaynak } of iz.klipler) {
     const s = g.kaynaklar[kaynak]!, son = k.bas + k.uzunluk, a = adalar.at(-1);
     if (a && k.bas <= a[1]) a[1] = Math.max(a[1], son); else adalar.push([k.bas, son]);
-    imza += `|${s.yol}|${s.oran}|${s.kanal}|${s.kare}|${k.bas}|${k.uzunluk}|${k.kaynakBas}|${k.kazanc}|${k.girisFade}|${k.cikisFade}|${k.kat}`;
+    imza += `|${s.yol}|${s.oran}|${s.kanal}|${s.kare}|${k.bas}|${k.uzunluk}|${k.kaynakBas}|${k.kazanc}|${k.girisFade}|${k.cikisFade}|${k.girisCapraz === true}|${k.cikisCapraz === true}|${k.kat}`;
   }
   return { tekKanal: iz.tekKanal, adalar, imza };
 }
@@ -169,16 +169,16 @@ function klipEkle(c: HazirKlip, konum: number, kare: number, oku: KaynakOku, bin
       veri = gecici;
     }
   }
-  const { girisFade: gf, cikisFade: cf, uzunluk } = k, kazanc = k.kazanc * mono;
+  const { girisFade: gf, cikisFade: cf, girisCapraz, cikisCapraz, uzunluk } = k, kazanc = k.kazanc * mono;
   for (let i = 0; i < n; i++) {
     const t = ici + i;
-    let f = 1;
-    if (t < gf) f = 0.5 - 0.5 * Math.cos(Math.PI * (t + 0.5) / gf);
+    let f = 1, orter = 1;
+    if (t < gf) { f = 0.5 - 0.5 * Math.cos(Math.PI * (t + 0.5) / gf); if (girisCapraz) orter = f; }
     const u = uzunluk - t;
-    if (u <= cf) f *= 0.5 - 0.5 * Math.cos(Math.PI * (u - 0.5) / cf);
+    if (u <= cf) { const e = 0.5 - 0.5 * Math.cos(Math.PI * (u - 0.5) / cf); f *= e; if (cikisCapraz) orter *= e; }
     const y = yer + i;
     let w = f * kazanc;
-    if (binme) { w *= kalan[y]!; kalan[y]! *= 1 - f; }
+    if (binme) { w *= kalan[y]!; kalan[y]! *= 1 - orter; }
     if (!veri) continue;
     if (kanal === 1) { const x = veri[i]! * w; izL[y]! += x; izR[y]! += x; }
     else if (kanal === 2) { izL[y]! += veri[2 * i]! * w; izR[y]! += veri[2 * i + 1]! * w; }

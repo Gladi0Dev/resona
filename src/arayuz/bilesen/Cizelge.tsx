@@ -342,8 +342,8 @@ export function Cizelge({ baslikEn }: { baslikEn: { enAz: number; enCok: number;
       {!tasiniyor && !suruyor && videoKaymasi(p).map(({ klip: k, fark }) => {
         const i = p.izler.findIndex(z => z.id === k.iz), a = pikselde(g, k.bas), b = pikselde(g, k.bas + k.uzunluk);
         if (i < 0 || b < 40 || a > en - 40) return null;
-        const y = tavan + yer.ust[i]! + yer.boy[i]! - dikey - 34;
-        return y < tavan ? null : <button key={k.id} className="kayma" style={degisken({ '--x': `${Math.round(kis(a, 0, Math.max(0, en - 260))) + 6}px`, '--y': `${y}px` })} title="Sesi videonun kendi yerine geri koyar" onPointerDown={e => e.stopPropagation()} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış<b>Yerine koy</b></button>;
+        const alcak = yer.boy[i]! < 74, y = tavan + yer.ust[i]! + yer.boy[i]! - dikey - (alcak ? 21 : 34);
+        return y < tavan ? null : <button key={k.id} className={alcak ? 'kayma alcak' : 'kayma'} style={degisken({ '--x': `${Math.round(kis(a, 0, Math.max(0, en - 260))) + 6}px`, '--y': `${y}px` })} title="Sesi videonun kendi yerine geri koyar" onPointerDown={e => e.stopPropagation()} onClick={() => void islemUygula(klipTasi(p, [k.id], -fark))}>Videodan {sayiYaz(Math.abs(fark) / p.oran, Math.abs(fark) < p.oran / 10 ? 3 : 1)} sn kaymış<b>Yerine koy</b></button>;
       })}
       {!tasiniyor && p.klipler.map(k => {
         const r = rozetler.get(k.id), alt = koseler.get(k.id), y = r || alt ? klipYeri(k) : null;

@@ -4,7 +4,7 @@ import { alimBagla, alimKonumu, alimSec, metinsizMi, sahipsizAlimlar } from '../
 import { alimDinle, duzenlemeAc, ekranKoy, islemUygula, kayitDugmesi, kayitta, proje, projesi, replikSec, useArayuz } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { panelRepligi } from '../mantik/dongu.ts';
-import { alimlari, hedefBul, karakteri, kullanilan, repligiCalan, replikAdi } from '../mantik/replik.ts';
+import { alimlari, hedefBul, karakteri, kullanilan, repligiCalan, replikAdi, sayilir } from '../mantik/replik.ts';
 import { turet } from '../mantik/renk.ts';
 import { kisaZaman, saatYaz, sayiYaz, tarihYaz } from '../mantik/yazim.ts';
 import { belgeBoyu } from './tepeler.ts';
@@ -70,7 +70,7 @@ export function AlimPaneli() {
   return <Panel ad="alimlar" sayi={l.length} ozet={`${metinsizMi(r) ? ad : `replik ${r.no}`}, ${l.length} tekrar`} sinif="alimP">
     <div className="alimBas"><div><span className="renkK" style={degisken({ '--renk': renk })} /><b className="kirp" title={`${ad} · ${sure}`}>{son && 'Son kayıt: '}{ad}</b><span className="k s2">{sure}</span></div>
       {l.length > 0 && <button className="dg" disabled={kapali} title={`${ad}: aynı yerden bir daha kaydeder. Eski tekrarlar silinmez. İz: ${hedefBul(p, r.id, kayitIz).izAdi}`} onClick={() => void kayitDugmesi({ replik: r.id })}><Simge ad="yeniden" /><span>Yeniden<span className="uzunY"> kaydet</span></span></button>}</div>
-    <div className="liste">{l.length === 0 ? <p className="not buyuk">{kapali ? 'Kaydedince tekrarı burada görünür.' : 'Bu replik daha kaydedilmedi. Alttaki kırmızı Kayıt düğmesine bas.'}</p>
+    <div className="liste">{l.length === 0 ? <p className="not buyuk">{kapali ? 'Kaydedince tekrarı burada görünür.' : !sayilir(r) ? 'Bu replik senin değil, kaydetmen gerekmez.' : 'Bu replik daha kaydedilmedi. Alttaki kırmızı Kayıt düğmesine bas.'}</p>
       : <ul>{l.map((a, i) => <Satir key={a.id} p={p} r={r} a={a} no={i + 1} kullaniliyor={a.id === kul} renk={renk} />).reverse()}
         {l.length > 1 && <li className="not">Dinle, en beğendiğinde “Kullan”a bas.</li>}
         {son && <li className="not"><button className="dg kck" disabled={kapali} onClick={() => { replikSec(r); ekranKoy('kayit'); duzenlemeAc(r); }}>Bu kaydı seç, metin yaz</button></li>}</ul>}
