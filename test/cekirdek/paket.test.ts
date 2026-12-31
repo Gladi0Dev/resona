@@ -451,6 +451,29 @@ test('e1: geri alınan ikinci kayıt sonraki pakette eskisinin yerine yine geçe
   const m2 = donus(kaydet(o, baska.id, 0), 'Ayşe'), t = birlestir(y, m2); expect(donusSayilari(y, m2)).toMatchObject({ kullanilacak: 1, yenidenKonacak: 1 }); expect(uzak(t.p, q.id)).toEqual([900]); expect(birlestir(t.p, m2).s.islem).toBeNull(); expect(I.uygula(t.p, t.s.islem!, 'geri').klipler).toEqual(eski.klipler);
   const kendi = kaydet(y, q.id, 40), secilen = yap(y, I.replikDegistir(y, q.id, { durum: 'onaylandi' })); expect(uzak(birlestir(kendi, m2).p, q.id)).toEqual([40]); expect(uzak(birlestir(secilen, m2).p, q.id)).toEqual([100]);
 });
+test('e1: birleştirme geri alındıktan sonra oyuncu eski tekrarına dönerse o konur, elle silinen dönmez', () => {
+  const y = yonetmen(9); let o = ac(gidis(y, 'Ayşe')); const [q, b] = metinliler(o, 'Ayşe') as [Replik, Replik];
+  o = kaydet(o, q.id, 100); const ilk = donus(o, 'Ayşe'); o = kaydet(o, q.id, 200);
+  const s = birlestir(y, donus(o, 'Ayşe', true)), geri = I.uygula(s.p, s.s.islem!, 'geri');
+  o = kaydet(yap(o, I.alimSec(o, q.id, o.alimlar[0]!.id)), b.id);
+  for (const hepsi of [true, false]) { const m = donus(o, 'Ayşe', hepsi), t = birlestir(geri, m); expect(t.s).toMatchObject({ kullanilan: 1, yerlesen: 1 }); expect(uzak(t.p, q.id)).toEqual([100]); expect(birlestir(t.p, m).s.islem).toBeNull(); expect(t.p.alimlar.some(x => x.ekler![BEKLER] !== undefined)).toBe(false); }
+  const a = birlestir(y, ilk).p, silik = yap(a, I.klipSil(a, a.klipler.map(k => k.id))), o2 = kaydet(o, b.id, 40);
+  const u = birlestir(silik, donus(o, 'Ayşe', true)), g = I.uygula(u.p, u.s.islem!, 'geri'); expect(uzak(birlestir(g, donus(o2, 'Ayşe')).p, q.id)).toEqual([]);
+});
+test('e1: silinen repliğin bekleyen kaydı sonraki pakette satırı geri getirmez', () => {
+  let y = yonetmen(6), o = kaydet(ac(gidis(y, 'Ayşe')), null, 1234); const f = o.replikler.find(r => !r.metin)!;
+  y = birlestir(y, donus(o, 'Ayşe')).p; o = kaydet(o, f.id, 50); const s = birlestir(y, donus(o, 'Ayşe')), geri = I.uygula(s.p, s.s.islem!, 'geri');
+  const i = I.replikSil(geri, [f.id])!, silik = yap(geri, i); expect(silik.alimlar.some(a => a.ekler![BEKLER] !== undefined)).toBe(false); expect(I.uygula(silik, i, 'geri')).toEqual(geri);
+  const z = birlestir(silik, donus(kaydet(o, metinliler(o, 'Ayşe')[0]!.id), 'Ayşe')); expect(z.s).toMatchObject({ kullanilan: 1, yerlesen: 0, yeniReplik: 0 }); expect(z.p.replikler.some(r => r.id === f.id)).toBe(false);
+});
+test('d2: bölünmüş kaydın ilk parçası güncellemeden sonra silinirse kalan parça yerinde kalır', () => {
+  for (const [replik, itme] of [[24_000, 14_400], [4800, 14_400], [-24_000, -14_400]] as const) {
+    let { y, o, q } = birlesik(0); const parcalar = () => [...I.replikKlipleri(o, q.id)].sort((a, b) => a.icerikBas - b.icerikBas);
+    o = yap(o, I.klipBol(o, [klipOf(o, q.id)], bulR(o, q.id).giris + 12_000)); o = yap(o, I.klipTasi(o, [parcalar()[1]!.id], itme));
+    y = yap(y, I.replikDegistir(y, q.id, { giris: q.giris + replik, cikis: q.cikis + replik })); o = guncelle(y, o); o = yap(o, I.klipSil(o, [parcalar()[0]!.id]));
+    expect(donus(o, 'Ayşe').alimlar[0]!.klipler.map(k => k.bas)).toEqual([12_000 + itme]);
+  }
+});
 test('d3: silinen klip karışık pakette de aynı paketin ikinci açılışında da önerilmez, yalnız o paketin getirdiği geri konur', () => {
   const { y, o, q } = birlesik(100), bos = yap(y, I.klipSil(y, y.klipler.map(k => k.id))), b = metinliler(y, 'Ayşe')[1]!, m = donus(kaydet(o, b.id, 0), 'Ayşe'), s = birlestir(bos, m);
   expect(s.s).toMatchObject({ ayni: 1, kullanilan: 1, yerlesen: 0 }); expect(donusSayilari(s.p, m)).toEqual({ kayit: 2, ayni: 2, kullanilacak: 0, tekrara: 0, sahipsiz: 0, eskiMetin: 0, yeniReplik: 0 }); expect(birlestir(s.p, m).s.islem).toBeNull();
