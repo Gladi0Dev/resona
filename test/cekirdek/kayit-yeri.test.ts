@@ -70,6 +70,14 @@ test('B80: klip yeni ize tek adımda taşınır; grup iz farkını korur', () =>
   const e = uygula(c, I.klipTasiYeniIze(c, [a, b], 0)); expect(e.izler).toHaveLength(5); expect(e.klipler.map(k => e.izler.findIndex(z => z.id === k.iz))).toEqual([3, 4]);
   expect(I.klipTasiYeniIze({ ...p, klipler: [{ ...p.klipler[0]!, kilit: 'tam' }] }, [a], 0)).toBeNull();
 });
+test('yeni ize çıkan kayıt karakterinin adını alır; ad doluysa numaralanır, karışıksa ve metinsizse iz numarası', () => {
+  let p = srt(bosProje('x', 48000), satir(1, 1, 2, 'bir'), satir(2, 5, 6, 'iki', 'Ali'), satir(3, 9, 10, 'üç')); for (const r of p.replikler.map(x => x.id)) p = kaydet(p, r, p.replikler.find(x => x.id === r)!.giris / SN, 1);
+  const [a, b, c] = p.klipler.map(k => k.id) as [string, string, string], cik = (q: Proje, ...ids: string[]): Proje => uygula(q, I.klipTasiYeniIze(q, ids, 0));
+  expect(p.izler.map(z => z.ad)).toEqual(['Özgün ses', 'Ayşe', 'Ali']);
+  const s = cik(p, a); expect(s.izler.at(-1)!.ad).toBe('Ayşe 2'); expect(cik(s, c).izler.at(-1)!.ad).toBe('Ayşe 3'); expect(cik(s, b).izler.at(-1)!.ad).toBe('Ali 2');
+  const adsiz = { ...p, izler: p.izler.map(z => ({ ...z, ad: z.ad === 'Ali' ? 'Kötü adam' : z.ad })) }; expect(cik(adsiz, b).izler.at(-1)!.ad).toBe('Ali');
+  const ayni = uygula(p, I.klipTasi(p, [b], 0, p.izler[1]!.id)); expect(cik(ayni, a, b).izler.at(-1)!.ad).toBe('İz 4');
+});
 test('B01, B34: öteki tekrara geçip dönünce kırpma, bölme, yer ve düzey aynen gelir; yeniden kaydetmek de saklar', () => {
   let p = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir')); const r = p.replikler[0]!.id;
   p = kaydet(p, r, 2, 3); const ilk = p.klipler[0]!.id;

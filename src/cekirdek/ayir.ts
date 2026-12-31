@@ -1,5 +1,6 @@
 import type { Iz, Kimlik, Klip, Medya, Proje } from '../ortak/proje.ts';
 import type { AyirDosyasi, MiksGoruntusu } from '../ortak/sozlesme.ts';
+import { ozgunSes } from './islemler.ts';
 import { miksGoruntusu } from './miks.ts';
 import { dosyaAdi } from './yol.ts';
 
@@ -19,13 +20,13 @@ export function ayirKlasorAdi(p: Proje, var_: (ad: string) => boolean): string {
 const calinir = (k: Klip): boolean => !k.sustur && k.uzunluk > 0;
 export interface IzDurumu { iz: Iz; klip: number; sustu: boolean; sec: boolean }
 export function izDurumlari(p: Proje): IzDurumu[] {
-  const say = new Map<Kimlik, number>(), buslar = new Map(p.buslar.map(b => [b.id, b]));
+  const say = new Map<Kimlik, number>(), ozgun = new Set(ozgunSes(p)?.izler), buslar = new Map(p.buslar.map(b => [b.id, b]));
   for (const k of p.klipler) if (calinir(k)) say.set(k.iz, (say.get(k.iz) ?? 0) + 1);
   return p.izler.map(iz => {
     let sustu = iz.sustur || iz.kazanc === '-inf';
     for (let b = buslar.get(iz.cikis), n = 0; b && n < 32; b = buslar.get(b.cikis), n++) sustu ||= b.sustur;
     const klip = say.get(iz.id) ?? 0;
-    return { iz, klip, sustu, sec: klip > 0 && !sustu };
+    return { iz, klip, sustu, sec: klip > 0 && !sustu && !ozgun.has(iz) };
   });
 }
 

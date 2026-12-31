@@ -17,7 +17,7 @@ interface Secim { islenmis: boolean; bit: Bit }
 function secimOku(): Secim {
   try { const v = JSON.parse(localStorage.getItem(ANAHTAR) ?? '{}') as Partial<Secim>; return { islenmis: v.islenmis !== false, bit: v.bit === 32 || (v.bit !== 24 && v.islenmis === false) ? 32 : 24 }; } catch { return { islenmis: true, bit: 24 }; }
 }
-const TURLER: [boolean, string, string][] = [[true, 'İşlenmiş', 'Güzelleştirme, ses düzeyi ve yumuşatmalar içinde, iki kanallı.'], [false, 'Ham', 'Hiçbir ayar işlenmez, kayıt olduğu gibi yerinde durur.']];
+const TURLER: [boolean, string, string][] = [[true, 'İşlenmiş', 'Güzelleştirme, ses düzeyi, sağ sol yeri ve yumuşatmalar içinde, iki kanallı.'], [false, 'Ham', 'Hiçbir ayar işlenmez, kayıt olduğu gibi yerinde durur.']];
 
 export interface IzSecimi { ayar: AyirAyari; izler: IzDurumu[]; yer: string; sec: (y: Partial<Secim>) => void; isaretle: (id: Kimlik) => void; hepsi: () => void; yerSec: () => void }
 export function useIzSecimi(p: Proje): IzSecimi {

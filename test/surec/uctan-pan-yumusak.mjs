@@ -1,0 +1,87 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { bekle, bitir, denet, klasorAc, wavOku } from './ana-ortak.mjs';
+import { ekranAc } from './ekran-ortak.mjs';
+import { ff, Kullanici, O, sha } from './kullanici.mjs';
+
+const k = klasorAc('uctan-pan-yumusak'), y = a => path.join(k, a), dokum = y('dokum.bin'), RESIM = process.env.RESIM ?? null, resim = (ad, v = u) => RESIM ? v.resim(path.join(RESIM, `pan-${ad}.png`)) : null;
+ff('-f', 'lavfi', '-i', `aevalsrc='0.6*sin(2*PI*440*t)':s=${O}:d=6`, '-c:a', 'pcm_f32le', y('Tek.wav'));
+ff('-f', 'lavfi', '-i', `aevalsrc='0.5*sin(2*PI*300*t)|0.25*sin(2*PI*700*t)':s=${O}:d=6`, '-c:a', 'pcm_f32le', y('Cift.wav'));
+const u = await Kullanici.ac(k, { en: 1440, boy: 900, ortam: { SAHTE_DOKUM: dokum } });
+const PAN = ad => `[role=slider][aria-label="${ad} sağ sol yeri"]`, panYazi = ad => u.js(`document.querySelector(${JSON.stringify(PAN(ad))}).textContent`), izi = async ad => (await u.p()).izler.find(z => z.ad === ad), klibi = async ad => { const p = await u.p(), z = p.izler.find(x => x.ad === ad); return p.klipler.filter(x => x.iz === z.id); };
+const surum = async () => (await u.durum()).surum, geriAd = async () => (await u.durum()).geriAd, yazi = sec => u.js(`document.querySelector(${JSON.stringify(sec)})?.textContent ?? ''`), imlecBicimi = () => u.js('getComputedStyle(document.querySelector(".cizAlan")).cursor');
+const panCek = async (ad, fark, mod = 0) => { const r = await u.kutu(PAN(ad)); await u.surukle(r.ox, r.oy, r.ox + fark, r.oy, 12, mod); };
+const bas = (x, z) => u.fare('mousePressed', x, z, { button: 'left', buttons: 1, clickCount: 1 }), git = async (x0, x1, z, n = 10) => { for (let i = 1; i <= n; i++) { await u.fare('mouseMoved', x0 + (x1 - x0) * i / n, z, { button: 'left', buttons: 1 }); await bekle(10); } await bekle(60); }, birak = async (x, z) => { await u.fare('mouseReleased', x, z, { button: 'left', clickCount: 1 }); await bekle(80); };
+const cift = async (x, z) => { for (const clickCount of [1, 2]) { await u.fare('mousePressed', x, z, { button: 'left', buttons: 1, clickCount }); await u.fare('mouseReleased', x, z, { button: 'left', clickCount }); } await bekle(80); };
+let no = 0; const al = async () => { const d = y(`c${++no}.wav`); await u.wavAl(32, d); const w = wavOku(d); return [w.kanalAl(0), w.kanalAl(1)]; };
+const tepe = v => { let t = 0; for (const x of v) t = Math.max(t, Math.abs(x)); return t; }, enFark = (a, b) => { let t = a.length === b.length ? 0 : Infinity; for (let i = 0; i < Math.min(a.length, b.length); i++) t = Math.max(t, Math.abs(a[i] - b[i])); return t; }, yakin = (a, b, pay = 1e-4) => Math.abs(a - b) < pay;
+const egri = (t, n) => 0.5 - 0.5 * Math.cos(Math.PI * (t + 0.5) / n);
+let v = null;
+try {
+  await u.cagir('yeniProje', 'Pan ve yumuşatma'); await u.hazir(); await u.dosyaEkle('ses', y('Tek.wav')); await u.dosyaEkle('ses', y('Cift.wav')); await u.projede(p => p.klipler.length === 2, 'sesler');
+  const hamlar = (await u.p()).medya.filter(m => m.ses).map(m => path.join(u.klasoru(), ...m.konum.yol.split('/'))), ozet = hamlar.map(sha);
+  await u.tikla(/^2Düzelt$/); await u.kadar('!!document.querySelector(".cizAlan")'); await u.tikla('.cizelgeP [aria-label="Hepsini göster"]'); await bekle(250);
+  const adlar = (await u.p()).izler.map(z => z.ad); denet('her izde sağ sol denetimi, ilk hâli Orta', await u.js('[...document.querySelectorAll(".izB .pan")].map(e => e.textContent).join()') === adlar.map(() => 'Orta').join(), adlar.join());
+
+  const s0 = await surum(); await panCek('Tek', 30); denet('sürükleyince değer yazar', await panYazi('Tek') === 'Sağ 30' && (await izi('Tek')).pan === 0.3, await panYazi('Tek'));
+  denet('bir sürükleme tek değişiklik', await surum() === s0 + 1 && await geriAd() === 'İzin sağ sol yeri', `${await geriAd()}`); await u.tus('ctrl+z'); await bekle(100); denet('tek geri almayla ortaya döner', await panYazi('Tek') === 'Orta' && (await izi('Tek')).pan === 0);
+  { const s = await surum(); await panCek('Tek', 2); denet('kıpırtı değiştirmez', await surum() === s); const r = await u.kutu(PAN('Tek')); await u.fare('mouseMoved', r.ox, r.oy); await bas(r.ox, r.oy); await git(r.ox, r.ox - 50, r.oy); const ara = await panYazi('Tek'); await u.tus('Escape'); await birak(r.ox - 50, r.oy); denet('Esc sürüklemeyi iptal eder', ara === 'Sol 50' && await panYazi('Tek') === 'Orta' && await surum() === s, ara);
+    await u.fare('mouseWheel', r.ox, r.oy, { deltaX: 0, deltaY: 240 }); await bekle(100); denet('tekerlek değeri değiştirmez', await surum() === s && await panYazi('Tek') === 'Orta');
+    await u.js(`document.querySelector(${JSON.stringify(PAN('Tek'))}).focus()`); const im = await yazi('#sayac'); for (let i = 0; i < 3; i++) await u.tus('ArrowLeft'); await u.tus('shift+ArrowLeft'); await bekle(80); denet('ok tuşları değiştirir, imleci oynatmaz', await panYazi('Tek') === 'Sol 16' && await yazi('#sayac') === im, await panYazi('Tek')); await u.js('document.activeElement.blur()');
+    await cift(r.ox, r.oy); denet('çift tık ortaya alır', await panYazi('Tek') === 'Orta' && (await izi('Tek')).pan === 0); }
+
+  const orta = await al(); { let l = 0, r = 0; for (let i = 0; i < orta[0].length; i++) { l += orta[0][i] ** 2; r += orta[1][i] ** 2; } denet('kurulum: iki kanal da dolu', l > 1 && r > 1); }
+  const iz = async (ad, sustur) => { const z = await izi(ad); if (z.sustur !== sustur) await u.tikla(`[aria-label="${ad}: sustur"]`); await bekle(60); };
+  await iz('Cift', true); const tek = await al(); denet('tek kanallı ses ortada iki yana 3 dB kısık', yakin(tepe(tek[0]), 0.6 * Math.SQRT1_2) && enFark(tek[0], tek[1]) === 0, tepe(tek[0]).toFixed(5));
+  await panCek('Tek', -140); let w = await al(); denet('Sol 100: yalnız solda, 0 dB', await panYazi('Tek') === 'Sol 100' && yakin(tepe(w[0]), 0.6) && tepe(w[1]) === 0, `${tepe(w[0]).toFixed(5)} ${tepe(w[1])}`);
+  await panCek('Tek', 145); w = await al(); denet('Sağ 45: eşit güç eğrisi', await panYazi('Tek') === 'Sağ 45' && yakin(tepe(w[0]), 0.6 * Math.cos(1.45 * Math.PI / 4)) && yakin(tepe(w[1]), 0.6 * Math.sin(1.45 * Math.PI / 4)), `${tepe(w[0]).toFixed(5)} ${tepe(w[1]).toFixed(5)}`);
+  await iz('Tek', true); await iz('Cift', false); const cif = await al(); await panCek('Cift', 40); w = await al();
+  denet('Sağ 40, stereo ses: sağ hiç değişmez, sol yasa kadar kısılır', await panYazi('Cift') === 'Sağ 40' && enFark(w[1], cif[1]) === 0 && yakin(tepe(w[0]) / tepe(cif[0]), 1 / Math.tan(1.4 * Math.PI / 4)), (tepe(w[0]) / tepe(cif[0])).toFixed(5));
+  await iz('Tek', false); const miks = await al(); await resim('orta');
+
+  { await u.tus('Home'); const d0 = fs.statSync(dokum).size; await u.tus('Space'); await u.kadar('__o.some(o => o.t === "saat" && o.caliyor)'); await bekle(900); const d1 = fs.statSync(dokum).size; await panCek('Cift', -140); await bekle(1100);
+    const calar = await u.js('document.querySelector("[aria-label=Durdur]") !== null'); await u.tus('Space'); await bekle(200);
+    const oku = (a, b) => { const f = fs.readFileSync(dokum).subarray(a, b), c = []; for (let i = 0; i + 16 <= f.length; i += 16) c.push([f.readDoubleLE(i), f.readFloatLE(i + 8), f.readFloatLE(i + 12)]); return c.filter(x => Number.isInteger(x[0]) && x[0] >= 0); };
+    const once = oku(d0, d1).filter(x => x[0] > 4000 && x[0] < miks[0].length), sonra = oku(d1).slice(-9600), yeni = await al(); let f = 0, g = 0; for (const [n, l, r] of once) f = Math.max(f, Math.abs(l - miks[0][n]), Math.abs(r - miks[1][n])); for (const [n, l, r] of sonra) g = Math.max(g, Math.abs(l - yeni[0][n]), Math.abs(r - yeni[1][n]));
+    denet('dinlenen ses dosyayla aynı', once.length > O / 2 && f < 1e-6, `${once.length} örnek, ${f.toExponential(1)}`); denet('çalarken çekilen sağ sol durdurmadan duyulur', calar && sonra.length === 9600 && g < 1e-6 && enFark(yeni[1], miks[1]) > 0.1, g.toExponential(1)); }
+  await cift((await u.kutu(PAN('Cift'))).ox, (await u.kutu(PAN('Cift'))).oy); await cift((await u.kutu(PAN('Tek'))).ox, (await u.kutu(PAN('Tek'))).oy); denet('ortaya dönünce dosya baştakiyle bit bit aynı', await al().then(q => enFark(q[0], orta[0]) + enFark(q[1], orta[1])) === 0);
+
+  await iz('Cift', true); const c = await u.cizelge(), kl = (await klibi('Tek'))[0], sat = (await u.p()).izler.findIndex(z => z.ad === 'Tek'), a = c.x(kl.bas), b = c.x(kl.bas + kl.uzunluk), alan = await u.kutu('.cizAlan'), T = alan.y + 28 + sat * 88 + 2 + 20 + 8, G = alan.y + 28 + sat * 88 + 62, orn = px => px * c.sik;
+  await u.fare('mouseMoved', a + 200, G); await bekle(80); denet('gövdede tutma imleci', await imlecBicimi() === 'grab'); await u.fare('mouseMoved', a + 15, T); await bekle(80); denet('köşedeki tutamak ne olduğunu söyler, imleç değişir', await imlecBicimi() === 'ew-resize' && await yazi('.fadeY') === 'Yumuşak giriş', await yazi('.fadeY')); await resim('tutamak');
+  await u.fare('mouseMoved', a + 3, T); await bekle(80); denet('kenarda kırpma sürer', await imlecBicimi() === 'col-resize' && await yazi('.fadeY') === '');
+  let s = await surum(); await u.surukle(a + 15, T, a + 18, T, 3); denet('kıpırtı yumuşatma üretmez', await surum() === s && !(await klibi('Tek'))[0].girisFade);
+  await u.fare('mouseMoved', a + 15, T); await bas(a + 15, T); await git(a + 15, a + 115, T); let e = await yazi('.fadeY'); const bek = `${(orn(100) / O).toFixed(2).replace('.', ',')} sn`; denet('çekerken süre yazar', e === bek, `${e} / ${bek}`); await resim('cekerken');
+  await u.tus('Escape'); await birak(a + 115, T); denet('Esc yumuşatmayı iptal eder', await surum() === s && !(await klibi('Tek'))[0].girisFade && await yazi('.fadeY') !== bek);
+  await u.surukle(a + 15, T, a + 115, T); await u.projede(p => p.klipler.some(x => x.girisFade), 'giriş'); denet('bir sürükleme tek değişiklik, geri alınır', await surum() === s + 1 && await geriAd() === 'Yumuşak giriş', await geriAd()); await u.tus('ctrl+z'); await u.projede(p => !p.klipler.some(x => x.girisFade), 'geri al'); await u.tus('ctrl+y'); await u.projede(p => p.klipler.some(x => x.girisFade), 'yinele');
+  await u.surukle(b - 15, T, b - 165, T); await u.projede(p => p.klipler.some(x => x.cikisFade), 'çıkış'); let q = (await klibi('Tek'))[0]; denet('süreler çekilen kadar', yakin(q.girisFade.uzunluk, orn(100), 2) && yakin(q.cikisFade.uzunluk, orn(150), 2) && q.bas === kl.bas && q.uzunluk === kl.uzunluk, `${q.girisFade.uzunluk} ${q.cikisFade.uzunluk}`); await resim('yumusak');
+  await panCek('Tek', -30); const f1 = await al(); { const n = q.uzunluk, gi = q.girisFade.uzunluk, ci = q.cikisFade.uzunluk; await u.tikla('.fadeler input'); await u.tus('ctrl+a'); await u.yaz('0'); await u.tus('Enter'); await u.tikla('.fadeler label:nth-child(2) input'); await u.tus('ctrl+a'); await u.yaz('0'); await u.tus('Enter'); await u.projede(p => !p.klipler.some(x => x.girisFade || x.cikisFade), 'panelden kaldırma'); denet('panelde 0 yazınca kalkar', true);
+    const f0 = await al(); let ic = 0, dis = 0; for (const z of [0, 1]) for (let i = 0; i < f0[z].length; i++) { const t = i - q.bas; if (t >= gi && n - t > ci || t < 0 || t >= n) { if (f1[z][i] !== f0[z][i]) dis++; } else ic = Math.max(ic, Math.abs(f1[z][i] - f0[z][i] * (t < gi ? egri(t, gi) : egri(n - 1 - t, ci)))); }
+    denet('dosyada yumuşatma beklenen eğride', ic < 1e-6, ic.toExponential(1)); denet('yumuşatmanın dışı bit bit aynı', dis === 0, `${dis}`); denet('yumuşatma başta ve sonda sessizden açılır', Math.abs(f1[0][q.bas]) < 1e-6 && tepe(f1[0].subarray(q.bas, q.bas + 200)) < 0.01 && tepe(f0[0].subarray(q.bas, q.bas + 200)) > 0.2); }
+
+  const kutuya = async (n, metin, tus = 'Enter') => { await u.tikla(`.fadeler label:nth-child(${n}) input`); await u.tus('ctrl+a'); await u.yaz(metin); await u.tus(tus); await bekle(100); };
+  await kutuya(1, '0,35'); await kutuya(2, '1.25'); q = (await klibi('Tek'))[0]; denet('panelde virgül ve nokta kabul', q.girisFade?.uzunluk === 0.35 * O && q.cikisFade?.uzunluk === 1.25 * O, `${q.girisFade?.uzunluk} ${q.cikisFade?.uzunluk}`);
+  s = await surum(); await kutuya(1, 'abc'); await kutuya(1, '3', 'Escape'); denet('bozuk yazı ve Esc değiştirmez', await surum() === s && await u.js('document.querySelector(".fadeler input").value') === '0,35');
+  await kutuya(1, '99'); q = (await klibi('Tek'))[0]; denet('biri ötekini aşamaz (panel)', q.girisFade.uzunluk + q.cikisFade.uzunluk === q.uzunluk); await kutuya(1, '0,35');
+  await u.surukle(b - 1.25 * O / c.sik + 6, T, a + 12, T, 20); q = (await klibi('Tek'))[0]; denet('biri ötekini aşamaz (sürükleme)', q.girisFade.uzunluk === 0.35 * O && q.cikisFade.uzunluk === q.uzunluk - 0.35 * O, `${q.girisFade.uzunluk} ${q.cikisFade.uzunluk}`); await u.tus('ctrl+z'); await u.projede(p => p.klipler.some(x => x.cikisFade?.uzunluk === 1.25 * O), 'geri');
+  const gx = Math.max(a + 15, a + 0.35 * O / c.sik - 6); await u.surukle(gx, T, a - 60, T); await u.projede(p => p.klipler.every(x => !x.girisFade), 'sıfır'); denet('sıfıra çekince kalkar', (await klibi('Tek'))[0].girisFade === null && (await klibi('Tek'))[0].bas === kl.bas); await u.tus('ctrl+z'); await u.projede(p => p.klipler.some(x => x.girisFade), 'geri');
+
+  await u.tiklaYer(c.x(3 * O), c.cetvel); await u.tiklaYer(c.x(3.5 * O), G); await u.tikla(/^İmleçten böl$/); await u.projede(p => p.klipler.length === 3, 'böl'); { const l = (await klibi('Tek')).sort((m, n) => m.bas - n.bas).map(x => [x.girisFade?.uzunluk ?? 0, x.cikisFade?.uzunluk ?? 0]); denet('kesince giriş solda, çıkış sağda kalır', JSON.stringify(l) === JSON.stringify([[0.35 * O, 0], [0, 1.25 * O]]), JSON.stringify(l)); }
+  await u.tus('ctrl+z'); await u.projede(p => p.klipler.length === 2, 'geri');
+  await u.tiklaYer(a + 300, G); await u.surukle(b - 2, G, b - 2 - 5.5 * O / c.sik, G, 20); q = (await klibi('Tek'))[0]; denet('kırpınca yumuşatmalar klibe sığar', q.uzunluk < O && (q.girisFade?.uzunluk ?? 0) + (q.cikisFade?.uzunluk ?? 0) <= q.uzunluk && q.girisFade.uzunluk > 0, `${q.uzunluk}: ${q.girisFade?.uzunluk} ${q.cikisFade?.uzunluk}`);
+  await u.tus('ctrl+z'); await u.projede(p => p.klipler.find(x => x.id === kl.id).uzunluk === kl.uzunluk, 'geri');
+
+  await u.tikla(/^Kes/); await u.fare('mouseMoved', a + 15, T); await bekle(80); denet('Kes aracında tutamak yok', await imlecBicimi() === 'crosshair' && await yazi('.fadeY') === ''); await u.tikla(/^Seç/); await u.tikla('.cizelgeP [aria-label="Hepsini göster"]'); await u.tiklaYer(a + 300, G);
+  for (const [en, boy] of [[1440, 900], [1100, 700], [960, 600]]) { await u.cdp('Emulation.setDeviceMetricsOverride', { width: en, height: boy, deviceScaleFactor: 1, mobile: false }); await bekle(300);
+    const t = await u.js(`(() => { const d = [...document.querySelectorAll('.izB')].filter(e => { const p = e.querySelector('.pan').getBoundingClientRect(), i = e.querySelector('.surgu input').getBoundingClientRect(), o = e.querySelector('.surgu output').getBoundingClientRect(), z = e.getBoundingClientRect(); return !(p.width === 58 && i.width >= 34 && i.right <= o.left && o.right <= p.left && p.right <= z.right && p.bottom <= z.bottom); }).length, a = document.querySelector('.projeAd').getBoundingClientRect(), y = document.querySelector('.yol').getBoundingClientRect(), m = document.querySelector('.baslik>.menuK:last-child').getBoundingClientRect(); return [d === 0, a.width > 90 && a.right <= y.left, y.right <= m.left, document.documentElement.scrollWidth <= innerWidth].join(); })()`);
+    denet(`${en}x${boy}: iz başlığı sığar, projenin adı görünür`, t === 'true,true,true,true', t); await resim(`en${en}`); }
+  denet('ham sesler değişmedi', hamlar.every((d, i) => sha(d) === ozet[i])); denet('konsol temiz', !u.konsol.length, u.konsol.join(' | '));
+
+  v = await ekranAc(y('ekran'), { en: 1440, boy: 900 }); await v.tikla('.pr'); await v.kadar('!!document.querySelector(".kayitE")');
+  const satir = () => v.js('[...document.querySelectorAll(".uyariS")].map(e => e.querySelector("span").textContent).join()'), de = (d, i) => v.js(`__durum.uyar(${JSON.stringify(d)}, ${JSON.stringify(i)}); true`).then(() => bekle(60));
+  await de('uyari', 'Bir'); await de('uyari', 'İki'); denet('iki ileti olduğu gibi durur', await satir() === 'Bir,İki' && !(await v.js('!!document.querySelector(".uyariD")')));
+  await de('hata', 'Hata'); await de('uyari', 'Üç'); await de('uyari', 'Dört'); denet('en yeni ikisi ve hata görünür, gerisi sayılır', await satir() === 'Hata,Üç,Dört' && await v.js('document.querySelector(".uyariD").textContent') === '2 ileti daha', await satir()); await resim('ileti', v);
+  await v.tikla(/^2 ileti daha$/); denet('tıklayınca hepsi açılır', await satir() === 'Bir,İki,Hata,Üç,Dört'); await v.tikla(/^Daha az göster$/); denet('yeniden toplanır', await satir() === 'Hata,Üç,Dört');
+  await v.js('__durum.useArayuz.setState({ uyarilar: [] }); true'); await v.tikla(/^2Düzelt$/); await v.tikla(/^İzleri ayır$/); await bekle(150); denet('İzleri ayır: özgün ses işaretsiz, ötekiler işaretli gelir', await v.js('[...document.querySelectorAll("dialog .izSec li")].every(e => e.querySelector("input").checked === (e.querySelector("b").textContent !== "Özgün ses"))') && await v.js('document.querySelectorAll("dialog .izSec li").length') > 2); await resim('ayir', v);
+  denet('önizlemede konsol temiz', !v.konsol.length, v.konsol.join(' | '));
+} catch (e) { denet('akış', false, `${e.stack}\n${u.cikti.slice(-1500)}\n${u.konsol.join('\n')}`); if (!u.oldu) await u.resim(path.join(k, 'hata.png')).catch(() => {}); console.log(k); } finally { await v?.bitir(); await u.kapat(); }
+bitir();

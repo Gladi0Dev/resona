@@ -15,6 +15,7 @@ import { ayarBos, dinlemeYeri, hepsininAyari, isinHami, izAyari, oyuncuSesleri, 
 import { oyuncuSuzgeci, paketBagi, paketMetni, paketMi } from './mantik/paket.ts';
 import { alimlari, hedefBul, imlecSiniri, imlectenHedef, isaretliUzunluk, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali, suzulen, yerineSec } from './mantik/replik.ts';
 import { mikrofonOlu, sessizligiIzle, TAKIP_YOK } from './mantik/seviye.ts';
+import { uyariBiriktir } from './mantik/uyari.ts';
 import { IZ_BOY } from './mantik/yerlesim.ts';
 
 export type Ekran = 'kayit' | 'duzelt' | 'guzel';
@@ -135,7 +136,7 @@ let uyariNo = 0;
 const yerineGecer = (u: Uyari, duzey: Uyari['duzey'], konu: Uyari['konu']): boolean => u.konu === konu && (konu === 'alim' || konu === 'tasima' || ((konu === 'giris' || konu === 'cikis') && duzey === 'hata' && u.duzey === 'hata'));
 export function uyar(duzey: Uyari['duzey'], ileti: string, eylem?: Eylem | Eylem[], konu?: Uyari['konu'], klip?: Kimlik): void {
   const no = ++uyariNo, eylemler = eylem === undefined ? [] : Array.isArray(eylem) ? eylem : [eylem];
-  koy(s => ({ uyarilar: [...s.uyarilar.filter(u => u.ileti !== ileti && !yerineGecer(u, duzey, konu)), { no, duzey, ileti, eylemler, konu: konu ?? s.uyarilar.find(u => u.ileti === ileti)?.konu, klip, altyazi: konu === 'altyazi' ? s.durum?.proje?.altyazilar.at(-1)?.id : undefined }].slice(-4) }));
+  koy(s => ({ uyarilar: uyariBiriktir<Uyari>([...s.uyarilar.filter(u => u.ileti !== ileti && !yerineGecer(u, duzey, konu)), { no, duzey, ileti, eylemler, konu: konu ?? s.uyarilar.find(u => u.ileti === ileti)?.konu, klip, altyazi: konu === 'altyazi' ? s.durum?.proje?.altyazilar.at(-1)?.id : undefined }]) }));
   if (duzey === 'bilgi' && konu !== 'alim') setTimeout(() => uyariKapat(no), 7000);
 }
 export const uyariKapat = (no: number): void => koy(s => ({ uyarilar: s.uyarilar.filter(u => u.no !== no) }));

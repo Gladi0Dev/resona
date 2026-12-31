@@ -153,6 +153,10 @@ export function klipTasi(p: Proje, ids: Kimlik[], fark: Ornek, hedefIz?: Kimlik)
   return kur(p, l.length > 1 ? `${l.length} klibi taşı` : 'Klibi taşı', yeniler.flatMap(y => alanlar('klipler', y.k, { bas: y.bas, iz: y.iz, kat: y.k.kat + kat })));
 }
 
+function ortakKisi(p: Proje, l: readonly Klip[]): string | null {
+  const kisiler = new Set(l.map(k => { const r = klibinRepligi(p, k); return r && !metinsizMi(r) ? r.karakter : null; })), [k] = kisiler;
+  return kisiler.size === 1 && k ? bul(p.karakterler, k)?.ad ?? null : null;
+}
 export function klipTasiYeniIze(p: Proje, ids: Kimlik[], fark: Ornek): Islem | null {
   const l = secili(p, ids), ilk = l.find(k => k.id === ids[0]) ?? l[0];
   if (!ilk || !Number.isFinite(fark) || l.some(k => k.kilit === 'tam' || (k.kilit === 'zaman' && fark !== 0))) return null;
@@ -161,7 +165,7 @@ export function klipTasiYeniIze(p: Proje, ids: Kimlik[], fark: Ornek): Islem | n
   if (!Number.isFinite(izFarki)) return null;
   for (const n of [...new Set(l.map(k => (yer.get(k.iz) ?? NaN) + izFarki))].sort((a, b) => a - b)) {
     const z = p.izler[n];
-    if (!z) yeniler.push(bosIz(yeniKimlik(), bosIzAdi([...p.izler, ...yeniler], 'İz', p.izler.length + yeniler.length + 1), renk(), 'diger', p.master.id));
+    if (!z) { const var_ = [...p.izler, ...yeniler], ad = ortakKisi(p, l.filter(k => (yer.get(k.iz) ?? NaN) + izFarki === n)); yeniler.push(bosIz(yeniKimlik(), ad === null ? bosIzAdi(var_, 'İz', var_.length + 1) : var_.some(x => katla(x.ad) === katla(ad)) ? bosIzAdi(var_, ad, 2) : ad, renk(), 'diger', p.master.id)); }
     hedefler.set(n, (z ?? yeniler[yeniler.length - 1]!).id);
   }
   const hedefi = (k: Klip): Kimlik => hedefler.get(yer.get(k.iz)! + izFarki)!;
@@ -223,7 +227,8 @@ export function klipFade(p: Proje, id: Kimlik, kenar: 'giris' | 'cikis', uzunluk
   if (!k || k.kilit === 'tam' || !Number.isFinite(uzunluk)) return null;
   const alan = kenar === 'giris' ? 'girisFade' : 'cikisFade', karsi = (kenar === 'giris' ? k.cikisFade : k.girisFade)?.uzunluk ?? 0;
   const u = Math.max(0, Math.min(Math.round(uzunluk), k.uzunluk - karsi));
-  return kur(p, kenar === 'giris' ? 'Açılış yumuşatma' : 'Kapanış yumuşatma', alanlar('klipler', k, { [alan]: u ? { egri: 'kosinus', bukum: 0, capraz: false, ...k[alan], uzunluk: u } : null }));
+  if (u === (k[alan]?.uzunluk ?? 0)) return null;
+  return kur(p, kenar === 'giris' ? 'Yumuşak giriş' : 'Yumuşak çıkış', alanlar('klipler', k, { [alan]: u ? { egri: 'kosinus', bukum: 0, capraz: false, ...k[alan], uzunluk: u } : null }));
 }
 
 export function izDegistir(p: Proje, id: Kimlik, yeni: Partial<Iz>, ad: string): Islem | null {

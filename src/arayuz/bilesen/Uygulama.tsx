@@ -4,6 +4,7 @@ import { aktarAc, calDur, donguDugmesi, dosyaEkle, dosyalariBirak, dur, ekranKoy
 import { komsuSes } from '../mantik/guzel.ts';
 import { paketBagi } from '../mantik/paket.ts';
 import { komsu, sirali } from '../mantik/replik.ts';
+import { gorunenUyarilar } from '../mantik/uyari.ts';
 import { Acilis } from './Acilis.tsx';
 import { Aktar } from './Aktar.tsx';
 import { izlerinAltinda, yakinlastirDugme } from './Cizelge.tsx';
@@ -84,8 +85,9 @@ function Baslik() {
 }
 
 function Uyarilar({ hepsi }: { hepsi: boolean }) {
-  const uyarilar = useArayuz(s => s.uyarilar), durum = useArayuz(s => s.durum), l = uyarilar.filter(u => (hepsi || u.duzey !== 'bilgi') && uyariGecerli({ durum }, u)), kapali = useArayuz(s => kayitta(s));
-  return <div className="uyarilar">{l.map(u => <div key={u.no} className={`uyariS ${u.duzey}`} role={u.duzey === 'hata' ? 'alert' : 'status'}><Simge ad={u.duzey === 'bilgi' ? 'bilgi' : 'uyar'} /><span>{u.ileti}</span>
+  const uyarilar = useArayuz(s => s.uyarilar), durum = useArayuz(s => s.durum), l = uyarilar.filter(u => (hepsi || u.duzey !== 'bilgi') && uyariGecerli({ durum }, u)), kapali = useArayuz(s => kayitta(s)), [acik, acikKoy] = useState(false), { gorunen, gizli } = gorunenUyarilar(l);
+  useEffect(() => { if (!gizli) acikKoy(false); }, [gizli]);
+  return <div className="uyarilar">{gizli > 0 && <button className="uyariD" aria-expanded={acik} onClick={() => acikKoy(!acik)}><Simge ad={acik ? 'asagi' : 'sag'} />{acik ? 'Daha az göster' : `${gizli} ileti daha`}</button>}{(acik ? l : gorunen).map(u => <div key={u.no} className={`uyariS ${u.duzey}`} role={u.duzey === 'hata' ? 'alert' : 'status'}><Simge ad={u.duzey === 'bilgi' ? 'bilgi' : 'uyar'} /><span>{u.ileti}</span>
     {u.eylemler.map(e => <button key={e.ad} className="dg" disabled={kapali} title={e.ipucu} onClick={() => { uyariKapat(u.no); e.yap(); }}>{e.ad}</button>)}<button className="dg kare duz" aria-label="Kapat" title="Kapat" onClick={() => uyariKapat(u.no)}><Simge ad="kapat" /></button></div>)}</div>;
 }
 
