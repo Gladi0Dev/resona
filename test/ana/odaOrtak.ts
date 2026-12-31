@@ -25,7 +25,7 @@ export class Kisi {
   readonly olaylar: KopruOlay[] = []; readonly sorular: string[] = []; yanit = 1;
   constructor(kok: string, { hiz = 0.02, tasiyici = nodeTasiyici }: { hiz?: number; tasiyici?: OdaTasiyici } = {}) {
     this.kok = kok; this.projeler = path.join(kok, 'projeler'); fs.mkdirSync(this.projeler, { recursive: true });
-    const gizle = (s: string): string => Buffer.from(s).map(x => x ^ 0x5a).toString('base64'), ac = (s: string): string => Buffer.from(s, 'base64').map(x => x ^ 0x5a).toString();
+    const gizle = (s: string): string => Buffer.from(Buffer.from(s).map(x => x ^ 0x5a)).toString('base64'), ac = (s: string): string => Buffer.from(Buffer.from(s, 'base64').map(x => x ^ 0x5a)).toString();
     this.oda = new Oda({
       kok: path.join(kok, 'veri', 'oda'), tasiyici: () => tasiyici, yerel: true, hiz, yay: this.yay, oturum: () => this.o, engel: (o, kendi) => this.o !== o || this.kayitta || this.mesgul || o.depo.salt !== null || o.eklemeSayisi > kendi, caliyor: () => this.caliyor, kayitta: () => this.kayitta,
       kasa: { sifrele: async s => this.kasa ? gizle(s) : null, coz: async s => this.kasa ? ac(s) : null }, pano: { oku: async () => this.pano, yaz: async m => { this.pano = m; } },
