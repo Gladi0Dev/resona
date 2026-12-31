@@ -1,4 +1,4 @@
-import type { Alim, Iz, Json, Karakter, Kimlik, Klip, Medya, Ornek, Proje, Replik } from '../ortak/proje.ts';
+import type { Alim, Iz, Json, Karakter, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi } from '../ortak/proje.ts';
 import { BEKLER, PAKET_BAGI, PAKET_BICIMI, PAKET_SURUMU, YENIDEN_ISTEGI, type DonusAyari, type DonusManifesti, type GidisAyari, type GidisManifesti, type Hamli, type PaketAlimi, type PaketBagi, type PaketDosyasi, type PaketKarakteri, type PaketKlibi, type PaketManifesti, type PaketOnizleme, type PaketRepligi, type PaketTuru } from '../ortak/paket.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
@@ -51,7 +51,7 @@ export function paketBagi(p: Proje): PaketBagi | null {
   return typeof proje === 'string' && typeof ad === 'string' && typeof kisi === 'string' && typeof paket === 'string' ? { proje, ad, kisi, paket } : null;
 }
 interface ReplikBagi { metin: string; surum: number; gerekmez: boolean }
-function replikBagi(r: Replik): ReplikBagi | null {
+export function replikBagi(r: Replik): ReplikBagi | null {
   const b = r.ekler?.[PAKET_BAGI];
   return nesneMi(b) && typeof b['metin'] === 'string' ? { metin: b['metin'], surum: typeof b['surum'] === 'number' ? b['surum'] : 0, gerekmez: b['gerekmez'] === true } : null;
 }
@@ -152,12 +152,11 @@ export function gidisIslemi(p: Proje, m: Hamli<GidisManifesti>): GidisSonucu {
 export const dahaYenisiAcilmis = (p: Proje, m: Hamli<GidisManifesti>): boolean => paketBagi(p) !== null && sonraMi({ yazildi: ms(p.ekler?.[PAKET_ZAMANI]), ham: ms(p.ekler?.[PAKET_HAM_ZAMANI]) }, m);
 
 const klipSirasi = (p: Proje): (a: Klip, b: Klip) => number => { const n = new Map(p.klipler.map((k, i) => [k.id, i])); return (a, b) => a.kat - b.kat || (n.get(a.id) ?? 0) - (n.get(b.id) ?? 0); };
-const duzBelge = (p: Proje, a: Alim): Medya | null => {
-  const b = p.belgeler.find(x => x.id === a.belge), m = p.medya.find(x => x.id === a.hamMedya);
-  return b && m?.ses && m.ses.oran === b.oran && m.ses.kanal === b.kanallar.length && b.kanallar.every((l, i) => l.length === 1 && l[0]!.medya === m.id && l[0]!.kaynakKanal === i && l[0]!.bas === 0) ? m : null;
-};
+export const duzMedya = (b: SesBelgesi | undefined, m: Medya | undefined): Medya | null =>
+  b && m?.ses && m.ses.oran === b.oran && m.ses.kanal === b.kanallar.length && b.kanallar.every((l, i) => l.length === 1 && l[0]!.medya === m.id && l[0]!.kaynakKanal === i && l[0]!.bas === 0) ? m : null;
+const duzBelge = (p: Proje, a: Alim): Medya | null => duzMedya(p.belgeler.find(x => x.id === a.belge), p.medya.find(x => x.id === a.hamMedya));
 export interface DonusHazirligi { manifest: DonusManifesti; dosyalar: { yol: string; medya: Medya }[]; eksik: number; sahipsiz: number; disSes: number }
-export function donusHazirla(p: Proje, a: DonusAyari, id: Kimlik, yazildi: string, varMi: (m: Medya) => boolean = () => true): DonusHazirligi {
+export function donusHazirla(p: Proje, a: DonusAyari & { yalniz?: ReadonlySet<Kimlik> }, id: Kimlik, yazildi: string, varMi: (m: Medya) => boolean = () => true): DonusHazirligi {
   const bag = paketBagi(p);
   if (!bag) throw new PaketHatasi('bozuk', 'Bu proje bir ekip paketinden açılmadı. Yönetmenin gönderdiği paketi aç, kayıtlarını orada yap.');
   const replikler = new Map(p.replikler.map(r => [r.id, r])), karakterler = new Map(p.karakterler.map(k => [k.id, k])), belgeleri = belgeKlipDizini(p), sira = klipSirasi(p), sayac = new Map<Kimlik, number>(), adlar = new Set<string>();
@@ -172,6 +171,7 @@ export function donusHazirla(p: Proje, a: DonusAyari, id: Kimlik, yazildi: strin
     if (!r) { if (a.hepsi || duyulan.length) n.sahipsiz++; continue; }
     const no = (sayac.get(r.id) ?? 0) + 1;
     sayac.set(r.id, no);
+    if (a.yalniz && !a.yalniz.has(x.id)) continue;
     if (!a.hepsi && !duyulan.length) continue;
     const m = duzBelge(p, x);
     if (!m || !varMi(m)) { n.eksik++; continue; }

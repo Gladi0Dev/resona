@@ -553,3 +553,21 @@ test('d1: ikisi de ileri tarihli paketlerde sıra korunur, saati düzelen bilgis
   expect(s.s).toMatchObject({ kullanilan: 0, tekrar: 1 }); expect(uzak(s.p, q.id)).toEqual([200]); saglam(s.p);
   expect(uzak(birlestir(birlestir(y, kirp(d1, 3_600_000)).p, { ...d2, yazildi: simdi() }).p, q.id)).toEqual([200]);
 });
+test('OS13 yalnız seçilen tekrarın paketi tekrar numarasını, adını ve içeriğini tam paketteki gibi verir', () => {
+  let o = ac(gidis(yonetmen(12), 'Ayşe'));
+  const l = metinliler(o, 'Ayşe');
+  for (let i = 0; i < 3; i++) for (const q of l) o = kaydet(o, q.id, i * 40);
+  o = { ...o, alimlar: o.alimlar.map((a, i) => i === 0 ? { ...a, copte: true } : a) };
+  const id = yeni(), z = simdi(), hazirla = (hepsi: boolean, yalniz?: ReadonlySet<Kimlik>): ReturnType<typeof donusHazirla> => donusHazirla(o, { kisi: 'Ayşe', hepsi, ...(yalniz ? { yalniz } : {}) }, id, z), butun = hazirla(true).manifest, duyulan = hazirla(false).manifest;
+  expect(butun.alimlar.length).toBe(11); expect(duyulan.alimlar.length).toBe(4);
+  expect(new Set(butun.alimlar.map(a => /tekrar (\d)\.wav$/.exec(a.dosya.yol)![1]))).toEqual(new Set(['1', '2', '3']));
+  for (const [hepsi, m] of [[true, butun], [false, duyulan]] as const) for (const a of m.alimlar) {
+    const s = hazirla(hepsi, new Set([a.id]));
+    expect(s.manifest.alimlar).toEqual([a]);
+    expect(s.manifest.replikler).toEqual(m.replikler.filter(r => r.id === a.replik));
+    expect(s.dosyalar.map(d => d.yol)).toEqual([a.dosya.yol]);
+    gecir(s.manifest);
+  }
+  expect(hazirla(false, new Set([butun.alimlar.find(a => !a.kullanilan)!.id])).manifest.alimlar).toEqual([]);
+  expect(hazirla(true, new Set()).manifest.alimlar).toEqual([]);
+});
