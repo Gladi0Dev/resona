@@ -1,10 +1,12 @@
 import { DERTLER, type AktarSonu, type AygitBilgisi, type DonusNoktasi, type Durum, type EfektBilgisi, type EfektParametresi, type Islem, type KopruApi, type KopruOlay, type ProjeOzeti, type SesDurumu, type Sonuc } from '../ortak/sozlesme.ts';
-import type { Medya, Proje } from '../ortak/proje.ts';
+import { PAKET_BAGI, YENIDEN_ISTEGI, type PaketOnizleme, type PaketSonucu } from '../ortak/paket.ts';
+import type { Medya, Proje, Replik } from '../ortak/proje.ts';
 import { bosProje } from '../cekirdek/bosProje.ts';
 import { guzelAyar, islenmisBelgeKur, islenmisKoy, type IslenmisSes } from '../cekirdek/guzellestir.ts';
 import { alimDinleme, alimKur, alimYerlestir, belgeKur, farkIslemi, sesEkle, srtEkle, uygula, videoEkle } from '../cekirdek/islemler.ts';
 import { srtOku } from '../cekirdek/srt.ts';
 import * as durumParcasi from './durum.ts';
+import { paketMi } from './mantik/paket.ts';
 import { projeUzunlugu } from './mantik/replik.ts';
 
 const ORAN = 48000, VIDEO_SN = 40;
@@ -33,8 +35,21 @@ const EFEKTLER: EfektBilgisi[] = [
   efekt('limiter', 'Sınırlayıcı', 'Dengele', param('esik', 'Eşik', 'dB', -30, 0, -6), param('tavan', 'Tavan', 'dB', -30, 0, -1)),
 ];
 
+type Senaryo = Partial<Omit<PaketOnizleme, 'kimlik'>>;
+const GIDIS = { replik: 11, onun: 3, karakterler: ['Nehir'], video: true, yeni: 0, degisen: 0, yeniden: 0, kalkan: 0 }, DONUS = { kayit: 0, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: 0, sahipsiz: 0, yeniReplik: 0 };
+const PAKETLER: Record<string, Senaryo> = {
+  gidis: { gidis: GIDIS },
+  guncel: { hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', gidis: { ...GIDIS, video: false, yeni: 1, degisen: 3, yeniden: 2, kalkan: 1 } },
+  guncelAyni: { hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', gidis: { ...GIDIS, video: false } },
+  donus: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, kullanilacak: 9, tekrara: 2, ayni: 1 } },
+  donusUyarili: { tur: 'donus', hedef: 'baska', hedefAdi: 'Tuz Rotası, bölüm 2', donus: { ...DONUS, kayit: 27, kullanilacak: 15, tekrara: 4, ayni: 5, eskiMetin: 2, sahipsiz: 3, yeniReplik: 1 } },
+  donusAyni: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, ayni: 12 } },
+  engel: { tur: 'donus', hedef: 'yok', engel: 'Bu kayıtların projesi bu bilgisayarda bulunamadı. Paketi projeyi hazırlayan kişi açmalı.' },
+  uzun: { projeAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü', kisi: 'Şükriye Hanımefendi’nin Büyük Oğlu Çağrı', dosyaAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü - Şükriye için.resonapaket', gidis: { ...GIDIS, replik: 1240, onun: 312, karakterler: ['Nehir', 'Rıza Kaptan', 'Sarp', 'Telsiz', 'Mualla', 'Liman Görevlisi', 'Kalabalık'] } },
+};
 export function sahteKopru(): KopruApi {
-  const sahte = { guzelHata: false, guzelNotlar: [] as string[], lufs: -14.3, tepeDb: -1, karsi: null as unknown, vazgec: false, ses: (ek: Partial<SesDurumu>): void => { ses = { ...ses, ...ek }; yay({ t: 'ses', ses }); }, proje: () => proje };
+  const paketler: { birakilan: string[]; alinan: string[]; ayar: unknown; secilen: string | null; hata: string | null; notlar: string[]; sureMs: number; ver(ad: string): string } = { birakilan: [], alinan: [], ayar: null, secilen: null, hata: null, notlar: [], sureMs: 700, ver: ad => { const kimlik = crypto.randomUUID(), dosyaAdi = 'Tuz Rotası, bölüm 3 - Eren.resonapaket'; acikPaketler.set(kimlik, ad); yay({ t: 'paket', onizleme: { kimlik, tur: 'gidis', dosyaAdi, projeAdi: 'Tuz Rotası, bölüm 3', kisi: 'Eren', boy: 48_300_000, hedef: 'yeni', hedefAdi: null, engel: null, ...PAKETLER[ad] } }); return kimlik; } }, acikPaketler = new Map<string, string>();
+  const sahte = { paketler, guzelHata: false, guzelNotlar: [] as string[], lufs: -14.3, tepeDb: -1, karsi: null as unknown, vazgec: false, ses: (ek: Partial<SesDurumu>): void => { ses = { ...ses, ...ek }; yay({ t: 'ses', ses }); }, proje: () => proje };
   Object.assign(window, { __durum: durumParcasi, __sahte: sahte });
   const dinleyenler = new Set<(o: KopruOlay) => void>(), yay = (o: KopruOlay): void => { for (const f of dinleyenler) f(o); };
   let proje: Proje | null = null, surum = 0, geri: Islem[] = [], ileri: Islem[] = [], anahtar = 0, konum = 0;
@@ -56,7 +71,7 @@ export function sahteKopru(): KopruApi {
     return tamam;
   };
   const videoKoy = (ad: string): void => {
-    const v = medya(ad, 'video', 1, 2, { video: { en: 1920, boy: 1080, hiz: { pay: 24000, payda: 1001 }, kareSayisi: null } }), s = medya(ad, 'acilmis', VIDEO_SN * ORAN, 2, { uretim: { islem: 'sesAc', kaynaklar: [v.id], param: {} } });
+    const v = medya(ad, 'video', 1, 2, { boy: 214_000_000, video: { en: 1920, boy: 1080, hiz: { pay: 24000, payda: 1001 }, kareSayisi: null } }), s = medya(ad, 'acilmis', VIDEO_SN * ORAN, 2, { uretim: { islem: 'sesAc', kaynaklar: [v.id], param: {} } });
     delete v.ses;
     isle(videoEkle(proje!, v, VIDEO_SN * ORAN)); isle(sesEkle(proje!, s, belgeKur(s), 'Özgün ses', 'kilavuz', 0));
   };
@@ -65,6 +80,21 @@ export function sahteKopru(): KopruApi {
     isle(alimYerlestir(proje!, { medya: m, belge: b, alim: alimKur(m, b, { dosyaBas, dosyaBoy: kare - dosyaBas }), replik, konum: yer + dosyaBas, iz }));
   };
   const srtKoy = (b: Uint8Array): Sonuc => { const { satirlar, uyarilar } = srtOku(b); for (const u of uyarilar.slice(0, 2)) yay({ t: 'uyari', duzey: 'uyari', ileti: u }); return satirlar.length ? isle(srtEkle(proje!, satirlar)) : hata('bos', 'Bu dosyada altyazı satırı bulunamadı.'); };
+  const paketVer = (dosya: string): Sonuc => {
+    if (/\.zip$/i.test(dosya) && !/\.resonapaket\.zip$/i.test(dosya)) return hata('zip', `“${dosya}” sıkıştırılmış bir dosya. Önce zip’i klasöre çıkar.`);
+    paketler.ver(Object.keys(PAKETLER).find(a => dosya.toLowerCase().startsWith(`${a.toLowerCase()}.`)) ?? (proje ? 'donus' : 'gidis'));
+    return hata('vazgecildi', '');
+  };
+  const oyuncuProjesi = (kisi: string): void => {
+    const kaynak = crypto.randomUUID();
+    proje = { ...bosProje('Tuz Rotası, bölüm 3', ORAN), ekler: { [PAKET_BAGI]: { proje: kaynak, ad: 'Tuz Rotası, bölüm 3', kisi, paket: crypto.randomUUID() } } };
+    geri = []; ileri = []; anahtar = 0; sus = true;
+    videoKoy('sahne.mp4'); srtKoy(new TextEncoder().encode(ORNEK_SRT));
+    const onun = proje.karakterler.find(k => k.ad === 'Nehir')!.id;
+    alimKoy(proje.replikler[0]!.id, 3 * ORAN, 2 * ORAN);
+    proje = { ...proje, replikler: proje.replikler.map((r, i): Replik => r.karakter !== onun ? { ...r, durum: 'gereksiz' } : i ? r : { ...r, durum: 'yeniden', yenidenNedeni: 'daha kızgın oku', ekler: { ...r.ekler, [YENIDEN_ISTEGI]: crypto.randomUUID() } }) };
+    sus = false; geri = []; bildir();
+  };
   const durdur = (): void => { if (calan) clearInterval(calan); calan = null; };
   const calis = (k: number, son?: number): void => {
     durdur(); konum = k;
@@ -112,6 +142,7 @@ export function sahteKopru(): KopruApi {
     sonProjeler: async () => son,
     yeniProje: async (ad, video = null) => { await bekle(150); if (video === 'sec' && sahte.vazgec) return hata('vazgecildi', ''); proje = bosProje(ad, ORAN); geri = []; ileri = []; anahtar = 0; bildir(); if (video) { await bekle(300); videoKoy(video === 'sec' ? 'sahne.mp4' : video.name); } return tamam; },
     projeAc: async k => {
+      if (k === null && paketler.secilen !== null) { await bekle(100); return paketVer(`${paketler.secilen}.resonapaket`); }
       const o = son.find(p => p.kimlik === k) ?? son[0]!;
       proje = bosProje(o.ad, ORAN); geri = []; ileri = []; anahtar = o.kurtarilan;
       proje = { ...proje, id: `00000000-0000-4000-8000-00000000000${o.kimlik.at(-1)}` };
@@ -120,7 +151,7 @@ export function sahteKopru(): KopruApi {
       sus = false; geri = []; bildir();
       return tamam;
     },
-    istenenProje: async () => tamam, birakilanProje: async () => tamam, surum: async () => '0.0.0', kaynakAc: async () => tamam,
+    istenenProje: async () => tamam, birakilanProje: async d => paketMi(d.name) ? (await bekle(100), paketVer(d.name)) : tamam, surum: async () => '0.0.0', kaynakAc: async () => tamam,
     projeKapat: async () => { durdur(); proje = null; geri = []; ileri = []; bildir(); return tamam; },
     kapanisHazir: async () => tamam,
     uygula: async i => { await bekle(15); return isle(i); },
@@ -130,7 +161,7 @@ export function sahteKopru(): KopruApi {
     noktalar: async () => noktalar.map(({ ad, zaman, kimlik, oto }) => ({ ad, zaman, kimlik, oto })),
     noktayaDon: async k => { const n = noktalar.find(x => x.kimlik === k); if (!n || !proje) return hata('yok', 'Bu dönüş noktası bulunamadı.'); const i = farkIslemi(proje, n.proje, `“${n.ad}” noktasına dön`); return i ? isle(i) : tamam; },
     dosyaEkle: async tur => { await bekle(400); if (sahte.vazgec) return hata('vazgecildi', ''); if (tur === 'srt') return srtKoy(new TextEncoder().encode(ORNEK_SRT)); if (tur === 'video') videoKoy('sahne.mp4'); else { const m = medya('muzik.wav', 'iceAlinan', 30 * ORAN, 2); isle(sesEkle(proje!, m, belgeKur(m), 'Müzik', 'muzik', konum)); } return tamam; },
-    birakilan: async (d, yeniIz = false) => { await bekle(200); if (/\.srt$/i.test(d.name)) return srtKoy(new Uint8Array(await d.arrayBuffer())); if (/\.mp4$/i.test(d.name)) { videoKoy(d.name); return tamam; } if (/\.wav$/i.test(d.name)) { const m = medya(d.name, 'iceAlinan', 5 * ORAN, 1); return isle(sesEkle(proje!, m, belgeKur(m), d.name.replace(/\.wav$/i, ''), 'diger', 0, yeniIz)); } return hata('tur', `${d.name} eklenemedi. MP4, SRT ya da WAV dosyası bırak.`); },
+    birakilan: async (d, yeniIz = false) => { await bekle(200); if (paketMi(d.name)) return paketVer(d.name); if (/\.srt$/i.test(d.name)) return srtKoy(new Uint8Array(await d.arrayBuffer())); if (/\.mp4$/i.test(d.name)) { videoKoy(d.name); return tamam; } if (/\.wav$/i.test(d.name)) { const m = medya(d.name, 'iceAlinan', 5 * ORAN, 1); return isle(sesEkle(proje!, m, belgeKur(m), d.name.replace(/\.wav$/i, ''), 'diger', 0, yeniIz)); } return hata('tur', `${d.name} eklenemedi. MP4, SRT ya da WAV dosyası bırak.`); },
     videoAdresi: async () => ({ tamam: true, deger: { adres: '/__deneme.mp4', en: 1920, boy: 1080, hiz: { pay: 24000, payda: 1001 }, sureSn: VIDEO_SN, basSn: 0, durgunSn: null } }),
     tepeler: async (belge, _k, bas, sonu, sutun) => { await bekle(20); const f = new Float32Array(sutun * 2), t0 = tohum(belge), a = (sonu - bas) / sutun; for (let i = 0; i < sutun; i++) { const z = zarf((bas + i * a) / ORAN, t0) * (0.75 + 0.25 * Math.sin(i * 1.7)); f[i * 2] = -z * 0.9; f[i * 2 + 1] = z; } return { tamam: true, deger: f }; },
     sesDurumu: async () => ses,
@@ -146,8 +177,17 @@ export function sahteKopru(): KopruApi {
     provaBasla: async (replik, k, sn, iz) => { calis(k - Math.max(0.5, sn) * ORAN); for (let n = sn; n >= 0; n--) setTimeout(() => { if (calan) yay({ t: 'kayit', durum: n ? 'geriSayim' : 'kayitta', prova: true, replik, iz, kare: 0, kalanSn: n }); }, 200 + (sn - n) * 1000); return tamam; },
     wavAktar: async (_bit, youtube) => yazar({ dosyaAdi: `${proje?.ad}.wav`, lufs: youtube ? -14 : sahte.lufs, tepeDb: sahte.tepeDb }), videoAktar: async youtube => yazar({ dosyaAdi: `${proje?.ad}.mp4`, lufs: youtube ? -14 : sahte.lufs, tepeDb: sahte.tepeDb }),
     sesxAktar: async () => yazar({ dosyaAdi: `${proje?.ad}.sesx`, klasorVar: true }),
-    gidisPaketi: async a => yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} için.resonapaket`, klasorVar: true }), donusPaketi: async a => yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} kayıtları.resonapaket`, klasorVar: true }),
-    paketAl: async () => ({ tamam: true, deger: { ileti: 'Paket eklendi.', notlar: [] } }), paketBirak: async () => tamam,
+    gidisPaketi: async a => { paketler.ayar = a; return yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} için.resonapaket`, klasorVar: true }); }, donusPaketi: async a => { paketler.ayar = a; return yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} kayıtları.resonapaket`, klasorVar: true }); },
+    paketAl: async (kimlik): Promise<Sonuc<PaketSonucu>> => {
+      const ad = acikPaketler.get(kimlik);
+      await bekle(paketler.sureMs);
+      if (ad === undefined) return hata('yok', 'Paketi yeniden aç.');
+      if (paketler.hata) return hata('paket', paketler.hata);
+      acikPaketler.delete(kimlik); paketler.alinan.push(ad);
+      if (PAKETLER[ad]?.hedef === undefined) oyuncuProjesi('Eren');
+      return { tamam: true, deger: { ileti: PAKETLER[ad]?.tur === 'donus' ? '9 kayıt yerine kondu.' : 'Proje hazır. Repliklerini kaydetmeye başlayabilirsin.', notlar: paketler.notlar } };
+    },
+    paketBirak: async kimlik => { const ad = acikPaketler.get(kimlik); if (ad) paketler.birakilan.push(ad); acikPaketler.delete(kimlik); return tamam; },
     izleriAyir: async a => yazar({ klasorAdi: `${proje?.ad} - izler`, toplam: a.izler.length }), aktarVazgec: async () => { aktarDur = true; return tamam; },
     efektler: async () => ({ liste: EFEKTLER, hata: null }), karsilastir: async k => { sahte.karsi = k; return tamam; }, guzelVazgec: async is => { if (guzelIs?.id === is) guzelIs.dur = true; return tamam; },
     guzellestir: async (klipler, ayar) => {

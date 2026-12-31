@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { donusecekVideo, donusturIletisi, projeDosyasiMi } from '../../cekirdek/yol.ts';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
-import { dosyaUyarisiSil, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { dosyaUyarisiSil, paketleriBirak, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { paketMi } from '../mantik/paket.ts';
 import { dosyadanAd, kisaYol, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
 
 const VIDEO = /\.(mp4|m4v|mov)$/i;
+const birakilanKlasor = (e: DragEvent): File | undefined => { const i = [...e.dataTransfer?.items ?? []].filter(x => x.kind === 'file').findIndex(x => x.webkitGetAsEntry()?.isDirectory); return i < 0 ? undefined : e.dataTransfer?.files[i]; };
 
 export function Acilis({ ustu }: { ustu: boolean }) {
   const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
@@ -14,13 +16,15 @@ export function Acilis({ ustu }: { ustu: boolean }) {
   const yerler = useMemo(() => new Map((son ?? []).flatMap(p => { const l = son!.filter(x => x.ad === p.ad).map(x => x.yol); return l.length > 1 ? [[p.kimlik, kisaYol(p.yol, l)] as const] : []; })), [son]);
   const adi = (): string => ad.trim() || varsayilanAd();
   const birak = (e: DragEvent): void => {
-    const l = [...e.dataTransfer?.files ?? []], proje = l.find(f => projeDosyasiMi(f.name)), d = l.find(f => VIDEO.test(f.name)), oteki = l.find(f => donusecekVideo(f.name));
+    const l = [...e.dataTransfer?.files ?? []], proje = l.find(f => projeDosyasiMi(f.name)), d = l.find(f => VIDEO.test(f.name)), oteki = l.find(f => donusecekVideo(f.name)), paketler = l.filter(f => paketMi(f.name)), klasor = birakilanKlasor(e);
     if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
     dosyaUyarisiSil();
     if (proje) void projeBirak(proje);
+    else if (paketler.length) void paketleriBirak(paketler);
     else if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
+    else if (klasor) void projeBirak(klasor);
     else if (oteki) uyar('uyari', donusturIletisi(oteki.name), undefined, 'dosya');
-    else uyar('uyari', 'Buraya bir MP4 video bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.', undefined, 'dosya');
+    else uyar('uyari', 'Buraya bir MP4 video ya da ekip paketi bırak. Altyazıyı ve sesi onunla birlikte ya da dublajı açınca eklersin.', undefined, 'dosya');
   };
   const birakR = useRef(birak);
   useEffect(() => { birakR.current = birak; });
@@ -36,7 +40,7 @@ export function Acilis({ ustu }: { ustu: boolean }) {
       <form className={ustu ? 'acKart acYeni ustu' : 'acKart acYeni'} onSubmit={gonder}>
         <span className="buyukIk"><Simge ad="video" /></span>
         <h1>Yeni dublaj</h1>
-        <p>Videoyu buraya bırak ya da seç.</p>
+        <p>Videoyu ya da sana gelen paketi buraya bırak.</p>
         <label className="acAd"><span>Dublajın adı</span><input type="text" value={ad} maxLength={80} onChange={e => { yazildi.current = true; adKoy(e.target.value); }} onFocus={e => e.target.select()} /></label>
         <div className="acDg"><button className="dg asil" type="submit" disabled={!!mesgul}>Video seç</button>
           <button className="dg duz" type="button" disabled={!!mesgul} onClick={() => void yeniDublaj(adi(), null)}>Videosuz başla</button></div>
@@ -54,7 +58,7 @@ export function Acilis({ ustu }: { ustu: boolean }) {
             </button>)}
           </div>
         </section>
-        <button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Bilgisayardan</small></span></button>
+        <button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Gelen ekip paketini de buradan açarsın.</small></span></button>
       </div>
     </div>
     <p className="acAlt">{UCRETSIZ_METNI} {KAYNAK_ADRESI} <button className="bagD" onClick={() => useArayuz.setState({ hakkindaAcik: true })}>Hakkında</button></p>

@@ -6,7 +6,7 @@ import { ilerleme, replikAdi, siradakiEksik, sirali, suzulen, tamamMi } from '..
 import { kisaZaman } from '../mantik/yazim.ts';
 import { degisken, Panel, Simge } from './ortak.tsx';
 
-const durumu = (r: Replik): [string, string] => r.durum === 'yeniden' ? ['yeniden', 'Yeniden kaydedilecek'] : tamamMi(r) ? ['tik', 'Kaydedildi'] : r.durum === 'gereksiz' ? ['eksi', 'Gerekmiyor'] : ['bos', 'Kaydedilmedi'];
+const durumu = (r: Replik): [string, string] => r.durum === 'yeniden' ? ['yeniden', r.yenidenNedeni ? `Yeniden isteniyor: ${r.yenidenNedeni}` : 'Yeniden kaydedilecek'] : tamamMi(r) ? ['tik', 'Kaydedildi'] : r.durum === 'gereksiz' ? ['eksi', 'Gerekmiyor'] : ['bos', 'Kaydedilmedi'];
 
 const Satir = memo(function Satir({ r, ad, kayitAdi, renk, oran, secili, kapali }: { r: Replik; ad: string; kayitAdi: string | null; renk: string; oran: number; secili: boolean; kapali: boolean }) {
   const [simge, durum] = durumu(r);

@@ -9,8 +9,14 @@ import { Simge } from './ortak.tsx';
 
 const TURLER: [AktarTuru, string, string][] = [['video', 'Bitmiş video', 'Görüntü aynı kalır, sesi miksin olur.'], ['wav', 'Yalnız ses', 'Miksin tek WAV dosyası olur.'], ['izler', 'İzleri ayır', 'Her iz ayrı WAV dosyası olur.'], ['sesx', 'Audition projesi', 'İzler ve klipler ayrı ayrı açılır.']];
 
-export function AktarSecimi({ tur, koy, videoVar, kapali }: { tur: AktarTuru; koy: (t: AktarTuru) => void; videoVar: boolean; kapali: boolean }) {
-  return <fieldset className="secenek yan" disabled={kapali}><legend>Ne hazırlansın?</legend>{TURLER.filter(([t]) => videoVar || t !== 'video').map(([t, ad, acik]) => <label key={t} className={tur === t ? 'secili' : ''}><input type="radio" name="aktarTuru" value={t} checked={tur === t} onChange={() => koy(t)} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>;
+const EKIP: Record<'gidis' | 'donus', [string, string]> = { gidis: ['Oyuncuya gönder', 'Okuyacağı replikler tek dosyada gider.'], donus: ['Kayıtlarımı gönder', 'Kayıtların tek dosyada yönetmene gider.'] };
+export function AktarSecimi({ tur, koy, videoVar, bagli, kapali }: { tur: AktarTuru; koy: (t: AktarTuru) => void; videoVar: boolean; bagli: boolean; kapali: boolean }) {
+  const dosya = <fieldset className="secenek yan" disabled={kapali}><legend>Ne hazırlansın?</legend>{TURLER.filter(([t]) => videoVar || t !== 'video').map(([t, ad, acik]) => <label key={t} className={tur === t ? 'secili' : ''}><input type="radio" name="aktarTuru" value={t} checked={tur === t} onChange={() => koy(t)} /><b>{ad}</b><span>{acik}</span></label>)}</fieldset>;
+  const ekip = <fieldset className="secenek ekip" disabled={kapali}><legend>Ekiple çalış</legend>{(bagli ? ['donus', 'gidis'] as const : ['gidis', 'donus'] as const).map(t => {
+    const [ad, acik] = EKIP[t], yok = t === 'donus' && !bagli;
+    return <label key={t} className={tur === t ? 'secili' : yok ? 'yok' : ''}><input type="radio" name="aktarTuru" value={t} checked={tur === t} disabled={yok} onChange={() => koy(t)} /><b>{ad}</b><span>{yok ? 'Yönetmenin yolladığı paketle açılan projede olur.' : acik}</span></label>;
+  })}</fieldset>;
+  return <div className="turler">{bagli ? <>{ekip}{dosya}</> : <>{dosya}{ekip}</>}</div>;
 }
 
 export function HamKalanlar({ p, izler, kapali }: { p: Proje; izler: ReadonlySet<Kimlik> | null; kapali: boolean }) {

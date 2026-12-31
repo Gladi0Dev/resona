@@ -14,6 +14,7 @@ import { VideoCubugu } from './KayitEkrani.tsx';
 import { Ayrac, degisken, Panel, Simge, Surgu, useBoy } from './ortak.tsx';
 import { ProjeHaritasi } from './ProjeHaritasi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
+import { YenidenBolumu } from './YenidenIste.tsx';
 
 export const secileniSil = (): void => {
   const p = proje(), { secili, seciliIz, seciliIsaret } = useArayuz.getState();
@@ -41,6 +42,7 @@ function Ozellikler({ boy }: { boy: number | undefined }) {
     <div className="bolum">
       <div className="ozB"><span className="renkK" style={degisken({ '--renk': k.renk ?? iz?.renk ?? '#7F8A8E' })} /><b className="kirp">{ad}</b><span className="k s2">{l.length === 1 && `${sayiYaz(k.uzunluk / p.oran)} sn`}</span></div>
       {l.length === 1 && replik?.metin && <p className="s2">{replik.metin}</p>}
+      {l.length === 1 && replik && <YenidenBolumu key={replik.id} p={p} r={replik} kapali={kapali} />}
       <div className="alan"><span>Ses düzeyi</span><Surgu kapali={kapali} etiket="Klibin ses düzeyi" deger={surguye(duzey)} sifir={75} yaz={x => dbYaz(surguden(x))} bitince={x => void islemUygula(klipKazanc(p, l.map(q => q.id), surguden(x)))} /></div>
       {l.some(q => q.kazanc !== duzey) && <p className="s2">Düzeyleri farklı, en yükseği yazıyor. Kaydırınca aralarındaki fark korunur.</p>}
       <div className="dugmeler"><button className="dg" disabled={kapali} title="Seçili klibi imlecin olduğu yerden ikiye böler" onClick={imlectenBol}><Simge ad="bol" />İmleçten böl</button><button className="dg" disabled={kapali} title="Seçili klibi çizelgeden kaldırır (Delete)" onClick={secileniSil}><Simge ad="cop" />Sil</button></div>
