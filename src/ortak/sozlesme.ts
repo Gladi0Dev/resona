@@ -53,7 +53,7 @@ export type ZincirKismasi = Record<Kimlik, (number | null)[]>;
 export interface ZincirDugumu { kimlik: string; etkin: boolean; karisim: number; ayar: Record<string, number> }
 
 export interface MiksKaynagi { id: Kimlik; yol: string; oran: number; kanal: number; kare: number }
-export interface MiksKlibi { kaynak: Kimlik; iz: number; bas: Ornek; uzunluk: Ornek; kaynakBas: number; kazanc: number; girisFade: Ornek; cikisFade: Ornek; kat: number }
+export interface MiksKlibi { kaynak: Kimlik; iz: number; bas: Ornek; uzunluk: Ornek; kaynakBas: number; kazanc: number; girisFade: Ornek; cikisFade: Ornek; girisCapraz?: boolean; cikisCapraz?: boolean; kat: number }
 export interface MiksIzi { id: Kimlik; kazanc: number; pan: number; mono: number; sustur: boolean; solo: boolean; zincir: ZincirDugumu[]; anaDisi?: boolean }
 export interface MiksGoruntusu { surum: number; oran: number; kaynaklar: MiksKaynagi[]; izler: MiksIzi[]; klipler: MiksKlibi[]; anaZincir: ZincirDugumu[]; anaKazanc: number; uzunluk: Ornek }
 export type MotorKomut =

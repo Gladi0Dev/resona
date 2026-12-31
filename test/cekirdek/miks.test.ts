@@ -59,6 +59,11 @@ test('44,1 kHz kaynak 48 kHz projede: konum tam, uzunluk yukarı yuvarlanır, si
   const c = cal(p, 5000, 2000, (_s, i) => Math.sin(2 * Math.PI * 1000 * i / 44100));
   for (let i = 0; i < 2000; i++) if (Math.abs(c[i * 2]! - Math.sin(2 * Math.PI * 1000 * (5000 - 480 + i) / 48000)) > 1e-4) throw new Error(`${i}`);
 });
+test('yumuşatmanın çapraz olup olmadığı motora taşınır; panelden verilen çapraz değildir', () => {
+  let p = ses(bosProje('x', 48000), 6000, 48000, 1, 0); const id = p.klipler[0]!.id, bak = (q: Proje): unknown[] => { const k = miksGoruntusu(q, 1, m => m.id).klipler[0]!; return [k.girisFade, k.girisCapraz, k.cikisFade, k.cikisCapraz]; };
+  p = uygula(p, I.klipFade(p, id, 'giris', 100)); expect(bak(p)).toEqual([100, false, 0, false]);
+  p = { ...p, klipler: p.klipler.map(k => ({ ...k, cikisFade: { uzunluk: 50, egri: 'kosinus' as const, bukum: 0, capraz: true } })) }; expect(bak(p)).toEqual([100, false, 50, true]);
+});
 test('bölünen klip ses değiştirmez: her oranda, her blok boyunda bit bit aynı', () => {
   const r = rast(11);
   for (let n = 0; n < 60; n++) {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { alimKur, alimYerlestir, belgeKur, srtEkle, uygula, yenidenIste } from '../../src/cekirdek/islemler.ts';
-import { adlariYaz, boyYaz, donusOzeti, gidisOzeti, okunacaklar, oyuncuSuzgeci, paketMetni, paketMi, sayiEkli, yenidenIstenir } from '../../src/arayuz/mantik/paket.ts';
+import { adlariYaz, boyYaz, donusOzeti, gidisOzeti, kesinPaketMi, okunacaklar, oyuncuSuzgeci, paketMetni, paketMi, sayiEkli, yenidenIstenir } from '../../src/arayuz/mantik/paket.ts';
 import { paketBagi } from '../../src/cekirdek/paket.ts';
 import { siradakiEksik, sirali } from '../../src/arayuz/mantik/replik.ts';
 import { PAKET_BAGI, type PaketOnizleme } from '../../src/ortak/paket.ts';
@@ -21,6 +21,7 @@ describe('sayı, boy ve ad yazımı', () => {
   it('boy okunur yazılır', () => expect([0, 1500, 48_300_000, 2_340_000_000].map(boyYaz)).toEqual(['1 KB', '2 KB', '48 MB', '2,3 GB']));
   it('çok karakter kısaltılır, tek kişi için kısaltılmaz', () => { expect(adlariYaz(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c, d, e'); expect(adlariYaz(['a', 'b', 'c', 'd', 'e', 'f'])).toBe('a, b, c, d ve 2 karakter daha'); });
   it('paket adı tanınır', () => expect(['a.resonapaket', 'A.RESONAPAKET.ZIP', 'x.zip', 'a.resona', 'a.mp4', 'resonapaket'].map(paketMi)).toEqual([true, true, true, false, false, false]));
+  it('kesin paket ile sıradan zip ayrılır', () => expect(['a.resonapaket', 'a.resonapaket.zip', 'x.zip', 'a.mp4'].map(kesinPaketMi)).toEqual([true, true, false, false]));
 });
 
 describe('gelen paketin anlatımı', () => {
@@ -33,6 +34,13 @@ describe('gelen paketin anlatımı', () => {
   it('dönüşte tek tür kayıt', () => { expect(yazi({ tur: 'donus', hedef: 'acik', donus: { ...D, kullanilacak: 12 } })).toEqual(['Hepsi yerine konacak.']); expect(yazi({ tur: 'donus', hedef: 'acik', donus: { ...D, kayit: 1, tekrara: 1 } })).toEqual(['Tekrarlara eklenecek.']); });
   it('eski metin ve sahipsiz uyarısı', () => expect(yazi({ tur: 'donus', hedef: 'baska', donus: { ...D, kullanilacak: 10, eskiMetin: 2, sahipsiz: 1, tekrara: 1 } }).slice(1)).toEqual(['2 kayıt eski metinle okunmuş. Dinleyip denetle.', '1 kaydın repliği projende yok. “Sahipsiz kayıtlar”da duracak.']));
   it('hepsi varsa eklenecek bir şey yok', () => expect(paketMetni(oz({ tur: 'donus', hedef: 'acik', donus: { ...D, ayni: 12 } }))).toMatchObject({ dugme: null, not: null, satirlar: [{ yazi: 'Hepsi sende zaten var.' }] }));
+  it('kayıtlar duruyor ama yerinde değilse yerine koymak önerilir', () => {
+    const m = (d: object): unknown[] => { const x = paketMetni(oz({ tur: 'donus', hedef: 'acik', donus: { ...D, ...d } })); return [x.dugme, ...x.satirlar.map(s => s.yazi)]; };
+    expect(m({ ayni: 12, yenidenKonacak: 12 })).toEqual(['Yerine koy', '12 kayıt sende zaten var ama yerinde değil.']); expect(m({ kayit: 1, ayni: 1, yenidenKonacak: 1 })).toEqual(['Yerine koy', 'Bu kayıt sende zaten var ama yerinde değil.']);
+    expect(m({ ayni: 12, yenidenKonacak: 5 })).toEqual(['Yerine koy', 'Hepsi sende zaten var ama 5’i yerinde değil.']); expect(m({ ayni: 12, yenidenKonacak: 0 })).toEqual([null, 'Hepsi sende zaten var.']);
+    expect(m({ kullanilacak: 4, ayni: 8, yenidenKonacak: 3 })).toEqual(['Kayıtları ekle', '4’ü yerine konacak, 8’i sende zaten var.', 'Sende olanların 3’ü yerinde değil, yerine konacak.']);
+  });
+  it('kopya: ne olduğu anlatılır, ayrı proje kurulabilir, odak Vazgeç’te', () => { const m = paketMetni(oz({ kopya: true, gidis: G }), 'Eski'); expect(m).toMatchObject({ dugme: 'Ayrı proje kur', odakVazgecte: true, proje: '1. Bölüm' }); expect(m.satirlar.map(s => s.yazi).join(' ')).toMatch(/bu bilgisayarda da duruyor.*Yönetmensen açmana gerek yok.*Oyuncuysan sana ayrı bir proje kurulur/); expect(m.not).toMatch(/“Eski” kapanır/); expect(paketMetni(oz({ gidis: G })).odakVazgecte).toBeUndefined(); expect(paketMetni(oz({ kopya: true, engel: 'Olmaz.' })).dugme).toBeNull(); });
   it('engel varsa yalnız ileti', () => { expect(paketMetni(oz({ engel: 'Olmaz.', gidis: G }))).toMatchObject({ dugme: null, not: null, satirlar: [{ yazi: 'Olmaz.' }] }); expect(paketMetni(oz({ tur: 'donus', hedef: 'yok', donus: D })).dugme).toBeNull(); });
 });
 
@@ -101,6 +109,25 @@ describe('pencerenin akışı', () => {
     durum(p); D_.duzenlemeAc(p.replikler[0]!); D_.taslakKoy({ metin: 'Yeni' }); ver('a'); await bekle(); expect(s().duzenlenen?.metin).toBe('Yeni'); expect(cagri).toEqual([]);
     olsun = false; await D_.paketiAl(); expect(cagri).toEqual(['yaz']); expect(s()).toMatchObject({ paketAliniyor: false, duzenlenen: { metin: 'Yeni' } }); expect(s().paketHatasi).toMatch(/kaydedilemedi/);
     olsun = true; await D_.paketiAl(); expect(cagri).toEqual(['yaz', 'yaz', 'al a']);
+  });
+  it('kayıt sürerken bırakılan dosya ve gelen paket görünür uyarıyla geri çevrilir', async () => {
+    durum(kur()); D_.useArayuz.setState({ kayit: { durum: 'kayitta', kalanSn: 0, replik: null, iz: null, izAdi: 'İz', bas: 0 } }); await D_.dosyalariBirak([dosya('a.resonapaket')]); expect(s().uyarilar).toMatchObject([{ duzey: 'uyari', konu: 'dosya', ileti: 'Kayıt sürerken dosya eklenmez. Önce kaydı durdur.' }]);
+    ver('a'); await bekle(); expect(s().paket).toBeNull(); expect(cagri).toEqual(['bırak a']); expect(s().uyarilar.at(-1)).toMatchObject({ duzey: 'uyari', konu: 'dosya' }); D_.useArayuz.setState({ kayit: { ...s().kayit, durum: 'yok' } });
+  });
+  it('açılışta açılamayan klasörün hatası sonraki dosyada kalkar', async () => { kopru['birakilanProje'] = async () => ({ tamam: false, kod: 'yok', ileti: 'Proje değil.' }); await D_.projeBirak(dosya('bos')); expect(s().uyarilar).toHaveLength(1); D_.dosyaUyarisiSil(); expect(s().uyarilar).toEqual([]); });
+  it('yazılmış istek notu paket hazırlanmadan önce projeye girer; kaydedilemezse paket hazırlanmaz', async () => {
+    const p = kaydet(kur(), 0), r = p.replikler[0]!; let olsun = true;
+    kopru['uygula'] = async () => { await bekle(); cagri.push('yaz'); return olsun ? T : { tamam: false, kod: 'x', ileti: 'Yazılamadı.' }; }; kopru['gidisPaketi'] = async () => { cagri.push('paket'); return T; };
+    durum(p); D_.istekNotuAc(r); D_.istekNotuKoy('daha hızlı'); D_.aktarAc('gidis'); expect(D_.proje()!.replikler[0]).toMatchObject({ durum: 'yeniden', yenidenNedeni: 'daha hızlı' }); await D_.gidisAl({ kisi: 'E', karakterler: [], video: false }); expect(cagri).toEqual(['yaz', 'paket']);
+    olsun = false; durum(null); durum(p); cagri.length = 0; D_.istekNotuAc(r); D_.istekNotuKoy('x'); await D_.gidisAl({ kisi: 'E', karakterler: [], video: false }); expect(cagri).toEqual(['yaz']); expect(s().istekNotu?.not).toBe('x'); expect(s().aktar).toMatchObject({ calisiyor: false, sonuc: { tamam: false } });
+  });
+  it('istek notu: yer değişince kaydolur, boş ya da dokunulmamış not istek yapmaz, düğme boş notla da ister', async () => {
+    const p = kaydet(kur(), 0), r = p.replikler[0]!, durumu = (): string => { const q = D_.proje()!.replikler[0]!; return `${q.durum}:${q.yenidenNedeni ?? ''}`; }, bas = (): void => { durum(null); durum(p); D_.replikSec(r); D_.istekNotuAc(r); };
+    kopru['uygula'] = async () => { cagri.push('yaz'); await bekle(); return T; };
+    bas(); D_.istekNotuKoy('hızlı'); D_.replikSec(p.replikler[1]!); expect(durumu()).toBe('yeniden:hızlı'); expect(s().istekNotu).toBeNull(); await bekle();
+    bas(); D_.istekNotuKoy('  '); D_.replikSec(p.replikler[1]!); expect(durumu()).toBe('kaydedildi:'); bas(); D_.istekNotuKoy('hızlı'); D_.istekNotuBirak(); D_.replikSec(p.replikler[1]!); expect(durumu()).toBe('kaydedildi:');
+    bas(); D_.useArayuz.setState({ ekran: 'duzelt', secili: new Set([p.klipler[0]!.id]) }); expect(s().istekNotu).not.toBeNull(); D_.istekNotuKoy('yavaş'); D_.useArayuz.setState({ secili: new Set() }); expect(durumu()).toBe('yeniden:yavaş'); expect(s().istekNotu).toBeNull(); await bekle();
+    bas(); await D_.taslagiYaz(true); expect(cagri).toHaveLength(3);
   });
   it('oyuncunun süzgeci açılışta kendine ayarlanır, “hepsi” seçilirse öyle hatırlanır', () => {
     const p = kur(), ayse = p.karakterler[0]!.id, tek = bagla({ ...p, replikler: p.replikler.map(r => r.karakter === ayse ? r : { ...r, durum: 'gereksiz' as const }) });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { donusecekVideo, donusturIletisi, projeDosyasiMi } from '../../cekirdek/yol.ts';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
 import { dosyaUyarisiSil, paketleriBirak, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
-import { paketMi } from '../mantik/paket.ts';
+import { kesinPaketMi, paketMi } from '../mantik/paket.ts';
 import { dosyadanAd, kisaYol, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
 
@@ -20,7 +20,7 @@ export function Acilis({ ustu }: { ustu: boolean }) {
     if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
     dosyaUyarisiSil();
     if (proje) void projeBirak(proje);
-    else if (paketler.length) void paketleriBirak(paketler);
+    else if (paketler.length && (!d || paketler.some(f => kesinPaketMi(f.name)))) void paketleriBirak(paketler);
     else if (d) void yeniDublaj(yazildi.current && ad.trim() ? ad.trim() : dosyadanAd(d.name), d, l.filter(f => f !== d));
     else if (klasor) void projeBirak(klasor);
     else if (oteki) uyar('uyari', donusturIletisi(oteki.name), undefined, 'dosya');

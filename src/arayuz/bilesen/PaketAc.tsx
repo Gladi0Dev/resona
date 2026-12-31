@@ -22,7 +22,7 @@ export function PaketAc({ o }: { o: PaketOnizleme }) {
     </div>
     <footer onKeyDown={e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }}>
       <span className="es s2 k" role="status">{aliniyor && `${m.suruyor}…`}</span>
-      {m.dugme ? <><button className="dg" disabled={aliniyor} onClick={kapat}>Vazgeç</button><button className="dg asil" ref={dugme} disabled={aliniyor} onClick={e => { if (e.detail < 2) void paketiAl(); }}>{m.dugme}</button></> : <button className="dg asil" ref={dugme} onClick={kapat}>Kapat</button>}
+      {m.dugme ? <><button className="dg" ref={m.odakVazgecte ? dugme : undefined} disabled={aliniyor} onClick={kapat}>Vazgeç</button><button className="dg asil" ref={m.odakVazgecte ? undefined : dugme} disabled={aliniyor} onClick={e => { if (e.detail < 2) void paketiAl(); }}>{m.dugme}</button></> : <button className="dg asil" ref={dugme} onClick={kapat}>Kapat</button>}
     </footer>
   </dialog>;
 }

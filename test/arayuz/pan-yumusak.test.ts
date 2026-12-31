@@ -33,6 +33,9 @@ describe('yumuşatma tutamağı', () => {
   it('içe çekince uzar, dışa çekince sıfırda kalkar', () => {
     expect(cekilenFade(0, 'giris', 5000, 100)).toBe(5000); expect(cekilenFade(5000, 'cikis', -700, 100)).toBe(5700); expect(cekilenFade(5000, 'giris', -9000, 100)).toBe(0); expect(cekilenFade(5000, 'cikis', 5000 - 100 * FADE_ESIK + 1, 100)).toBe(0);
   });
+  it('kısa yumuşatma başladığı yere dönünce silinmez, dışa çekilince kalkar', () => {
+    expect([[200, 'giris', 0], [200, 'cikis', -100], [200, 'giris', -400], [200, 'giris', 400], [200, 'cikis', 400]].map(([ilk, kenar, fark]) => cekilenFade(ilk as number, kenar as 'giris', fark as number, 100))).toEqual([200, 200, 0, 600, 0]); expect(cekilenFade(0, 'giris', 300, 100)).toBe(0);
+  });
   it('süre: virgül, nokta, boş; bozuk yazı alınmaz', () => {
     expect(['0,35', '0.35', ' 1,5 sn ', '2', ',5', '', '3saniye'].map(sureOku)).toEqual([0.35, 0.35, 1.5, 2, 0.5, 0, 3]);
     for (const x of ['-1', 'abc', '1:20', '1,2,3', '1e5']) expect(sureOku(x)).toBeNull();

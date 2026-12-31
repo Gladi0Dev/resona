@@ -6,6 +6,7 @@ import { alimlari, etkinVideo, sayilir, tamamMi } from './replik.ts';
 import { sayiYaz } from './yazim.ts';
 
 export const paketMi = (ad: string): boolean => /\.(resonapaket|zip)$/i.test(ad);
+export const kesinPaketMi = (ad: string): boolean => /\.resonapaket(\.zip)?$/i.test(ad);
 
 const BIRLER = ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'], ONLAR = ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'];
 export const sayiEkli = (n: number): string => `${n}’${n === 0 ? 'ı' : n % 10 ? BIRLER[n % 10] : n % 100 ? ONLAR[n % 100 / 10] : n % 1000 ? 'ü' : n % 1e6 ? 'i' : 'u'}`;
@@ -37,7 +38,7 @@ export function oyuncuSuzgeci(p: Proje): Kimlik | null {
 export const yenidenIstenir = (p: Proje, r: Replik): boolean => !metinsizMi(r) && !paketBagi(p) && (r.durum === 'yeniden' || tamamMi(r) || alimlari(p, r).length > 0);
 
 export interface PaketSatiri { simge: string; yazi: string; uyari?: true }
-export interface PaketMetni { baslik: string; proje: string | null; satirlar: PaketSatiri[]; not: string | null; dugme: string | null; suruyor: string }
+export interface PaketMetni { baslik: string; proje: string | null; satirlar: PaketSatiri[]; not: string | null; dugme: string | null; suruyor: string; odakVazgecte?: true }
 const satir = (simge: string, yazi: string | false, uyari = false): PaketSatiri[] => yazi === false ? [] : [{ simge, yazi, ...(uyari ? { uyari: true as const } : {}) }];
 const pay = (n: number, toplam: number): string => n === toplam ? (n === 1 ? '' : 'hepsi ') : `${sayiEkli(n)} `;
 
@@ -45,6 +46,8 @@ function gidisMetni(o: PaketOnizleme, acik: string | null): PaketMetni {
   const g = o.gidis ?? { replik: 0, onun: 0, karakterler: [], video: false, yeni: 0, degisen: 0, yeniden: 0, kalkan: 0 }, adlar = g.karakterler.length ? ` (${adlariYaz(g.karakterler)})` : '', yeni = o.hedef === 'yeni';
   const degisen = g.yeni + g.degisen + g.yeniden + g.kalkan, kapanir = acik !== null && o.hedef !== 'acik' ? `Açık projen “${acik}” kapanır, yaptıkların kayıtlı.` : null, baslik = o.kisi ? `${o.kisi} için paket` : 'Ekip paketi';
   const istek = satir('yeniden', g.yeniden > 0 && `${g.yeniden} replik yeniden isteniyor.`, true), video = satir('video', g.video && 'Video içinde.');
+  if (o.kopya) return { baslik, proje: o.projeAdi, odakVazgecte: true, dugme: 'Ayrı proje kur', suruyor: 'Proje kuruluyor', not: kapanir, satirlar: [
+    ...satir('uyar', 'Bu paketi hazırlayan proje bu bilgisayarda da duruyor.', true), ...satir('disa', 'Yönetmensen açmana gerek yok, paketi oyuncuna gönder.'), ...satir('replikler', 'Oyuncuysan sana ayrı bir proje kurulur. Buradaki projeye dokunulmaz.')] };
   if (yeni) return { baslik, proje: o.projeAdi, satirlar: [...satir('replikler', g.replik > 0 && `${g.replik} replik${g.onun ? `, ${g.replik === 1 ? '' : pay(g.onun, g.replik)}senin${adlar}` : ''}.`), ...istek, ...video], not: kapanir, dugme: 'Projeyi kur', suruyor: 'Proje kuruluyor' };
   return {
     baslik, proje: o.hedefAdi ?? o.projeAdi, suruyor: 'Proje güncelleniyor', dugme: degisen || g.video ? 'Projemi güncelle' : null, not: degisen || g.video ? ['Kayıtlarına dokunulmaz.', kapanir].filter(Boolean).join(' ') : null,
@@ -52,13 +55,14 @@ function gidisMetni(o: PaketOnizleme, acik: string | null): PaketMetni {
   };
 }
 function donusMetni(o: PaketOnizleme, acik: string | null): PaketMetni {
-  const d = o.donus ?? { kayit: 0, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: 0, sahipsiz: 0, yeniReplik: 0 }, kisi = o.kisi || 'Oyuncu', n = d.kayit, bos = n === 0 || d.ayni === n;
+  const d = o.donus ?? { kayit: 0, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: 0, sahipsiz: 0, yeniReplik: 0 }, kisi = o.kisi || 'Oyuncu', n = d.kayit, donecek = d.yenidenKonacak ?? 0, yalnizEski = n > 0 && (d.ayni === n || donecek === n), bos = n === 0 || (yalnizEski && !donecek);
   const parcalar = ([[d.kullanilacak, 'yerine konacak'], [d.tekrara, 'tekrarlara eklenecek'], [d.ayni, 'sende zaten var']] as const).filter(([x]) => x > 0).map(([x, ne]) => `${pay(x, n)}${ne}`);
-  const ozet = !n ? 'Pakette kayıt yok.' : d.ayni === n ? (n === 1 ? 'Bu kayıt sende zaten var.' : 'Hepsi sende zaten var.') : parcalar.length ? `${parcalar.join(', ')}.` : `${n} kayıt var.`;
+  const ozet = !n ? 'Pakette kayıt yok.' : yalnizEski && donecek ? (n === 1 ? 'Bu kayıt sende zaten var ama yerinde değil.' : donecek === n ? `${n} kayıt sende zaten var ama yerinde değil.` : `Hepsi sende zaten var ama ${sayiEkli(donecek)} yerinde değil.`) : d.ayni === n ? (n === 1 ? 'Bu kayıt sende zaten var.' : 'Hepsi sende zaten var.') : parcalar.length ? `${parcalar.join(', ')}.` : `${n} kayıt var.`;
   return {
-    baslik: n ? `${kisi} ${n} kayıt gönderdi` : `${kisi} paket gönderdi`, proje: o.hedefAdi ?? o.projeAdi, dugme: bos ? null : 'Kayıtları ekle', suruyor: 'Kayıtlar ekleniyor',
+    baslik: n ? `${kisi} ${n} kayıt gönderdi` : `${kisi} paket gönderdi`, proje: o.hedefAdi ?? o.projeAdi, dugme: bos ? null : yalnizEski ? 'Yerine koy' : 'Kayıtları ekle', suruyor: yalnizEski ? 'Kayıtlar yerine konuyor' : 'Kayıtlar ekleniyor',
     not: bos ? null : [acik !== null && o.hedef === 'baska' && `Açık projen “${acik}” kapanır, yaptıkların kayıtlı.`, 'Eski kayıtların silinmez.'].filter(Boolean).join(' '),
     satirlar: [...satir(bos ? 'tik' : 'alimlar', ozet.charAt(0).toLocaleUpperCase('tr') + ozet.slice(1)), ...(bos ? [] : [
+      ...satir('yeniden', !yalnizEski && donecek > 0 && `Sende olanların ${sayiEkli(donecek)} yerinde değil, yerine konacak.`),
       ...satir('arti', d.yeniReplik > 0 && `${d.yeniReplik} serbest kayıt listeye yeni satır olarak eklenecek.`),
       ...satir('uyar', d.eskiMetin > 0 && `${d.eskiMetin} kayıt eski metinle okunmuş. Dinleyip denetle.`, true),
       ...satir('uyar', d.sahipsiz > 0 && `${d.sahipsiz} kaydın repliği projende yok. “Sahipsiz kayıtlar”da duracak.`, true)])],

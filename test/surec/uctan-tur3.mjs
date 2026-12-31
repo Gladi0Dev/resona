@@ -25,8 +25,10 @@ const L = [[1, 2.4, 'Ayşe: Geldin demek.'], [4, 5.4, 'Ali: Yol uzundu.'], [7, 8
 
 await bolum('acilis', async () => {
   fs.writeFileSync(y('bozuk.srt'), 'bu bir altyazı değil'); fs.writeFileSync(y('film.mkv'), Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]));
-  await birak(y('bozuk.srt')); denet('açılışa video olmayan dosya bırakınca söylenir', await var_(/bir MP4 video bırak/), await hepsi());
+  await birak(y('bozuk.srt')); denet('açılışa video olmayan dosya bırakınca söylenir', await var_(/bir MP4 video ya da ekip paketi bırak/), await hepsi());
   await birak(y('film.mkv')); denet('ardından gelen uyarı eskisinin yerine geçer', (await yazilar('.uyariS')).length === 1 && await var_(/film\.mkv/), await hepsi()); await temizle();
+  const { mp4 } = filmUret(k, { sure: 3, boy: '320x180', bipler: [1], ad: 'kisa' }), data = { items: [], files: [y('alt.zip'), mp4], dragOperationsMask: 1 }; fs.writeFileSync(y('alt.zip'), 'zip değil'); for (const type of ['dragEnter', 'dragOver', 'drop']) await u.cdp('Input.dispatchDragEvent', { type, x: 500, y: 330, data });
+  const p = await u.projede(q => q.videolar.length === 1, 'video ve zip'); await u.kadar('!!document.querySelector(".uyariS")'); denet('videoyla birlikte bırakılan zip videoyu yutmaz, zip de söylenir', p.ad === 'kisa' && await var_(/alt\.zip|Bu dosya türü açılamıyor/), await hepsi()); await temizle();
 });
 
 await bolum('altyazi', async () => {

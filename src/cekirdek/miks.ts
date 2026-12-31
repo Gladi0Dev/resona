@@ -78,7 +78,7 @@ export function miksGoruntusu(p: Proje, surum: number, yolCoz: (medya: Medya) =>
     if (iz === undefined || !c) continue;
     const { s, bas } = c;
     klipler.push({ kaynak: s.id, iz, bas: k.bas, uzunluk: k.uzunluk, kaynakBas: kaynakYeri(k, bas, s.oran, p.oran),
-      kazanc: dbDogrusal(k.kazanc) * (k.fazTers ? -1 : 1) * c.esit, girisFade: k.girisFade?.uzunluk ?? 0, cikisFade: k.cikisFade?.uzunluk ?? 0, kat: k.kat });
+      kazanc: dbDogrusal(k.kazanc) * (k.fazTers ? -1 : 1) * c.esit, girisFade: k.girisFade?.uzunluk ?? 0, cikisFade: k.cikisFade?.uzunluk ?? 0, girisCapraz: k.girisFade?.capraz === true, cikisCapraz: k.cikisFade?.capraz === true, kat: k.kat });
   }
   return { surum, oran: p.oran, kaynaklar, izler, klipler, anaZincir: zincirKur(p.master.efektler), anaKazanc: p.master.sustur ? 0 : dbDogrusal(p.master.kazanc) * (p.master.fazTers ? -1 : 1), uzunluk };
 }

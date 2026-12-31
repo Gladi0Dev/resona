@@ -4,7 +4,7 @@ import { PAN_ESIK, panSuruk, panTus, panYaz } from '../mantik/pan.ts';
 import { degisken } from './ortak.tsx';
 
 export function Pan({ deger, etiket, kapali, bitince }: { deger: number; etiket: string; kapali: boolean; bitince: (v: number) => void }) {
-  const [gecici, koy] = useState<number | null>(null), v = gecici ?? deger, son = useRef<number | null>(null), tut = useRef<{ x: number; ilk: number; basladi: boolean } | null>(null);
+  const [gecici, koy] = useState<number | null>(null), v = gecici ?? deger, son = useRef<number | null>(null), tut = useRef<{ x: number; ilk: number; ince: boolean; basladi: boolean } | null>(null);
   const dene = (x: number | null): void => { son.current = x; koy(x); };
   const birak = (iptal: boolean): void => {
     const y = son.current;
@@ -24,15 +24,16 @@ export function Pan({ deger, etiket, kapali, bitince }: { deger: number; etiket:
   const bas = (e: PE): void => {
     if (e.button || kapali) return;
     yaziKutusunuBirak(); e.currentTarget.setPointerCapture(e.pointerId);
-    tut.current = { x: e.clientX, ilk: deger, basladi: false };
+    tut.current = { x: e.clientX, ilk: deger, ince: e.shiftKey, basladi: false };
   };
   const cek = (e: PE): void => {
     const t = tut.current;
     if (!t) return;
     if (!e.buttons) return birak(false);
     if (!t.basladi && Math.abs(e.clientX - t.x) < PAN_ESIK) return;
+    if (t.ince !== e.shiftKey) { if (t.basladi) { t.x = e.clientX; t.ilk = son.current ?? t.ilk; } t.ince = e.shiftKey; }
     t.basladi = true;
-    dene(panSuruk(t.ilk, e.clientX - t.x, e.shiftKey));
+    dene(panSuruk(t.ilk, e.clientX - t.x, t.ince));
   };
   const tus = (e: KeyboardEvent): void => {
     const y = kapali || e.ctrlKey || e.altKey || e.metaKey ? null : panTus(son.current ?? deger, e.key, e.shiftKey);

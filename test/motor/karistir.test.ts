@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { MiksGoruntusu, MiksKlibi } from '../../src/ortak/sozlesme.ts';
-import { gerekenler, karistir, type KaynakOku } from '../../src/motor/karistir.ts';
+import { gerekenler, izBilgisi, karistir, type KaynakOku } from '../../src/motor/karistir.ts';
 import { AkisCevirici } from '../../src/ana/akis-cevirici.ts';
 
 const klip = (k: Partial<MiksKlibi>): MiksKlibi => ({ kaynak: 'a', iz: 0, bas: 0, uzunluk: 1000, kaynakBas: 0, kazanc: 1, girisFade: 0, cikisFade: 0, kat: 0, ...k });
@@ -48,10 +48,17 @@ describe('karistir', () => {
   });
   test('binen klipte yalnız üstteki duyulur; geçişte toplam ağırlık 1 kalır', () => {
     const bir: KaynakOku = (_k, _b, n) => new Float32Array(n).fill(1);
-    const c = hepsi(g([klip({ uzunluk: 1000 }), klip({ bas: 400, uzunluk: 200, kat: 1, girisFade: 50, cikisFade: 50 })]), 0, 1000, [128], bir);
+    const c = hepsi(g([klip({ uzunluk: 1000 }), klip({ bas: 400, uzunluk: 200, kat: 1, girisFade: 50, cikisFade: 50, girisCapraz: true, cikisCapraz: true })]), 0, 1000, [128], bir);
     for (let n = 0; n < 1000; n++) expect(Math.abs(c[2 * n]! - 1)).toBeLessThan(1e-6);
     const ust = hepsi(g([klip({ uzunluk: 1000, kazanc: 0.25 }), klip({ bas: 400, uzunluk: 200, kat: 1 })]), 0, 1000, [100], bir);
     expect([ust[2 * 399], ust[2 * 400], ust[2 * 599], ust[2 * 600]]).toEqual([0.25, 1, 1, 0.25]);
+  });
+  test('yumuşak giriş ve çıkış alttaki klibi açmaz, sessizden açılıp sessize iner; çapraz olan kenar açar', () => {
+    const bir: KaynakOku = (k, _b, n) => new Float32Array(n * 2).fill(k === 0 ? 1 : 0), ust = (ek: Partial<MiksKlibi>) => hepsi(g([klip({}), klip({ kaynak: 'b', bas: 300, uzunluk: 600, kat: 1, girisFade: 200, cikisFade: 200, ...ek })]), 0, 1000, [77], bir);
+    const s = ust({}); for (let n = 0; n < 1000; n++) expect(s[2 * n]).toBe(n < 300 || n >= 900 ? 1 : 0);
+    const giris = ust({ girisCapraz: true }), cikis = ust({ cikisCapraz: true }); expect([giris[600]! > 0.99, giris[2 * 899], cikis[600], cikis[2 * 899]! > 0.99]).toEqual([true, 0, 0, true]);
+    const yalniz = hepsi(g([klip({ girisFade: 200, cikisFade: 200 })]), 0, 1000, [77], () => null), tek = (x: object) => hepsi(g([klip({ girisFade: 200, cikisFade: 200, ...x })]), 0, 1000, [77]); expect(yalniz.every(x => x === 0)).toBe(true); expect(tek({})).toEqual(tek({ girisCapraz: true, cikisCapraz: true }));
+    const imza = (x: object): string => izBilgisi(g([klip({ girisFade: 9, ...x })]), 0)!.imza; expect(new Set([imza({}), imza({ girisCapraz: true }), imza({ cikisCapraz: true })]).size).toBe(3); expect(imza({ girisCapraz: false })).toBe(imza({}));
   });
   test('fade uçları: ilk ve son örnek sıfıra yakın, tepe 1', () => {
     const bir: KaynakOku = (_k, _b, n) => new Float32Array(n).fill(1);
