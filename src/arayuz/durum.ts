@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { AygitBilgisi, AyirAyari, Dert, Durum, EfektListesi, GuzelAyar, Islem, KopruOlay, ProjeOzeti, SesDurumu, SesKipi, SesOnerisi, Sonuc, ZincirKismasi } from '../ortak/sozlesme.ts';
+import type { OdaAcAyari, OdaDurumu } from '../ortak/oda.ts';
 import type { DonusAyari, GidisAyari, PaketOnizleme } from '../ortak/paket.ts';
 import type { Isaret, Iz, Kimlik, Klip, Proje, Replik } from '../ortak/proje.ts';
 import { alimiAyir, alimSec, altindakiEskiler, binenReplikler, isaretEkle, kayitlariTasi, klipSil, klipTasiYeniIze, metinsizMi, ozgunSes, SRT_ISLERI, uygula, yalnizIsaret, yenidenIste, yerindeKalanlar } from '../cekirdek/islemler.ts';
@@ -13,6 +14,7 @@ import { anlikKonum, type SaatAni } from './mantik/esleme.ts';
 import { komsuIsaret } from './mantik/isaret.ts';
 import { ayarBos, dinlemeYeri, hepsininAyari, isinHami, izAyari, oyuncuSesleri, seciliSes, sesHali, tamHam } from './mantik/guzel.ts';
 import { paketBagi } from '../cekirdek/paket.ts';
+import { odaTazele } from './mantik/oda.ts';
 import { oyuncuSuzgeci, paketMetni, paketMi, yenidenIstenir } from './mantik/paket.ts';
 import { alimlari, hedefBul, imlecSiniri, imlectenHedef, isaretliUzunluk, klipAlimi, kullanilan, projeUzunlugu, karakteri, repligiCalan, replikAdi, replikYaz, siradakiEksik, sirali, suzulen, yerineSec } from './mantik/replik.ts';
 import { mikrofonOlu, sessizligiIzle, TAKIP_YOK } from './mantik/seviye.ts';
@@ -36,6 +38,7 @@ export type AktarTuru = 'video' | 'wav' | 'izler' | 'sesx' | 'gidis' | 'donus';
 interface AktarmaSonucu { tamam: boolean; vazgecildi?: true; ileti: string; notlar: string[]; klasor: boolean; lufs?: number | null; tepeDb?: number | null }
 export interface GuzelIsi { no: number; is: Kimlik | null; ad: string; klipler: ReadonlySet<Kimlik>; oran: number; vazgeciliyor: boolean }
 export type Taraf = 'once' | 'sonra';
+export type OdaPenceresi = { tur: 'ac' | 'katil' | 'karakterler' | 'kapat' | 'ayril' } | { tur: 'cikar'; uye: string; ad: string };
 const PAKET_YOK = { paket: null, paketAliniyor: false, paketHatasi: null } as const;
 const aktarmaHatasi = (ileti: string): AktarmaSonucu => ({ tamam: false, ileti, notlar: [], klasor: false });
 interface ArayuzDurumu {
@@ -43,6 +46,7 @@ interface ArayuzDurumu {
   mesgul: string | null;
   ekran: Ekran; aktarAcik: boolean; aktarTuru: AktarTuru | null; noktaAcik: boolean; hakkindaAcik: boolean; aktar: { calisiyor: boolean; oran: number; sira: [number, number] | null; sonuc: AktarmaSonucu | null };
   paket: PaketOnizleme | null; paketAliniyor: boolean; paketHatasi: string | null; paketSirada: number;
+  oda: OdaDurumu | null; odaAcik: boolean; odaPencere: OdaPenceresi | null; metniDegisen: Kimlik | null;
   replik: Kimlik | null; duzenlenen: Taslak | null; istekNotu: IstekNotu | null; karakter: Kimlik | null; secili: ReadonlySet<Kimlik>; arac: 'sec' | 'kes';
   imlec: number; caliyor: boolean; dinlenen: Kimlik | null;
   hiz: number; dongu: { acik: boolean; cizilen: Aralik | null }; prova: { kalanSn: number; replik: Kimlik | null; bas: number } | null;
@@ -76,7 +80,7 @@ function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
 }
 
 export const useArayuz = create<ArayuzDurumu>(() => ({
-  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null }, ...PAKET_YOK, paketSirada: 0,
+  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null }, ...PAKET_YOK, paketSirada: 0, oda: null, odaAcik: false, odaPencere: null, metniDegisen: null,
   replik: null, duzenlenen: null, istekNotu: null, karakter: null, secili: new Set(), arac: 'sec', imlec: 0, caliyor: false, dinlenen: null,
   hiz: 1, dongu: { acik: false, cizilen: null }, prova: null,
   kayit: KAYIT_YOK, kayitIz: null, sonKayit: null, seciliIz: null, seciliIsaret: null, gorunum: { bas: 0, sik: 480 }, en: 1000, izBoy: IZ_BOY_VARSAYILAN, dikey: 0, seritGorunum: null, acikAlimlar: null, boylar: {}, izBoylari: {},
@@ -202,7 +206,7 @@ function paketGeldi(o: PaketOnizleme): void {
   if (s.paketAliniyor || kayitta(s)) { paketiBirak(o.kimlik); return s.paketAliniyor ? uyar('bilgi', 'Bir paket ekleniyor. Bitince ötekini yeniden aç.') : uyar('uyari', 'Kayıt sürüyor. Önce kaydı durdur, sonra paketi yeniden aç.', undefined, 'dosya'); }
   if (s.paket && s.paket.kimlik !== o.kimlik) paketiBirak(s.paket.kimlik);
   surukIptal(); dur();
-  koy({ ...PAKET_YOK, paket: o, noktaAcik: false, hakkindaAcik: false, ...(s.aktar.calisiyor ? {} : { aktarAcik: false }) });
+  koy({ ...PAKET_YOK, paket: o, noktaAcik: false, hakkindaAcik: false, odaAcik: false, odaPencere: null, ...(s.aktar.calisiyor ? {} : { aktarAcik: false }) });
 }
 export function paketKapat(): void {
   const { paket, paketAliniyor } = al();
@@ -222,6 +226,17 @@ export async function paketiAl(): Promise<void> {
   koy(PAKET_YOK);
   uyar(y.deger.notlar.length ? 'uyari' : 'bilgi', [y.deger.ileti, ...y.deger.notlar].join(' '));
   void siradakiPaket();
+}
+export const odaPenceresiAc = (odaPencere: OdaPenceresi): void => { if (kayitta()) return; void taslagiYaz(); koy({ odaPencere, odaAcik: false }); };
+export const odaPenceresiKapat = (): void => koy({ odaPencere: null });
+const YAZILAMADI: Sonuc<never> = { tamam: false, kod: 'yazi', ileti: 'Yazdığın metin kaydedilemedi. Vazgeç, metni kaydet, sonra yeniden dene.' };
+export const odaIsi = <T>(is: () => Promise<Sonuc<T>>): Promise<Sonuc<T>> => is().catch((h: unknown) => { console.error(h); return { tamam: false as const, kod: 'ic', ileti: 'Program bu işi yapamadı. Kayıtların duruyor. Bir daha dene; olmazsa programı kapatıp aç.' }; });
+export const odayiAc = async (ayar: OdaAcAyari): Promise<Sonuc> => (await yaziyiBekle()) ? odaIsi(() => kopru().odaAc(ayar)) : YAZILAMADI;
+export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
+  if (!(await yaziyiBekle())) return YAZILAMADI;
+  surukIptal(); dur();
+  if (!proje()) koy({ uyarilar: [] });
+  return mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
 }
 async function istenenProjeyiAc(): Promise<void> {
   const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };
@@ -337,6 +352,7 @@ useArayuz.subscribe((s, once) => {
   const p = projesi(s), k = s.secili.size === 1 && s.seciliIsaret === null ? p?.klipler.find(x => s.secili.has(x.id)) : undefined;
   if (!k || klipAlimi(p!, k).replik?.id !== s.istekNotu.replik) void taslagiYaz();
 });
+useArayuz.subscribe((s, once) => { if (s.metniDegisen !== null && (s.replik !== once.replik || s.kayit.durum !== once.kayit.durum)) koy({ metniDegisen: null }); });
 async function taslagiGonder(): Promise<boolean> {
   const t = al().duzenlenen, p = proje(), r = t && p?.replikler.find(x => x.id === t.replik);
   if (!t) return true;
@@ -615,6 +631,7 @@ export function olayIsle(o: KopruOlay): void {
       return;
     }
     case 'paket': return paketGeldi(o.onizleme);
+    case 'oda': return koy(s => o.oda ? { oda: odaTazele(s.oda, o.oda) } : { oda: null, odaAcik: false, ...(s.odaPencere && s.odaPencere.tur !== 'ac' && s.odaPencere.tur !== 'katil' ? { odaPencere: null } : {}) });
     case 'projeIstendi': return void istenenProjeyiAc();
     case 'kapaniyor': return void yaziyiBitir().then(() => kopru().kapanisHazir()).catch(h => console.error(h));
     case 'uyari':
@@ -633,10 +650,12 @@ function isinAyariDegisti(once: Proje, yeni: Proje, g: GuzelIsi): boolean {
   return yeni.izler.some(z => { const e = eski.get(z.id); return !!e && izler.has(z.id) && JSON.stringify(guzelAyar(e)) !== JSON.stringify(guzelAyar(z)); });
 }
 const IZSIZ = { duzenlenen: null, istekNotu: null, kayitIz: null, sonKayit: null, seciliIz: null, seciliIsaret: null, seritGorunum: null, acikAlimlar: null, guzelIz: null, guzelIsi: null, guzelNotlar: null, karsi: null, oneri: null } as const;
+const degisenMetin = (s: ArayuzDurumu, yeni: Proje): boolean => { const metni = (p: Proje | null | undefined): string | undefined => p?.replikler.find(r => r.id === s.replik)?.metin, m = metni(yeni); return !!s.oda && !s.oda.yonetmen && s.kayit.durum === 'yok' && s.mesgul === null && bekleyen === 0 && !temizle && !adimda && m !== undefined && m !== (metni(s.durum?.proje) ?? m); };
 const metinliVar = (l: readonly Replik[]): boolean => l.some(r => !metinsizMi(r));
 function durumIsle(d: Durum): void {
   const s = al(), yeni = d.proje, ayni = s.durum?.proje?.id === yeni?.id;
   const ek: Partial<ArayuzDurumu> = { durum: d };
+  if (!ayni) Object.assign(ek, { metniDegisen: null, odaAcik: false, odaPencere: s.odaPencere?.tur === 'katil' ? s.odaPencere : null, ...(yeni ? {} : { oda: null }) }); else if (yeni && degisenMetin(s, yeni)) ek.metniDegisen = s.replik;
   if (bekleyen === 0 || temizle || !ayni) { ek.onizleme = null; temizle = false; }
   if (!yeni) {
     Object.assign(ek, { replik: null, secili: new Set(), imlec: 0, caliyor: false, dinlenen: null, prova: null, hiz: 1, dongu: { acik: false, cizilen: null }, aktarAcik: false, noktaAcik: false, ekran: 'kayit', karakter: null, kayit: KAYIT_YOK, ...IZSIZ, uyarilar: [] });
