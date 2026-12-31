@@ -23,8 +23,8 @@ export interface PaketBagi { proje: Kimlik; ad: string; kisi: string; paket: Kim
 
 export interface PaketOnizleme {
   kimlik: Kimlik; tur: PaketTuru; dosyaAdi: string; projeAdi: string; kisi: string; boy: number;
-  hedef: 'yeni' | 'acik' | 'baska' | 'yok'; hedefAdi: string | null; engel: string | null;
+  hedef: 'yeni' | 'acik' | 'baska' | 'yok'; hedefAdi: string | null; engel: string | null; kopya?: true;
   gidis?: { replik: number; onun: number; karakterler: string[]; video: boolean; yeni: number; degisen: number; yeniden: number; kalkan: number };
-  donus?: { kayit: number; ayni: number; kullanilacak: number; tekrara: number; eskiMetin: number; sahipsiz: number; yeniReplik: number };
+  donus?: { kayit: number; ayni: number; kullanilacak: number; tekrara: number; eskiMetin: number; sahipsiz: number; yeniReplik: number; yenidenKonacak?: number };
 }
 export interface PaketSonucu { ileti: string; notlar: string[] }
