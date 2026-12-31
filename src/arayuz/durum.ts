@@ -236,7 +236,21 @@ export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
   if (!(await yaziyiBekle())) return YAZILAMADI;
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
-  return mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
+  const y = await mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
+  if (y.tamam) okunanlariGoster(karakterler);
+  return y;
+}
+function okunanlariGoster(karakterler: readonly Kimlik[]): void {
+  const p = proje();
+  if (!p || kayitta() || !karakterler.every(id => p.karakterler.some(k => k.id === id))) return;
+  karakterSec(karakterler.length === 1 ? karakterler[0]! : null);
+  const l = sirali(p).filter(r => karakterler.includes(r.karakter)), yeni = l.some(r => r.id === al().replik) ? null : siradakiEksik(l, null) ?? l[0];
+  if (yeni) replikSec(yeni);
+}
+export async function odaKarakterleri(karakterler: Kimlik[]): Promise<Sonuc> {
+  const y = await odaIsi(() => kopru().odaKarakterler(karakterler));
+  if (y.tamam) okunanlariGoster(karakterler);
+  return y;
 }
 async function istenenProjeyiAc(): Promise<void> {
   const ac = async (): Promise<void> => { await cagir(kopru().istenenProje()); };

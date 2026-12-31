@@ -1,4 +1,4 @@
-import type { OdaDurumu, OdaKisisi, OdaReplikHali } from '../../ortak/oda.ts';
+import { ODA_SINIR, type OdaDurumu, type OdaKisisi, type OdaReplikHali } from '../../ortak/oda.ts';
 import { saatYaz } from './yazim.ts';
 
 const iki = (n: number): string => String(n).padStart(2, '0');
@@ -22,7 +22,7 @@ export function odaDugmesi(o: OdaDurumu): { yazi: string; renk: OdaRengi } {
   if (o.baglanti === 'koptu') return { yazi: `Bağlantı yok${kalan ? ` · ${kalan}` : ''}`, renk: 'uyari' };
   if (o.baglanti === 'baglaniyor') return { yazi: 'Bağlanılıyor…', renk: 'yok' };
   if (o.degisiklik > 0) return { yazi: `${o.degisiklik} değişiklik bekliyor`, renk: 'is' };
-  if (kalan && (o.kendiliginden || o.giden.oran !== null)) return { yazi: `${kalan} kayıt gidiyor`, renk: 'iyi' };
+  if (kalan) return o.kendiliginden || o.giden.oran !== null ? { yazi: `${kalan} kayıt gidiyor`, renk: 'iyi' } : { yazi: `${kalan} kayıt gönderilmedi`, renk: 'is' };
   if (o.gelen.sayi > 0) return { yazi: `${o.gelen.sayi} kayıt geliyor`, renk: 'iyi' };
   if (o.video) return { yazi: videoYaz(o.video), renk: 'iyi' };
   return { yazi: `Oda: ${sayisi(o)}`, renk: 'iyi' };
@@ -39,28 +39,34 @@ export function kisiHali(k: OdaKisisi, bagliyim: boolean, simdi = new Date()): s
 
 export type OdaIsi = 'dene' | 'gonder' | 'kaldir';
 export interface OdaNotu { yazi: string; uyari: boolean; isler: OdaIsi[] }
-const SORUN = {
-  kota: 'Odadaki yer doldu. Yönetmen gelen kayıtları alınca açılır.', yer: 'Diskte yer kalmadı. Yer açınca kendiliğinden sürer.',
-  gonderilemedi: 'Bir kayıt gönderilemedi. “Kayıtlarımı gönder…” ile paket yap.',
+const YER = 'Diskte yer kalmadı. Yer açınca kendiliğinden sürer.', SORUN = {
+  oyuncu: { kota: 'Odadaki yer doldu. Yönetmen gelen kayıtları alınca açılır.', yer: YER, gonderilemedi: 'Bir kayıt gönderilemedi. “Kayıtlarımı gönder…” ile paket yap.' },
+  yonetmen: { kota: 'Odadaki yer doldu. Gelen kayıtlar alındıkça açılır.', yer: YER, gonderilemedi: 'Bir dosya oyunculara gönderilemedi. “Oyuncuya gönder…” ile paket yap.' },
 };
 function bitisNotu(o: OdaDurumu): OdaNotu {
-  const son: OdaIsi[] = [...(gitmeyen(o) ? ['gonder' as const] : []), 'kaldir'];
+  const gonder: OdaIsi[] = gitmeyen(o) ? ['gonder'] : [], son: OdaIsi[] = [...gonder, 'kaldir'];
   switch (o.neden) {
     case 'atildin': return { yazi: 'Yönetmen seni odadan çıkardı. Kayıtların bu bilgisayarda duruyor.', uyari: true, isler: son };
-    case 'eskiSurum': return { yazi: 'Bu oda daha yeni bir Resona istiyor. Önce Resona’yı güncelle.', uyari: true, isler: [] };
-    case 'anahtarYok': return { yazi: 'Bu bilgisayar odanın anahtarını açamadı. Yeni davetle yeniden katıl.', uyari: true, isler: [] };
+    case 'eskiSurum': return { yazi: 'Bu oda daha yeni bir Resona istiyor. Önce Resona’yı güncelle.', uyari: true, isler: gonder };
+    case 'anahtarYok': return { yazi: `Bu bilgisayar odanın anahtarını açamadı. Odayı kaldır, sonra ${o.yonetmen ? 'yeni oda aç' : 'davetle yeniden katıl'}.`, uyari: true, isler: son };
     case 'baskaYerde': return { yazi: 'Bu oda şu anda başka bir yerde açık.', uyari: true, isler: ['dene'] };
     default: return { yazi: 'Oda kapandı. Projen ve kayıtların duruyor.', uyari: false, isler: son };
   }
 }
 export function odaNotlari(o: OdaDurumu): OdaNotu[] {
   if (o.baglanti === 'bitti') return [bitisNotu(o)];
-  const kalan = gitmeyen(o);
+  const kalan = gitmeyen(o), ben = o.kisiler.find(k => k.ben);
   return [
-    ...(o.sorun ? [{ yazi: SORUN[o.sorun], uyari: true, isler: [] }] : []),
+    ...(o.sorun ? [{ yazi: SORUN[o.yonetmen ? 'yonetmen' : 'oyuncu'][o.sorun], uyari: true, isler: !o.yonetmen && o.sorun === 'gonderilemedi' ? ['gonder' as const] : [] }] : []),
     ...(o.baglanti === 'koptu' ? [{ yazi: `İnternet gelince kendiliğinden bağlanır. Kaydetmeye devam edebilirsin${kalan ? `, ${kalan} kaydın sırada` : ''}.`, uyari: true, isler: ['dene' as const] }] : []),
     ...(o.yonetmen && o.gelen.bekler ? [{ yazi: 'Gelen kayıtlar işin bitince eklenecek.', uyari: false, isler: [] }] : []),
+    ...(!o.yonetmen && o.baglanti === 'bagli' && ben?.karakterler.length && !ben.toplam ? [{ yazi: 'Seçtiğin karakterlerin repliği kalmadı. “Karakterlerim…”den yeniden seç.', uyari: true, isler: [] }] : []),
   ];
+}
+const DAVET_BASI = new RegExp([...'RESONA1'].join('[\\s\\p{Cf}\\p{Pd}]*'), 'giu');
+export function davetKirp(metin: string): string {
+  const bas = metin.length > ODA_SINIR.davet ? [...metin.matchAll(DAVET_BASI)].at(-1)?.index ?? 0 : 0;
+  return metin.slice(bas, bas + ODA_SINIR.davet);
 }
 export const gelmeyen = (o: OdaDurumu): number => Math.max(o.gelen.sayi, o.kisiler.reduce((t, k) => t + (k.ben ? 0 : k.yolda), 0));
 

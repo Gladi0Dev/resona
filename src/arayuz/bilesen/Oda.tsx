@@ -3,11 +3,12 @@ import { paketBagi } from '../../cekirdek/paket.ts';
 import { ODA_SINIR, type DavetBilgisi, type OdaDurumu, type OdaKatilimi, type OdaKisisi, type OdaKurulumu } from '../../ortak/oda.ts';
 import type { Kimlik, Proje } from '../../ortak/proje.ts';
 import type { Sonuc } from '../../ortak/sozlesme.ts';
-import { aktarAc, cagir, kayitta, odaIsi, odaPenceresiAc, odaPenceresiKapat, odayaBasla, odayiAc, projesi, useArayuz, type OdaPenceresi } from '../durum.ts';
+import { aktarAc, cagir, kayitta, odaIsi, odaKarakterleri, odaPenceresiAc, odaPenceresiKapat, odayaBasla, odayiAc, projesi, useArayuz, type OdaPenceresi } from '../durum.ts';
 import { kopru } from '../kopru.ts';
-import { baglantiSozu, gelmeyen, gitmeyen, kisiHali, odaBasligi, odaDugmesi, odaNotlari, type OdaIsi } from '../mantik/oda.ts';
+import { baglantiSozu, davetKirp, gelmeyen, gitmeyen, kisiHali, odaBasligi, odaDugmesi, odaNotlari, type OdaIsi } from '../mantik/oda.ts';
 import { okunacaklar } from '../mantik/paket.ts';
 import { KarakterKutusu } from './EkipPaketi.tsx';
+import { silTusu } from './Isaretler.tsx';
 import { Anahtar, Menu, Simge } from './ortak.tsx';
 import '../stil/oda.css';
 
@@ -76,15 +77,15 @@ export function OdaDugmesi() {
   return <div className="odaK" ref={kok}>
     <button className="odaD" aria-haspopup="dialog" aria-expanded={acik} title={yazi} onClick={() => koy({ odaAcik: !acik })}><span className={`nokta ${renk}`} /><span className="kirp">{yazi}</span></button>
     <span className="yalnizSes" role="status">{baglantiSozu(o)}</span>
-    {acik && <section className="isaretL odaL" ref={liste} role="dialog" aria-label="Oda" tabIndex={-1}><OdaListesi o={o} p={p} /></section>}
+    {acik && <section className="isaretL odaL" ref={liste} role="dialog" aria-label="Oda" tabIndex={-1} onKeyDown={e => silTusu(e)}><OdaListesi o={o} p={p} /></section>}
   </div>;
 }
 
 function Pencere({ baslik, sinif = '', surer, hata, children, alt }: { baslik: string; sinif?: string; surer: string | null; hata: string | null; children: ReactNode; alt: ReactNode }) {
   const d = useRef<HTMLDialogElement>(null), surerR = useRef(surer);
-  useEffect(() => { surerR.current = surer; });
   useEffect(() => { d.current?.showModal(); }, []);
   useEffect(() => { d.current?.querySelector<HTMLElement>('[data-odak=true]')?.focus(); }, [baslik]);
+  useEffect(() => { if (surerR.current && !surer && document.activeElement === document.body) d.current?.querySelector<HTMLElement>('[data-odak=true]')?.focus(); surerR.current = surer; }, [surer]);
   useEffect(() => { d.current?.setAttribute('closedby', surer ? 'none' : 'closerequest'); }, [surer]);
   return <dialog className={`pencere odaP ${sinif}`} ref={d} aria-label={baslik} onClose={() => { if (surerR.current) d.current?.showModal(); else odaPenceresiKapat(); }} onCancel={e => { if (surer) e.preventDefault(); }}>
     <header><h2>{baslik}</h2><button className="dg kare duz" type="button" aria-label="Kapat" title="Kapat" disabled={!!surer} onClick={() => d.current?.close()}><Simge ad="kapat" /></button></header>
@@ -154,7 +155,7 @@ function Katil() {
     <p className="paketAd">{oda.proje}</p>
     <KarakterKutusu l={oda.karakterler} secili={secili} koy={seciliKoy} kapali={kapali} odak />
   </Pencere>;
-  const yapistir = (e: ClipboardEvent<HTMLTextAreaElement>): void => { const m = e.clipboardData.getData('text'); if (metin.trim() || !m) return; e.preventDefault(); const y = m.slice(0, ODA_SINIR.davet); metinKoy(y); void oku(y, true); };
+  const yapistir = (e: ClipboardEvent<HTMLTextAreaElement>): void => { const m = e.clipboardData.getData('text'); if (!m || (metin.trim() && metin.length + m.length <= ODA_SINIR.davet)) return; e.preventDefault(); const y = davetKirp(m); metinKoy(y); void oku(y, true); };
   return <Pencere baslik="Odaya katıl" surer={s.surer} hata={s.hata} alt={<><Vazgec kapali={kapali} /><button className="dg asil" form="odaKatil" disabled={kapali || !ad.trim() || !(davet || metin.trim())}>Katıl</button></>}>
     <form id="odaKatil" className="odaF" onSubmit={e => void katil(e)}>
       <div className="odaE">{davet && panodan ? <p className="iyi"><Simge ad="tik" /><span>Kopyaladığın davet bulundu.</span></p>
@@ -166,9 +167,9 @@ function Katil() {
 }
 
 function Karakterlerim({ o, p }: { o: OdaDurumu; p: Proje }) {
-  const s = useIs(), l = okunacaklar(p).map(({ karakter: { id, ad, renk }, replik }) => ({ id, ad, renk, replik })), [secili, seciliKoy] = useState<ReadonlySet<Kimlik>>(() => new Set((o.kisiler.find(k => k.ben)?.karakterler ?? []).filter(id => l.some(k => k.id === id)))), kapali = s.surer !== null;
-  const kaydet = async (): Promise<void> => { const y = await s.yap('Proje güncelleniyor…', () => kopru().odaKarakterler([...secili])); if (y.tamam) odaPenceresiKapat(); };
-  return <Pencere baslik="Hangi karakterleri okuyorsun?" surer={s.surer} hata={s.hata} alt={<><Vazgec kapali={kapali} /><button className="dg asil" disabled={kapali || !secili.size} onClick={() => void kaydet()}>Kaydet</button></>}>
+  const s = useIs(), l = okunacaklar(p).map(({ karakter: { id, ad, renk }, replik }) => ({ id, ad, renk, replik })), [secili, seciliKoy] = useState<ReadonlySet<Kimlik>>(() => new Set(l.length === 1 ? [l[0]!.id] : (o.kisiler.find(k => k.ben)?.karakterler ?? []).filter(id => l.some(k => k.id === id)))), kapali = s.surer !== null;
+  const kaydet = async (): Promise<void> => { const y = await s.yap('Proje güncelleniyor…', () => odaKarakterleri([...secili])); if (y.tamam) odaPenceresiKapat(); };
+  return <Pencere baslik="Hangi karakterleri okuyorsun?" surer={s.surer} hata={s.hata} alt={<><Vazgec kapali={kapali} /><button className="dg asil" data-odak={l.length === 1} disabled={kapali || !secili.size} onClick={() => void kaydet()}>Kaydet</button></>}>
     <KarakterKutusu l={l} secili={secili} koy={seciliKoy} kapali={kapali} odak />
   </Pencere>;
 }

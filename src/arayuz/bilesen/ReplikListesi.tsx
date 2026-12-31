@@ -37,7 +37,7 @@ export function ReplikListesi() {
         <div className="cubukI" role="progressbar" aria-label="Kaydedilen replik" aria-valuemin={0} aria-valuemax={toplam} aria-valuenow={tamam}><i style={degisken({ '--oran': toplam ? tamam / toplam : 0 })} /></div>
         {eksik ? <button className="dg" disabled={kapali} title="Kaydedilmemiş ya da yeniden istenen ilk replik" onClick={() => replikSec(eksik)}>Sıradaki eksik: {eksik.no}</button>
           : !l.some(r => !metinsizMi(r)) ? <button className="dg" disabled={kapali || !!mesgul} title="Okunacak metin altyazı dosyasından gelir" onClick={() => void dosyaEkle('srt')}>SRT ekle</button>
-          : tamam === toplam ? <span className="iyi">Hepsi kaydedildi.</span> : <span className="s2">Kalan tek eksik bu.</span>}
+          : !toplam ? <span className="s2">Kaydedilecek replik yok.</span> : tamam === toplam ? <span className="iyi">Hepsi kaydedildi.</span> : <span className="s2">Kalan tek eksik bu.</span>}
       </div>
       {p.karakterler.length > 1 && <div className="cubuk"><select aria-label="Karakter" value={karakter ?? ''} disabled={kapali} onChange={e => karakterSec(e.target.value || null)}>
         <option value="">Karakter: hepsi</option>{p.karakterler.map(k => <option key={k.id} value={k.id}>{k.ad}</option>)}</select></div>}

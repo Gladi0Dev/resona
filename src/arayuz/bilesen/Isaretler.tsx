@@ -23,7 +23,7 @@ export function AdKutusu({ ad, bitir, sinif, bicim }: { ad: string; bitir: (ad: 
 }
 
 const satiraGit = (i: Isaret): void => { isaretSec(i); isareteGit(i.konum); };
-const silTusu = (e: KeyboardEvent, yap?: () => void): void => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); yap?.(); } };
+export const silTusu = (e: KeyboardEvent, yap?: () => void): void => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); yap?.(); } };
 const listedenSil = (e: { currentTarget: Element }, l: readonly Isaret[]): void => { e.currentTarget.closest<HTMLElement>('.isaretL')?.focus(); sil(l); };
 
 const Satir = memo(function Satir({ i, oran, kapali }: { i: Isaret; oran: number; kapali: boolean }) {

@@ -13,7 +13,8 @@
 .odaL.odaL li{height:50px;gap:12px;padding:0 8px 0 14px;content-visibility:visible;background:none}
 .kisiY{flex:1;min-width:0}.kisiY>*{display:block}.kisiY b{font-weight:600;line-height:19px}.kisiY small{font-size:13px;line-height:17px;min-height:17px;color:var(--metin2)}
 .kisiN{color:var(--metin2);font-size:13px;padding-right:6px}
-.odaL .menuK{flex:none}.odaL .menu{position:fixed;left:auto;right:auto;top:auto;translate:calc(34px - 100%) 2px;min-width:180px;background:var(--panel)}
+.odaL .menuK{flex:none;anchor-scope:--kisi}.odaL .menuK>button{anchor-name:--kisi}
+.odaL .menu{position:fixed;position-anchor:--kisi;left:auto;right:anchor(right);top:anchor(bottom);margin-block:2px;position-try-fallbacks:flip-block;min-width:180px;background:var(--panel)}
 .odaN{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--cizgi);background:var(--panel)}
 .odaN>.ik{margin-top:2px;color:var(--vurgu)}.odaN.uyari>.ik{color:var(--uyari)}.odaN p{line-height:20px}.odaN .dugmeler{margin-top:10px}
 .odaI{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px}.odaI .dg{flex:1 0 auto}
