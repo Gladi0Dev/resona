@@ -192,6 +192,12 @@ export function sahteKopru(): KopruApi {
       return { tamam: true, deger: { ileti: PAKETLER[ad]?.tur === 'donus' ? `${PAKETLER[ad].donus?.yenidenKonacak ?? 9} kayıt yerine kondu.` : 'Proje hazır. Repliklerini kaydetmeye başlayabilirsin.', notlar: paketler.notlar } };
     },
     paketBirak: async kimlik => { const ad = acikPaketler.get(kimlik); if (ad) paketler.birakilan.push(ad); acikPaketler.delete(kimlik); return tamam; },
+    odaKurulumu: async () => ({ tamam: true, deger: { sunucu: null, ad: '', video: false, videoUyarisi: false } }),
+    odaAc: async () => tamam, odaDavetKopyala: async () => tamam,
+    odaDavetOku: async () => ({ tamam: false, kod: 'davetYok', ileti: '' }),
+    odaKatil: async () => ({ tamam: true, deger: { proje: '', karakterler: [], secili: [] } }),
+    odaBasla: async () => tamam, odaKarakterler: async () => tamam, odaKendiliginden: async () => tamam, odaSimdi: async () => tamam, odaVideoGonder: async () => tamam,
+    odaCikar: async () => tamam, odaKapat: async () => tamam, odaAyril: async () => tamam,
     izleriAyir: async a => yazar({ klasorAdi: `${proje?.ad} - izler`, toplam: a.izler.length }), aktarVazgec: async () => { aktarDur = true; return tamam; },
     efektler: async () => ({ liste: EFEKTLER, hata: null }), karsilastir: async k => { sahte.karsi = k; return tamam; }, guzelVazgec: async is => { if (guzelIs?.id === is) guzelIs.dur = true; return tamam; },
     guzellestir: async (klipler, ayar) => {

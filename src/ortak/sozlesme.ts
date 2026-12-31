@@ -1,3 +1,4 @@
+import type { DavetBilgisi, OdaAcAyari, OdaDurumu, OdaKatilimi, OdaKurulumu } from './oda.ts';
 import type { DonusAyari, GidisAyari, PaketOnizleme, PaketSonucu } from './paket.ts';
 import type { Kesir, Kimlik, KOrnek, Medya, Ornek, Proje } from './proje.ts';
 
@@ -119,7 +120,7 @@ export type IsciOlay =
   | { t: 'tarandi'; is: Kimlik; veri: BasvuruVerisi | null }
   | { t: 'hata'; is: Kimlik; kod: string; ileti: string };
 
-export interface ProjeOzeti { kimlik: string; ad: string; yol: string; degisti: string; replik: number; tamam: number; kurtarilan: number }
+export interface ProjeOzeti { kimlik: string; ad: string; yol: string; degisti: string; replik: number; tamam: number; kurtarilan: number; gitmeyen?: number }
 export interface Durum {
   proje: Proje | null; surum: number; geriAd: string | null; yineleAd: string | null; diskte: boolean;
   kurtarilan: number; salt: boolean; saltNedeni?: string; kayipSes?: Kimlik[];
@@ -147,6 +148,7 @@ export type KopruOlay =
   | ({ t: 'efektler' } & EfektListesi)
   | { t: 'guzel'; is: Kimlik; klipler: Kimlik[]; oran: number; bitti: boolean; vazgecildi?: true; ileti?: string; notlar?: string[] }
   | { t: 'paket'; onizleme: PaketOnizleme }
+  | { t: 'oda'; oda: OdaDurumu | null }
   | { t: 'projeIstendi' } | { t: 'kapaniyor' }
   | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit' | 'kayit' | 'altyazi'; oneri?: 'kayitlariTasi' };
 
@@ -184,6 +186,19 @@ export interface KopruApi {
   izleriAyir(ayar: AyirAyari): Promise<Sonuc>; ayirYeri(sec: boolean): Promise<Sonuc<string>>; ayirAc(): Promise<Sonuc>;
   gidisPaketi(ayar: GidisAyari): Promise<Sonuc>; donusPaketi(ayar: DonusAyari): Promise<Sonuc>;
   paketAl(kimlik: Kimlik): Promise<Sonuc<PaketSonucu>>; paketBirak(kimlik: Kimlik): Promise<Sonuc>;
+  odaKurulumu(): Promise<Sonuc<OdaKurulumu>>;
+  odaAc(ayar: OdaAcAyari): Promise<Sonuc>;
+  odaDavetKopyala(): Promise<Sonuc>;
+  odaDavetOku(metin: string | null): Promise<Sonuc<DavetBilgisi>>;
+  odaKatil(davet: Kimlik, ad: string): Promise<Sonuc<OdaKatilimi>>;
+  odaBasla(karakterler: Kimlik[]): Promise<Sonuc>;
+  odaKarakterler(karakterler: Kimlik[]): Promise<Sonuc>;
+  odaKendiliginden(acik: boolean): Promise<Sonuc>;
+  odaSimdi(): Promise<Sonuc>;
+  odaVideoGonder(): Promise<Sonuc>;
+  odaCikar(uye: string): Promise<Sonuc>;
+  odaKapat(): Promise<Sonuc>;
+  odaAyril(): Promise<Sonuc>;
   aktarVazgec(): Promise<Sonuc>;
   efektler(): Promise<EfektListesi>;
   guzellestir(klipler: Kimlik[], ayar: GuzelAyar): Promise<Sonuc<Kimlik>>; guzelVazgec(is: Kimlik): Promise<Sonuc>;

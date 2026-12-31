@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { OdaAcAyari } from '../ortak/oda.ts';
 import type { DonusAyari, GidisAyari } from '../ortak/paket.ts';
 import type { AyirAyari, GuzelAyar, Islem, Karsilastirma, KopruApi, KopruOlay, SesKipi } from '../ortak/sozlesme.ts';
 
@@ -55,6 +56,19 @@ const api: KopruApi = {
   donusPaketi: (ayar: DonusAyari) => c('donusPaketi', ayar),
   paketAl: (kimlik: string) => c('paketAl', kimlik),
   paketBirak: (kimlik: string) => c('paketBirak', kimlik),
+  odaKurulumu: () => c('odaKurulumu'),
+  odaAc: (ayar: OdaAcAyari) => c('odaAc', ayar),
+  odaDavetKopyala: () => c('odaDavetKopyala'),
+  odaDavetOku: (metin: string | null) => c('odaDavetOku', metin),
+  odaKatil: (davet: string, ad: string) => c('odaKatil', davet, ad),
+  odaBasla: (karakterler: string[]) => c('odaBasla', karakterler),
+  odaKarakterler: (karakterler: string[]) => c('odaKarakterler', karakterler),
+  odaKendiliginden: (acik: boolean) => c('odaKendiliginden', acik),
+  odaSimdi: () => c('odaSimdi'),
+  odaVideoGonder: () => c('odaVideoGonder'),
+  odaCikar: (uye: string) => c('odaCikar', uye),
+  odaKapat: () => c('odaKapat'),
+  odaAyril: () => c('odaAyril'),
   aktarVazgec: () => c('aktarVazgec'),
   efektler: () => c('efektler'),
   guzellestir: (klipler: string[], ayar: GuzelAyar) => c('guzellestir', klipler, ayar),

@@ -11,3 +11,6 @@ araclar/
 *.wasm
 .zig-cache/
 zig-out/
+.wrangler/
+.yerel/
+.dev.vars
