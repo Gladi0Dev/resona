@@ -34,3 +34,8 @@ test('MP4 olmayan video eklenince önce dönüştürmek gerektiği söylenir', a
   for (const [ad, tur] of [['f.mkv', null], ['f.AVI', null], ['f.webm', 'video'], ['f.wmv', 'ses']] as const) await expect(o.ekle(y(ad), tur), ad).rejects.toThrow(`“${ad}” bu hâliyle açılmaz. Önce MP4’e (H.264) dönüştür`);
   await expect(o.ekle(y('f.mov'), null)).rejects.toThrow(/Adı \.mov/); await expect(o.ekle(y('f.txt'), null)).rejects.toThrow(/dosya türü/); expect(o.proje.medya).toHaveLength(0); await o.kapat();
 });
+test('proje açılırken yarım kalan paket klasörü süpürülür; yalnız bakmak için açılan projede kalır', async () => {
+  const a = kur('a'), ara = path.join(a.klasor, 'medya', `.paket-${crypto.randomUUID()}`); await a.kapat(); fs.mkdirSync(ara); fs.writeFileSync(path.join(ara, `${crypto.randomUUID()}.mp4`), 'x');
+  const s = Oturum.oku(a.klasor, { mainKlasor: '', yedek: null, yay: () => {}, miks: () => {} }); s.depo.salt = 'x'; await s.basla(); expect(fs.existsSync(ara)).toBe(true); s.depo.salt = null; await s.kapat();
+  const b = Oturum.oku(a.klasor, { mainKlasor: '', yedek: null, yay: () => {}, miks: () => {} }); await b.basla(); expect(fs.existsSync(ara)).toBe(false); await b.kapat();
+});

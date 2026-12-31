@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Basvurular, islenmisYolu, silinebilir } from '../cekirdek/basvuru.ts';
-import { COP, type Depo } from '../cekirdek/depo.ts';
+import { COP, diskBasvurulari, type Depo } from '../cekirdek/depo.ts';
 import type { BasvuruVerisi } from '../ortak/sozlesme.ts';
 
 const KLASOR = 'medya/islenmis', COP_GUN = 7, YENI_MS = 3600_000, YOKLA_MS = 100;
@@ -10,6 +10,43 @@ const duzDosya = (y: string): fs.Stats | null => { try { const s = fs.lstatSync(
 const duzKlasor = (y: string): boolean => { try { const s = fs.lstatSync(y); return s.isDirectory() && !s.isSymbolicLink(); } catch { return false; } };
 const kimligi = (ad: string): string | null => AD.exec(ad)?.[1] ?? null;
 const oku = (y: string): string[] => { try { return fs.readdirSync(y); } catch { return []; } };
+
+const ARA = /^\.paket-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ARADAKI = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(wav|mp4|mov)$/, EN_COK_LISTE = 4 * 1024 * 1024;
+export const ARA_LISTE = 'liste.json';
+const kaldir = (y: string): Promise<void> => fs.promises.rm(y, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }).catch(e => console.error('Ara dosya silinemedi:', (e as NodeJS.ErrnoException).code));
+export async function araSil(klasor: string): Promise<void> {
+  for (const a of oku(klasor)) { const y = path.join(klasor, a); if ((a === ARA_LISTE || ARADAKI.test(a)) && duzDosya(y)) await kaldir(y); }
+  if (duzKlasor(klasor) && !oku(klasor).length) await kaldir(klasor);
+}
+function tasinanlar(klasor: string): string[] {
+  const y = path.join(klasor, ARA_LISTE), s = duzDosya(y);
+  if (!s || s.size > EN_COK_LISTE) return [];
+  try { const l: unknown = JSON.parse(fs.readFileSync(y, 'utf8')); return Array.isArray(l) && l.every(x => typeof x === 'string' && kimligi(`${x}.wav`) !== null) ? l as string[] : []; } catch { return []; }
+}
+async function yarimTasinaniSil(depo: Depo, l: string[]): Promise<boolean> {
+  const kayit = path.join(depo.klasor, 'medya', 'kayit'), veri = depo.taranabilir ? await diskBasvurulari(depo.klasor, () => new Promise(c => setImmediate(c))).catch(() => null) : null;
+  if (!veri || !depo.taranabilir) return false;
+  const b = new Basvurular(veri);
+  depo.canliBasvurular(b);
+  const gerekli = b.ulasilan();
+  let tamam = true;
+  for (const id of l) {
+    const y = path.join(kayit, `${id}.wav`);
+    if (b.medya.has(id) || gerekli.has(id) || !duzDosya(y) || fs.existsSync(path.join(kayit, `${id}.gunluk.jsonl`))) continue;
+    try { fs.chmodSync(y, 0o666); fs.unlinkSync(y); } catch { tamam = false; }
+  }
+  return tamam;
+}
+export async function araSupur(depo: Depo): Promise<void> {
+  const medya = path.join(depo.klasor, 'medya');
+  if (depo.salt !== null || !duzKlasor(medya)) return;
+  for (const a of oku(medya)) {
+    const y = path.join(medya, a);
+    if (!ARA.test(a) || !duzKlasor(y)) continue;
+    const l = tasinanlar(y);
+    if (!l.length || await yarimTasinaniSil(depo, l)) await araSil(y);
+  }
+}
 
 export interface TemizlikSonucu { tasinan: number; silinen: number; donen: number; bayt: number }
 

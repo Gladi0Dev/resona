@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { GuzelAyar } from '../../src/ortak/sozlesme.ts';
 import type { Medya, Proje, SesBelgesi } from '../../src/ortak/proje.ts';
-import { islenmisTemizle as temizleAsil, type TemizlikSonucu } from '../../src/ana/temizlik.ts';
+import { araSupur, islenmisTemizle as temizleAsil, type TemizlikSonucu } from '../../src/ana/temizlik.ts';
 import { Depo, diskBasvurulari } from '../../src/cekirdek/depo.ts';
 import { hamaDon, hamSes, islenmisBelgeKur, islenmisKoy } from '../../src/cekirdek/guzellestir.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
@@ -103,4 +103,28 @@ describe('kullanılmayan işlenmiş dosyalar', () => {
       expect(tasinan).toBeGreaterThan(0); d.kapat();
     }
   }, 120000);
+});
+
+describe('yarım kalan paket klasörü', () => {
+  const kayitYolu = (d: Depo, id: string): string => path.join(d.klasor, 'medya', 'kayit', `${id}.wav`), wav = (d: Depo): string => { const id = crypto.randomUUID(); fs.writeFileSync(kayitYolu(d, id), 'x'); fs.chmodSync(kayitYolu(d, id), 0o444); return id; }, duruyor = (d: Depo, id: string): boolean => fs.existsSync(kayitYolu(d, id));
+  const ara = (d: Depo, liste?: unknown): string => { const y = path.join(d.klasor, 'medya', `.paket-${crypto.randomUUID()}`); fs.mkdirSync(y); fs.writeFileSync(path.join(y, `${crypto.randomUUID()}.mp4`), 'x'); if (liste !== undefined) fs.writeFileSync(path.join(y, 'liste.json'), typeof liste === 'string' ? liste : JSON.stringify(liste)); return y; };
+  test('listedeki sahipsiz ses silinir; projedeki, geri alınmış, günlüğü olan ve listede olmayan kalır', async () => {
+    let d = kur(); const projede = kayitEkle(d), geriAlinan = kayitEkle(d); d.geriAl(); const sahipsiz = wav(d), gunluklu = wav(d), listesiz = wav(d); fs.writeFileSync(path.join(d.klasor, 'medya', 'kayit', `${gunluklu}.gunluk.jsonl`), 'x');
+    const y = ara(d, [projede, geriAlinan, sahipsiz, gunluklu]); d = yenidenAc(d); await araSupur(d);
+    expect([projede, geriAlinan, sahipsiz, gunluklu, listesiz].map(x => duruyor(d, x))).toEqual([true, true, false, true, true]); expect(fs.existsSync(y)).toBe(false); d.kapat();
+  });
+  test('listesi olmayan ya da bozuk klasör silinir ama hiçbir kayda dokunulmaz', async () => {
+    const d = kur(), id = wav(d);
+    for (const l of [undefined, '["', [id, '../kayit/x'], { 0: id }, `["${id}"`]) { const y = ara(d, l); await araSupur(d); expect(fs.existsSync(y)).toBe(false); expect(duruyor(d, id)).toBe(true); }
+    d.kapat();
+  });
+  test('adı uymayan klasör, bağ, içindeki yabancı dosya ve kuşkulu projedeki her şey kalır', async () => {
+    let d = kur(); const medya = path.join(d.klasor, 'medya'), id = wav(d), dis = path.join(kok, 'dis'); fs.mkdirSync(dis); fs.writeFileSync(path.join(dis, `${id}.wav`), 'x');
+    for (const a of ['.paket-', '.paket-benim', 'paket-' + id, `.paket-${id}-x`]) { fs.mkdirSync(path.join(medya, a)); fs.writeFileSync(path.join(medya, a, `${id}.wav`), 'x'); }
+    fs.symlinkSync(dis, path.join(medya, `.paket-${crypto.randomUUID()}`), 'junction'); fs.writeFileSync(path.join(medya, `.paket-${crypto.randomUUID()}`), 'x');
+    const y = ara(d); fs.writeFileSync(path.join(y, 'benim.wav'), 'x'); fs.mkdirSync(path.join(y, 'alt')); const once = fs.readdirSync(medya); await araSupur(d);
+    expect(fs.readdirSync(medya)).toEqual(once); expect(fs.readdirSync(y).sort()).toEqual(['alt', 'benim.wav']); expect(fs.readdirSync(dis)).toHaveLength(1); for (const a of once.filter(x => x.startsWith('.paket-benim'))) expect(fs.readdirSync(path.join(medya, a))).toHaveLength(1);
+    d.uygula(I.izEkle(d.proje, 'z')!); const z = ara(d, [id]), g = path.join(d.klasor, 'islem', fs.readdirSync(path.join(d.klasor, 'islem')).at(-1)!); d.kapat(); fs.appendFileSync(g, 'bozuk\n'); d = Depo.ac(d.klasor);
+    await araSupur(d); expect(duruyor(d, id)).toBe(true); expect(fs.existsSync(z)).toBe(true); d.kapat();
+  });
 });

@@ -319,3 +319,10 @@ test('10.000 replik ve 2.000 tekrar hızlı birleşir', () => {
   expect(s.kullanilan).toBe(2000);
   console.log(`2000 tekrar: ${Math.round(performance.now() - t)} ms`);
 }, 120_000);
+test('saati ileri bilgisayarın paketi sonrakileri kilitlemez, zamanı kırpılan aynı paket ikinci kez bir şey değiştirmez', () => {
+  const y = yonetmen(3), ileri = gidis(y, 'Ayşe', '9999-12-31T00:00:00.000Z'), o = ac({ ...ileri, yazildi: simdi() });
+  expect(gidisIslemi(o, { ...ileri, yazildi: simdi() }).islem).toBeNull();
+  const y2 = yap(y, I.replikDegistir(y, y.replikler[0]!.id, { metin: 'yeni söz' })), g = gidis(y2, 'Ayşe');
+  expect(dahaYenisiAcilmis(o, g)).toBe(false);
+  expect(yap(o, gidisIslemi(o, g).islem).replikler[0]!.metin).toBe('yeni söz');
+});
