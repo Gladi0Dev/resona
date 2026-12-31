@@ -242,7 +242,7 @@ export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
   const y = await mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
-  if (y.tamam) { tercihKoy({ odaAcik: true }); okunanlariGoster(karakterler); }
+  if (y.tamam) { tercihKoy({ odaAcik: false }); okunanlariGoster(karakterler); }
   return y;
 }
 function okunanlariGoster(karakterler: readonly Kimlik[]): void {

@@ -82,7 +82,7 @@ describe('oda olayları', () => {
     D.replikSec(p.replikler[1]!); expect(al().metniDegisen).toBeNull(); D.olayIsle({ t: 'oda', oda: oda({ yonetmen: true }) }); metin(1, 'yine'); expect(al().metniDegisen).toBeNull();
   });
   it('oda açılınca ya da katılınca liste bir kez açılır, sonra kullanıcınındır', async () => {
-    for (const ac of [() => D.odayaBasla([]), () => D.odayiAc({ ad: 'S', video: false, sunucuKodu: null })]) { D.tercihKoy({ odaAcik: false }); await ac(); expect(al().odaAcik).toBe(true); }
+    for (const [ac, acik] of [[() => D.odayaBasla([]), false], [() => D.odayiAc({ ad: 'S', video: false, sunucuKodu: null }), true]] as const) { D.tercihKoy({ odaAcik: !acik }); await ac(); expect(al().odaAcik).toBe(acik); }
     D.tercihKoy({ odaAcik: false }); D.olayIsle({ t: 'oda', oda: oda() }); D.olayIsle({ t: 'oda', oda: oda({ baglanti: 'koptu' }) }); expect(al().odaAcik).toBe(false);
     D.tercihKoy({ odaAcik: true }); D.odaPenceresiAc({ tur: 'ayril' }); D.olayIsle({ t: 'oda', oda: null }); bildir(null); expect(al().odaAcik).toBe(true);
   });
