@@ -8,6 +8,7 @@ import { srtOku } from '../cekirdek/srt.ts';
 import * as durumParcasi from './durum.ts';
 import { paketMi } from './mantik/paket.ts';
 import { projeUzunlugu } from './mantik/replik.ts';
+import { sahteOda } from './sahteOda.ts';
 
 const ORAN = 48000, VIDEO_SN = 40;
 const REPLIKLER: [number, number, string, string][] = [
@@ -54,7 +55,6 @@ const PAKETLER: Record<string, Senaryo> = {
 export function sahteKopru(): KopruApi {
   const paketler: { birakilan: string[]; alinan: string[]; ayar: unknown; secilen: string | null; hata: string | null; notlar: string[]; sureMs: number; ver(ad: string): string } = { birakilan: [], alinan: [], ayar: null, secilen: null, hata: null, notlar: [], sureMs: 700, ver: ad => { const kimlik = crypto.randomUUID(), dosyaAdi = 'Tuz Rotası, bölüm 3 - Eren.resonapaket'; acikPaketler.set(kimlik, ad); yay({ t: 'paket', onizleme: { kimlik, tur: 'gidis', dosyaAdi, projeAdi: 'Tuz Rotası, bölüm 3', kisi: 'Eren', boy: 48_300_000, hedef: 'yeni', hedefAdi: null, engel: null, ...PAKETLER[ad] } }); return kimlik; } }, acikPaketler = new Map<string, string>();
   const sahte = { paketler, guzelHata: false, guzelNotlar: [] as string[], lufs: -14.3, tepeDb: -1, karsi: null as unknown, vazgec: false, ses: (ek: Partial<SesDurumu>): void => { ses = { ...ses, ...ek }; yay({ t: 'ses', ses }); }, proje: () => proje };
-  Object.assign(window, { __durum: durumParcasi, __sahte: sahte });
   const dinleyenler = new Set<(o: KopruOlay) => void>(), yay = (o: KopruOlay): void => { for (const f of dinleyenler) f(o); };
   let proje: Proje | null = null, surum = 0, geri: Islem[] = [], ileri: Islem[] = [], anahtar = 0, konum = 0;
   let calan: ReturnType<typeof setInterval> | null = null, kayit: { replik: string | null; iz: string | null; bas: number; konum: number; on: number; sayac: ReturnType<typeof setInterval> } | null = null;
@@ -89,16 +89,22 @@ export function sahteKopru(): KopruApi {
     paketler.ver(Object.keys(PAKETLER).find(a => dosya.toLowerCase().startsWith(`${a.toLowerCase()}.`)) ?? (proje ? 'donus' : 'gidis'));
     return hata('vazgecildi', '');
   };
-  const oyuncuProjesi = (kisi: string): void => {
+  const oyuncuProjesi = (kisi: string, onunkiler: readonly string[] = ['Nehir'], odadan = false): void => {
     const kaynak = crypto.randomUUID();
     proje = { ...bosProje('Tuz Rotası, bölüm 3', ORAN), ekler: { [PAKET_BAGI]: { proje: kaynak, ad: 'Tuz Rotası, bölüm 3', kisi, paket: crypto.randomUUID() } } };
     geri = []; ileri = []; anahtar = 0; sus = true;
-    videoKoy('sahne.mp4'); srtKoy(new TextEncoder().encode(ORNEK_SRT));
-    const onun = proje.karakterler.find(k => k.ad === 'Nehir')!.id;
-    alimKoy(proje.replikler[0]!.id, 3 * ORAN, 2 * ORAN);
-    proje = { ...proje, replikler: proje.replikler.map((r, i): Replik => r.karakter !== onun ? { ...r, durum: 'gereksiz' } : i ? r : { ...r, durum: 'yeniden', yenidenNedeni: 'daha kızgın oku', ekler: { ...r.ekler, [YENIDEN_ISTEGI]: crypto.randomUUID() } }) };
+    if (!odadan) videoKoy('sahne.mp4');
+    srtKoy(new TextEncoder().encode(ORNEK_SRT));
+    const onun = new Set(proje.karakterler.filter(k => onunkiler.includes(k.ad)).map(k => k.id));
+    if (!odadan) alimKoy(proje.replikler[0]!.id, 3 * ORAN, 2 * ORAN);
+    proje = { ...proje, replikler: proje.replikler.map((r, i): Replik => !onun.has(r.karakter) ? { ...r, durum: 'gereksiz' } : i || odadan ? r : { ...r, durum: 'yeniden', yenidenNedeni: 'daha kızgın oku', ekler: { ...r.ekler, [YENIDEN_ISTEGI]: crypto.randomUUID() } }) };
     sus = false; geri = []; bildir();
   };
+  const oda = sahteOda({
+    yay, proje: () => proje, projeKoy: p => { proje = p; bildir(); }, oyuncuKur: (kisi, l) => { durdur(); proje = null; bildir(); oyuncuProjesi(kisi, l, true); },
+    videoKoy: () => { if (!proje) return; const n = geri.length; sus = true; videoKoy('sahne.mp4'); geri.length = n; sus = false; bildir(); }, kayitKoy: id => { const r = proje?.replikler.find(x => x.id === id), n = geri.length; if (!r) return; sus = true; alimKoy(id, r.cikis - r.giris, r.giris); geri.length = n; sus = false; bildir(); },
+  });
+  Object.assign(window, { __durum: durumParcasi, __sahte: Object.assign(sahte, { oda: oda.sahte, son }) });
   const durdur = (): void => { if (calan) clearInterval(calan); calan = null; };
   const calis = (k: number, son?: number): void => {
     durdur(); konum = k;
@@ -143,12 +149,12 @@ export function sahteKopru(): KopruApi {
     return tamam;
   };
   return {
-    sonProjeler: async () => son,
-    yeniProje: async (ad, video = null) => { await bekle(150); if (video === 'sec' && sahte.vazgec) return hata('vazgecildi', ''); proje = bosProje(ad, ORAN); geri = []; ileri = []; anahtar = 0; bildir(); if (video) { await bekle(300); videoKoy(video === 'sec' ? 'sahne.mp4' : video.name); } return tamam; },
+    sonProjeler: async () => [...son],
+    yeniProje: async (ad, video = null) => { await bekle(150); if (video === 'sec' && sahte.vazgec) return hata('vazgecildi', ''); oda.kapandi(); proje = bosProje(ad, ORAN); geri = []; ileri = []; anahtar = 0; bildir(); if (video) { await bekle(300); videoKoy(video === 'sec' ? 'sahne.mp4' : video.name); } return tamam; },
     projeAc: async k => {
       if (k === null && paketler.secilen !== null) { await bekle(100); return paketVer(`${paketler.secilen}.resonapaket`); }
       const o = son.find(p => p.kimlik === k) ?? son[0]!;
-      proje = bosProje(o.ad, ORAN); geri = []; ileri = []; anahtar = o.kurtarilan;
+      oda.kapandi(); proje = bosProje(o.ad, ORAN); geri = []; ileri = []; anahtar = o.kurtarilan;
       proje = { ...proje, id: `00000000-0000-4000-8000-00000000000${o.kimlik.at(-1)}` };
       sus = true; videoKoy('sahne.mp4'); srtKoy(new TextEncoder().encode(ORNEK_SRT));
       proje.replikler.forEach((r, i) => { if (i === 8) return; for (let n = 0; n < (i % 3) + 1; n++) alimKoy(r.id, r.cikis - r.giris + ORAN * (0.6 + n * 0.1), Math.max(0, r.giris - ORAN * 0.2)); });
@@ -156,7 +162,7 @@ export function sahteKopru(): KopruApi {
       return tamam;
     },
     istenenProje: async () => tamam, birakilanProje: async d => paketMi(d.name) ? (await bekle(100), paketVer(d.name)) : tamam, surum: async () => '0.0.0', kaynakAc: async () => tamam,
-    projeKapat: async () => { durdur(); proje = null; geri = []; ileri = []; bildir(); return tamam; },
+    projeKapat: async () => { durdur(); oda.kapandi(); proje = null; geri = []; ileri = []; bildir(); return tamam; },
     kapanisHazir: async () => tamam,
     uygula: async i => { await bekle(15); return isle(i); },
     geriAl: async () => { const i = geri.pop(); if (i && proje) { proje = uygula(proje, i, 'geri'); ileri.push(i); bildir(); } return tamam; },
@@ -188,16 +194,11 @@ export function sahteKopru(): KopruApi {
       if (ad === undefined) return hata('yok', 'Paketi yeniden aç.');
       if (paketler.hata) return hata('paket', paketler.hata);
       acikPaketler.delete(kimlik); paketler.alinan.push(ad);
-      if (PAKETLER[ad]?.hedef === undefined) oyuncuProjesi('Eren');
+      if (PAKETLER[ad]?.hedef === undefined) { oda.kapandi(); oyuncuProjesi('Eren'); }
       return { tamam: true, deger: { ileti: PAKETLER[ad]?.tur === 'donus' ? `${PAKETLER[ad].donus?.yenidenKonacak ?? 9} kayıt yerine kondu.` : 'Proje hazır. Repliklerini kaydetmeye başlayabilirsin.', notlar: paketler.notlar } };
     },
     paketBirak: async kimlik => { const ad = acikPaketler.get(kimlik); if (ad) paketler.birakilan.push(ad); acikPaketler.delete(kimlik); return tamam; },
-    odaKurulumu: async () => ({ tamam: true, deger: { sunucu: null, ad: '', video: false, videoUyarisi: false } }),
-    odaAc: async () => tamam, odaDavetKopyala: async () => tamam,
-    odaDavetOku: async () => ({ tamam: false, kod: 'davetYok', ileti: '' }),
-    odaKatil: async () => ({ tamam: true, deger: { proje: '', karakterler: [], secili: [] } }),
-    odaBasla: async () => tamam, odaKarakterler: async () => tamam, odaKendiliginden: async () => tamam, odaSimdi: async () => tamam, odaVideoGonder: async () => tamam,
-    odaCikar: async () => tamam, odaKapat: async () => tamam, odaAyril: async () => tamam,
+    ...oda.api,
     izleriAyir: async a => yazar({ klasorAdi: `${proje?.ad} - izler`, toplam: a.izler.length }), aktarVazgec: async () => { aktarDur = true; return tamam; },
     efektler: async () => ({ liste: EFEKTLER, hata: null }), karsilastir: async k => { sahte.karsi = k; return tamam; }, guzelVazgec: async is => { if (guzelIs?.id === is) guzelIs.dur = true; return tamam; },
     guzellestir: async (klipler, ayar) => {
@@ -233,7 +234,7 @@ export function sahteKopru(): KopruApi {
       durdur(); yay({ t: 'saat', caliyor: false, konum, anMs: simdi() });
       await bekle(150);
       const gecerli = k.sayac !== (0 as never) && kare > 0;
-      if (gecerli) alimKoy(k.replik, kare, k.konum, k.iz, Math.min(kare - 1, k.on));
+      if (gecerli) { alimKoy(k.replik, kare, k.konum, k.iz, Math.min(kare - 1, k.on)); oda.kaydedildi(k.replik); }
       yay({ t: 'kayit', durum: 'bitti', replik: k.replik, kare: gecerli ? kare : 0 });
       return tamam;
     },
