@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { paketAc, paketTani, paketYaz } from '../../src/ana/paket.ts';
-import { projeKunyesi, projeOzeti } from '../../src/ana/oturum.ts';
+import { hedefBul, onizle, paketAc, paketTani, paketYaz } from '../../src/ana/paket.ts';
+import { Oturum, projeKunyesi, projeOzeti } from '../../src/ana/oturum.ts';
+import { klasorYoluVar } from '../../src/ana/video-yolu.ts';
 import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import { Depo } from '../../src/cekirdek/depo.ts';
-import { gidisManifesti } from '../../src/cekirdek/paket.ts';
+import { gidisIslemi, gidisManifesti } from '../../src/cekirdek/paket.ts';
 import { paketMi } from '../../src/cekirdek/yol.ts';
 import { gecici, temizle, yeni } from './../cekirdek/uretec.ts';
 
@@ -44,4 +45,31 @@ test('eski özet dosyası geçerli kalır, proje kimliği yine de bulunur', () =
   expect(projeOzeti(path.join(k, 'p'), null)).toMatchObject({ ad: 'P' });
   expect(projeKunyesi(path.join(k, 'p'))).toMatchObject({ id, bag: null });
   expect(projeKunyesi(k)).toBeNull();
+});
+test('ileri tarihli paketin zamanı şimdiye kırpılır, geçmiş tarih olduğu gibi kalır', async () => {
+  const y = await yaz('a.resonapaket'), { manifest: m } = await paketAc(y), once = Date.now();
+  await paketYaz(y, { manifest: { ...m, yazildi: '9999-12-31T00:00:00.000Z' }, dosyalar: [], notlar: [] }, new AbortController().signal, () => {});
+  const t = Date.parse((await paketAc(y)).manifest.yazildi); expect(t).toBeGreaterThanOrEqual(once); expect(t).toBeLessThanOrEqual(Date.now());
+  await paketYaz(y, { manifest: { ...m, yazildi: '2020-01-01T00:00:00.000Z' }, dosyalar: [], notlar: [] }, new AbortController().signal, () => {});
+  expect((await paketAc(y)).manifest.yazildi).toBe('2020-01-01T00:00:00.000Z');
+});
+test('gidiş paketi önce oyuncu projesine gider; yalnız kaynağı bulunursa ayrı proje önerilir, açık olsa da', async () => {
+  const kaynak = path.join(k, 'kaynak'), bagli = path.join(k, 'bagli'), d = Depo.olustur(kaynak, 'Bölüm', 48000), manifest = gidisManifesti(d.proje, { kisi: 'Ayşe', karakterler: [], video: false }, yeni(), new Date().toISOString(), null); d.kapat();
+  const b = Depo.olustur(bagli, 'Bölüm', 48000); b.uygula(gidisIslemi(b.proje, manifest).islem!); b.kapat();
+  const paket = { yol: path.join(k, 'a.resonapaket'), boy: 1, ani: 1, manifest, girisler: new Map() }, ac = (y: string): Oturum => Oturum.oku(y, { mainKlasor: '', yedek: null, yay: () => {}, miks: () => {} });
+  const yeniMi = async (o: Oturum | null, l: string[]): Promise<void> => { const h = await hedefBul(manifest, o, () => l); expect(h).toEqual({ hedef: 'yeni', klasor: null, proje: null, engel: null, kopya: true }); expect(onizle(paket, h, yeni())).toMatchObject({ hedef: 'yeni', engel: null, kopya: true }); };
+  await yeniMi(null, [kaynak]);
+  expect(await hedefBul(manifest, null, () => [kaynak, bagli])).toMatchObject({ hedef: 'baska', klasor: bagli, engel: null });
+  const o = ac(kaynak); await yeniMi(o, [kaynak]); expect(await hedefBul(manifest, o, () => [kaynak, bagli])).toMatchObject({ hedef: 'baska', klasor: bagli, engel: null }); await o.kapat();
+  const a = ac(bagli); expect(await hedefBul(manifest, a, () => [kaynak, bagli])).toMatchObject({ hedef: 'acik', klasor: bagli, engel: null }); await a.kapat();
+  const h = await hedefBul(manifest, null, () => []); expect(h).toEqual({ hedef: 'yeni', klasor: null, proje: null, engel: null }); expect('kopya' in onizle(paket, h, yeni())).toBe(false);
+});
+test('videonun üst bilgisindeki klasör yolu bulunur, görüntü verisi ve bağlantılar yanıltmaz', async () => {
+  const kutu = (ad: string, ...b: Buffer[]): Buffer => { const v = Buffer.concat(b), h = Buffer.alloc(8); h.writeUInt32BE(v.length + 8); h.write(ad, 4, 'latin1'); return Buffer.concat([h, v]); }, y = path.join(k, 'v.mp4');
+  const dene = async (...l: Buffer[]): Promise<boolean> => { fs.writeFileSync(y, Buffer.concat([kutu('ftyp', Buffer.from('isom')), ...l])); return klasorYoluVar(y); }, yol = 'D:\\Dublaj\\Ayşe Gül\\kurgu.prproj';
+  for (const b of [Buffer.from(yol), Buffer.from(`\0${yol}`, 'utf16le'), Buffer.concat([Buffer.alloc(1), Buffer.from(yol, 'utf16le')]), Buffer.from('\\\\?\\E:\\Filmler\\Ayşe\\film.aep'), Buffer.from('file:///E:/Filmler/Ayse/film.mp4'), Buffer.from('"E:\\\\Filmler\\\\Ayse"'), Buffer.concat([Buffer.alloc(1024 * 1024 - 20), Buffer.from(yol)])]) expect(await dene(kutu('mdat', Buffer.alloc(50)), kutu('moov', kutu('udta', Buffer.alloc(4), b))), b.subarray(-40).toString()).toBe(true);
+  expect(await dene(kutu('uuid', Buffer.alloc(16, 0xbe), Buffer.from(yol)))).toBe(true);
+  const gurultu = Buffer.alloc(4e6); let t = 7; for (let i = 0; i < gurultu.length; i++) gurultu[i] = (t = Math.imul(t, 1103515245) + 12345 | 0) >>> 16;
+  for (const l of [[kutu('mdat', Buffer.alloc(4), Buffer.from(yol))], [kutu('moov', Buffer.from('http://ns.adobe.com/xap/1.0/ https://ornek.com/a/b/c'))], [kutu('moov', gurultu)], [kutu('moov', Buffer.from('Saat 12:/ C: sürücü'))], [Buffer.alloc(9)]]) expect(await dene(...l)).toBe(false);
+  expect(await klasorYoluVar(path.join(k, 'yok.mp4')).catch(() => 'hata')).toBe(false);
 });

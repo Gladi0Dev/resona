@@ -4,10 +4,11 @@ import path from 'node:path';
 import type { Kimlik, Klip, Medya, Proje, Video } from '../ortak/proje.ts';
 import type { DonusNoktasi, Durum, Islem, Karsilastirma, KopruOlay, MiksGoruntusu, ProjeOzeti, VideoBilgisi } from '../ortak/sozlesme.ts';
 import { Depo, DepoHatasi } from '../cekirdek/depo.ts';
-import { belgeKur, islemKur, sesEkle, srtBirlestir, uygula, videoEkle, yalnizIsaret } from '../cekirdek/islemler.ts';
+import { belgeKur, IslemHatasi, islemKur, sesEkle, srtBirlestir, uygula, videoEkle, yalnizIsaret } from '../cekirdek/islemler.ts';
 import { miksEksikleri, miksGoruntusu, type AralikOlcusu } from '../cekirdek/miks.ts';
 import { islenmisBelge } from '../cekirdek/guzellestir.ts';
 import { paketBagi } from '../cekirdek/paket.ts';
+import { islemOku, SemaHatasi } from '../cekirdek/sema.ts';
 import { srtOku } from '../cekirdek/srt.ts';
 import { tepeOku, tepeSorgu, tepeYaz, type TepePiramidi } from '../cekirdek/tepe.ts';
 import { Sirali } from '../cekirdek/sirali.ts';
@@ -18,6 +19,7 @@ import { bekleyenKayit, kurtar } from './kayit.ts';
 import { bayrakla, kopyala, mp4Ac, muhurle, sesBoyu, sesiAc, turBul, wavBilgisi } from './medya.ts';
 import { sunumSn, type Mp4 } from './mp4.ts';
 import { zamanBul, jetonVer, jetonlariSil } from './protokol.ts';
+import { araSupur } from './temizlik.ts';
 import { yetis } from './yetis.ts';
 
 export interface OturumAyari { mainKlasor: string; yedek: string | null; sor?(ileti: string, ayrinti: string, evet: string): Promise<boolean>; yay(o: KopruOlay): void; miks(g: MiksGoruntusu): void; karsilastirma?(): Karsilastirma | null; olcu?: AralikOlcusu; miksKur?(p: Proje, kur: (p: Proje) => MiksGoruntusu): MiksGoruntusu }
@@ -30,7 +32,7 @@ const tabanAd = (yol: string): string => path.basename(yol, path.extname(yol)).n
 export interface VideoHazirligi { kur(p: Proje): Islem | null; soyle(once: Proje): () => void; birak(): Promise<void> }
 
 export class Oturum {
-  readonly depo: Depo; private a: OturumAyari; kurtarilan = 0; private kapandi = false;
+  readonly depo: Depo; private a: OturumAyari; kurtarilan = 0; paketten = false; private kapandi = false;
   private isler = new Set<Promise<unknown>>();
   private tepeAcma = new Sirali(16);
   private tepeler_ = new Map<Kimlik, Promise<{ t: TepePiramidi; w: WavDosya } | null>>();
@@ -52,6 +54,7 @@ export class Oturum {
   async basla(): Promise<void> {
     if (this.acildi) return;
     try { if (this.depo.salt === null) this.kurtarilan = await kurtar(this, this.a.yedek); } catch (e) { console.error('Kurtarma tamamlanamadı:', e); this.uyar('uyari', 'Yarım kalan kayıtlar şimdi kurtarılamadı. Dosyaları duruyor; proje yeniden açılınca bir daha denenir.'); }
+    await araSupur(this.depo).catch(e => console.error('Yarım kalan paket dosyaları ayıklanamadı:', e));
     for (const u of this.depo.rapor.uyarilar.slice(0, 3)) this.uyar('uyari', u);
     const islenmis = this.kayipSes().length, eksik = this.proje.medya.filter(m => m.ses && m.tur !== 'islenmis' && this.depo.yolCoz(m) === null).length;
     if (islenmis) this.uyar('uyari', `${islenmis} güzelleştirilmiş ses dosyası kayıp ya da yarım. O kayıtlar ham çalar. Düzeltmek için “Sesi güzelleştir”de Uygula’ya bas.`);
@@ -61,7 +64,8 @@ export class Oturum {
   }
   birak(): void { this.kapandi = true; try { this.depo.kapat(); } catch (e) { console.error('Vazgeçilen proje kapatılamadı:', e); } }
 
-  get bosKuruldu(): boolean { return this.kuruldu && !this.kapandi && !this.ekleniyor && this.depo.surum === 0 && this.depo.diskte && !this.depo.noktalar().length; }
+  get dokunulmadi(): boolean { return this.kuruldu && !this.kapandi && this.depo.surum === 0 && this.depo.diskte && !this.depo.noktalar().length; }
+  get bosKuruldu(): boolean { return this.dokunulmadi && !this.ekleniyor; }
   get proje(): Proje { return this.depo.proje; }
   get klasor(): string { return this.depo.klasor; }
   uyar(duzey: 'bilgi' | 'uyari' | 'hata', ileti: string, ek: { oneri?: 'kayitlariTasi'; konu?: 'altyazi' } = {}): void { this.a.yay({ t: 'uyari', duzey, ileti, ...ek }); }
@@ -167,7 +171,7 @@ export class Oturum {
 
   private async video(yol: string, m: Mp4): Promise<void> {
     const h = await this.videoHazirla(yol, m), i = h.kur(this.proje);
-    if (!i) throw new KullaniciHatasi('eklenemedi', 'Video projeye eklenemedi.');
+    if (!i) { await h.birak(); throw new KullaniciHatasi('eklenemedi', 'Video projeye eklenemedi.'); }
     const soyle = h.soyle(this.proje);
     await this.islemUygula(i);
     soyle();
@@ -188,7 +192,7 @@ export class Oturum {
     try { ses = await this.sesiCoz(hedef, id, medya.ad, !m.yarim); } catch (e) { if (this.iptal.signal.aborted) { await this.sil(hedef); throw e; } sesHatasi = e instanceof KullaniciHatasi ? e.message : (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Diskte yer kalmadı.' : 'Videonun sesi alınamadı.'; if (!(e instanceof KullaniciHatasi)) console.error(e); }
     this.yazilabilir();
     const { oran } = this.proje, kayma = hazir ? hazir.bas - (v.hiz ? Math.round(hazir.ilkKare * v.hiz.payda / v.hiz.pay * oran) : 0) : 0;
-    const kur = (p: Proje): Islem | null => {
+    const kurulum = (p: Proje): Islem | null => {
       const iv = videoEkle(p, medya, Math.round(sureSn * oran));
       if (!iv) return null;
       const ileri = hazir ? iv.ileri.map(d => d.tablo === 'videolar' && d.alan === undefined && d.deger ? { ...d, deger: { ...d.deger as Video, bas: hazir.bas, ilkKare: hazir.ilkKare } } : d) : iv.ileri;
@@ -199,6 +203,7 @@ export class Oturum {
       const is = ses ? sesEkle(uygula(p, temel, 'ileri'), ses.m, belgeKur(ses.m), 'Özgün ses', 'kilavuz', konum) : null;
       return is ? islemKur(p, 'Video ekle', [...temel.ileri, ...is.ileri.map(d => kes && d.tablo === 'klipler' && d.deger ? { ...d, deger: { ...d.deger as Klip, icerikBas: kes, uzunluk: Math.max(1, (d.deger as Klip).uzunluk - kes) } } : d)]) : temel;
     };
+    const kur = (p: Proje): Islem | null => { try { const i = kurulum(p); if (i) islemOku(i); return i; } catch (e) { if (e instanceof SemaHatasi || e instanceof IslemHatasi) return null; throw e; } };
     return { kur, birak: async () => { await this.sil(hedef); if (ses?.m.konum.tur === 'proje') await this.sil(path.join(this.klasor, ses.m.konum.yol)); }, soyle: once => { const eskiVar = once.videolar.some(x => x.goster); return () => this.videoyuSoyle(m, v, iz, medya.ad, eskiVar, !!ses, sesHatasi); } };
   }
   private videoyuSoyle(m: Mp4, v: Mp4['izler'][number], iz: Mp4['izler'][number] | undefined, ad: string, eskiVar: boolean, ses: boolean, sesHatasi: string | null): void {

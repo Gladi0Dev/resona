@@ -119,7 +119,7 @@ export function gidisIslemi(p: Proje, m: GidisManifesti): GidisSonucu {
   const kalanlar = new Set([...m.karakterler.map(k => k.id), ...p.izler.map(z => z.karakter), ...p.replikler.filter(r => !kalkan.has(r.id) && !gelen.has(r.id)).map(r => r.karakter)]);
   for (const k of p.karakterler) if (k.ekler?.[PAKET_BAGI] === true && !kalanlar.has(k.id)) d.push({ tablo: 'karakterler', id: k.id, deger: null });
   const yeniBag: PaketBagi = { proje: m.proje.id, ad: m.proje.ad, kisi: m.kisi, paket: m.id };
-  d.push(...alanlar('proje', p, { ...(bag?.ad === p.ad ? { ad: m.proje.ad } : {}), zamanCizgisi: m.proje.zamanCizgisi, zamanKodu: m.proje.zamanKodu, ekler: { ...p.ekler, [PAKET_BAGI]: { ...yeniBag }, [PAKET_ZAMANI]: m.yazildi } }));
+  d.push(...alanlar('proje', p, { ...(bag?.ad === p.ad ? { ad: m.proje.ad } : {}), zamanCizgisi: m.proje.zamanCizgisi, zamanKodu: m.proje.zamanKodu, ekler: { ...p.ekler, [PAKET_BAGI]: { ...yeniBag }, [PAKET_ZAMANI]: bag?.paket === m.id ? p.ekler?.[PAKET_ZAMANI] ?? m.yazildi : m.yazildi } }));
   return { islem: islemOlustur(p, bag ? 'Paketle güncelle' : 'Paketi aç', d), ...sayi };
 }
 export const dahaYenisiAcilmis = (p: Proje, m: GidisManifesti): boolean => paketBagi(p) !== null && ms(p.ekler?.[PAKET_ZAMANI]) > ms(m.yazildi);

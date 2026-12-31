@@ -4,8 +4,10 @@ import path from 'node:path';
 import { afterAll, expect, test, vi } from 'vitest';
 import type { Medya } from '../../src/ortak/proje.ts';
 import { Depo, DepoHatasi } from '../../src/cekirdek/depo.ts';
+import { bosProje } from '../../src/cekirdek/bosProje.ts';
 import * as I from '../../src/cekirdek/islemler.ts';
 import { crcSatiri, dosyaOzeti, muhurle } from '../../src/cekirdek/wavDosya.ts';
+import { gidisIslemi, gidisManifesti, paketBagi } from '../../src/cekirdek/paket.ts';
 import { gecici, ozet, rast, rastgeleIslem, sec, temizle, wavYap, yeni } from './uretec.ts';
 
 const kok = gecici('depo');
@@ -183,4 +185,14 @@ test('eski demo adıyla kaydedilmiş proje açılır, düzenlenir ve kapanıp ye
   d = Depo.ac(k); expect(d.rapor.uyarilar).toEqual([]); expect(d.salt).toBe(null); expect(d.proje).toEqual(once);
   kayitli(); const son = d.proje; d.kapat(); d = Depo.ac(k); expect(d.proje).toEqual(son); d.kapat();
   expect(fs.readdirSync(k).filter(a => /\.(resona|dublor|kilit)$/.test(a)).sort()).toEqual(['Eski proje.dublor', 'dublor.kilit']);
+});
+test('paketin kurduğu proje geri alınamaz, sonrası ve güncelleme alınır; yineledikten ve kapatıp açtıktan sonra da', () => {
+  let y = bosProje('Bölüm', 48000); y = I.uygula(y, I.replikEkle(y, { giris: 0, cikis: 48000, metin: 'söz' })!, 'ileri');
+  const paket = (): ReturnType<typeof gidisManifesti> => gidisManifesti(y, { kisi: 'Ayşe', karakterler: [], video: false }, yeni(), new Date().toISOString(), null), k = yer('bag');
+  let d = Depo.olustur(k, 'Bölüm', 48000); d.uygula(gidisIslemi(d.proje, paket()).islem!);
+  const taban = d.proje, durur = (): void => { const { surum } = d; expect(d.geriAd).toBeNull(); expect(d.geriAl()).toBe(false); expect(d.surum).toBe(surum); expect(d.proje).toEqual(taban); expect(paketBagi(d.proje)).not.toBeNull(); };
+  durur(); d.uygula(I.izEkle(d.proje, 'z')!); expect(d.geriAl()).toBe(true); durur(); expect(d.yinele()).toBe(true); expect(d.geriAl()).toBe(true); durur();
+  d.kapat(); d = Depo.ac(k); durur(); expect(d.yinele()).toBe(true); expect(d.geriAl()).toBe(true); durur();
+  y = I.uygula(y, I.replikDegistir(y, y.replikler[0]!.id, { metin: 'yeni söz' })!, 'ileri'); d.uygula(gidisIslemi(d.proje, paket()).islem!);
+  expect(d.geriAd).toBe('Paketle güncelle'); d.kapat(); d = Depo.ac(k); expect(d.geriAl()).toBe(true); durur(); d.kapat();
 });

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ResonaDosyasi, Medya, Proje } from '../ortak/proje.ts';
+import { PAKET_BAGI } from '../ortak/paket.ts';
 import type { BasvuruVerisi, Islem } from '../ortak/sozlesme.ts';
 import { Basvurular, islenmisYolu } from './basvuru.ts';
 import { bosProje } from './bosProje.ts';
@@ -131,6 +132,9 @@ export async function diskBasvurulari(proje: string, dinlen: () => Promise<void>
   }
   return b.veri;
 }
+
+const baglar = (l: Islem['ileri']): boolean => l.some(d => d.tablo === 'proje' && 'alan' in d && d.alan === 'ekler' && typeof d.deger === 'object' && d.deger !== null && PAKET_BAGI in d.deger);
+const bagKuran = (i: Islem): boolean => baglar(i.ileri) && !baglar(i.geri);
 
 class Gecmis {
   geri: Adim[] = []; ileri: Adim[] = [];
@@ -364,7 +368,7 @@ export class Depo {
     if (this.salt !== null) throw new DepoHatasi('salt', this.salt);
   }
 
-  get geriAd(): string | null { return this.gecmis.geri.at(-1)?.islem.ad ?? null; }
+  get geriAd(): string | null { const a = this.gecmis.geri.at(-1); return a && !bagKuran(a.islem) ? a.islem.ad : null; }
   get yineleAd(): string | null { return this.gecmis.ileri.at(-1)?.islem.ad ?? null; }
 
   uygula(islem: Islem): Proje {
@@ -385,7 +389,7 @@ export class Depo {
   private adim(tur: 'geriAl' | 'yinele'): boolean {
     this.yazilabilir();
     const a = (tur === 'geriAl' ? this.gecmis.geri : this.gecmis.ileri).at(-1);
-    if (!a) return false;
+    if (!a || (tur === 'geriAl' && bagKuran(a.islem))) return false;
     let p: Proje;
     try { p = islemUygula(this.proje, a.islem, tur === 'geriAl' ? 'geri' : 'ileri'); } catch (h) {
       if (h instanceof IslemHatasi) throw new DepoHatasi('gecersiz', 'Geri alma burada durdu: geçmiş projeyle uyuşmuyor. Proje değişmedi.');

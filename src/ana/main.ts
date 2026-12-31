@@ -158,7 +158,7 @@ async function paketiAl(kimligi: Kimlik): Promise<Sonuc<PaketSonucu>> {
     if (h.engel) throw new KullaniciHatasi('paketEngel', h.engel);
     if (h.hedef === 'yeni') onizle(b.paket, h, kimligi);
     if (h.hedef !== 'acik') {
-      const y = await projeyiAc(h.hedef === 'yeni' ? async () => { await projeyiKapat(); return projeKur(m.proje.ad, m.proje.oran); } : () => projeyiOku(h.klasor!, path.basename(h.klasor!)));
+      const y = await projeyiAc(h.hedef === 'yeni' ? async () => { await projeyiKapat(); const o = projeKur(m.proje.ad, m.proje.oran); o.paketten = true; return o; } : () => projeyiOku(h.klasor!, path.basename(h.klasor!)));
       if (!y.tamam) return { tamam: false, kod: y.kod, ileti: y.ileti };
     }
     const o = acik();
@@ -169,6 +169,9 @@ async function paketiAl(kimligi: Kimlik): Promise<Sonuc<PaketSonucu>> {
     return { tamam: true, deger };
   } finally { paketAliniyor = false; }
 }
+function acmaEngeli(ad: string): string | null {
+  return kayit.suruyor ? `Kayıt sürüyor. Önce kaydı durdur, sonra “${ad}” projesini aç.` : oturum?.ekleniyor ? `Dosya ekleniyor. Bitince “${ad}” projesini aç.` : guzel.calisiyor ? `Ses işleniyor. Bitince “${ad}” projesini aç.` : null;
+}
 async function istenenProjeyiAc(): Promise<Sonuc> {
   const dosya = istenen;
   if (dosya === null || cikan || hazirlaniyor) return vazgecildi;
@@ -177,16 +180,15 @@ async function istenenProjeyiAc(): Promise<Sonuc> {
     if (await paketseGoster(dosya)) return vazgecildi;
     if (cikan || hazirlaniyor) { istenen ??= dosya; return vazgecildi; }
   }
-  const y = projeYeri(dosya), bekle = (neden: string): Sonuc => { yay({ t: 'uyari', duzey: 'uyari', ileti: neden }); return vazgecildi; };
+  const y = projeYeri(dosya);
   if ('ileti' in y) throw new KullaniciHatasi('dosya', y.ileti);
   if (oturum && ayniKlasor(oturum.klasor, y.klasor)) return { tamam: true, deger: null };
-  if (kayit.suruyor) return bekle(`Kayıt sürüyor. Önce kaydı durdur, sonra “${y.ad}” projesini aç.`);
-  if (oturum?.ekleniyor) return bekle(`Dosya ekleniyor. Bitince “${y.ad}” projesini aç.`);
-  if (guzel.calisiyor) return bekle(`Ses işleniyor. Bitince “${y.ad}” projesini aç.`);
+  const engel = acmaEngeli(y.ad);
+  if (engel) { yay({ t: 'uyari', duzey: 'uyari', ileti: engel }); return vazgecildi; }
   return projeyiAc(() => projeyiOku(y.klasor, path.basename(dosya)));
 }
 const KAYIT_BITER_MS = 4000, KAYIT_TOPARLA_MS = 20_000, GUZEL_BITER_MS = 3000, AKTAR_BITER_MS = 5000, CIKIS_MS = 3000;
-async function projeyiKapat(kapaninca = (): void => {}): Promise<void> {
+async function projeyiKapat(bosuSil = false): Promise<void> {
   if (!oturum) return;
   asama = 'dışa aktarma';
   await aktarimiSor();
@@ -205,10 +207,11 @@ async function projeyiKapat(kapaninca = (): void => {}): Promise<void> {
   guzel.kapat();
   if (!guzelBitti) await yetis(guzel.vazgec(null), 1000);
   asama = 'proje';
+  const sil = (bosuSil || o.paketten) && o.dokunulmadi;
   try { await o.kapat(); } catch (e) { if (sesKapandi) void ses.ac(o.proje.oran).catch(h => console.error('Ses açılamadı:', h)); throw e; }
   oturum = null; asama = 'ses aygıtı';
   await ses.kapat();
-  try { kapaninca(); } catch (e) { console.error('Boş proje klasörü silinemedi:', e); }
+  try { if (sil && o.depo.surum === 0 && !bosProjeyiSil(o.klasor)) console.error('Boş proje silinmedi, klasöründe başka dosya var.'); } catch (e) { console.error('Boş proje klasörü silinemedi:', e); }
   yay({ t: 'durum', durum: { proje: null, surum: 0, geriAd: null, yineleAd: null, diskte: true, kurtarilan: 0, salt: false } });
 }
 
@@ -221,7 +224,7 @@ function projeKur(ad: string, oran?: Proje['oran']): Oturum {
 }
 async function bosProjeyiKaldir(o: Oturum): Promise<void> {
   if (oturum !== o || hazirlaniyor || kapaniyor || cikan || kayit.suruyor || !o.bosKuruldu) return;
-  try { await projeyiKapat(() => { if (!bosProjeyiSil(o.klasor)) console.error('Boş proje silinmedi, klasöründe başka dosya var.'); }); } catch (e) { console.error('Boş proje kaldırılamadı:', e); }
+  try { await projeyiKapat(true); } catch (e) { console.error('Boş proje kaldırılamadı:', e); }
 }
 
 const sinamaYolu = (ad: string): string | null => { const y = ortam(ad); try { return y ? fs.readFileSync(y, 'utf8').trim() || null : null; } catch { return null; } };
@@ -419,6 +422,8 @@ function ipcKur(): void {
     const tek = d && tekDosyaIletisi(d);
     if (tek) throw new KullaniciHatasi('dosya', tek);
     if (oturum && ayniKlasor(oturum.klasor, klasor)) { yay({ t: 'durum', durum: oturum.durum() }); return tamam; }
+    const engel = acmaEngeli(path.basename(klasor).slice(0, 80));
+    if (engel) throw new KullaniciHatasi('mesgul', engel);
     return projeyiAc(() => projeyiOku(klasor, path.basename(d ?? klasor)));
   });
   k('istenenProje', [], istenenProjeyiAc);
