@@ -15,19 +15,19 @@ const sayisi = (o: OdaDurumu): string => `${o.kisiler.filter(k => k.bagli).lengt
 export const gitmeyen = (o: OdaDurumu): number => (o.yonetmen ? 0 : o.giden.sayi);
 
 export type OdaRengi = 'iyi' | 'is' | 'uyari' | 'yok';
-export function odaDugmesi(o: OdaDurumu): { yazi: string; renk: OdaRengi } {
+export function odaDugmesi(o: OdaDurumu): { yazi: string; kisa?: string; renk: OdaRengi } {
   const kalan = gitmeyen(o);
   if (o.baglanti === 'bitti') return { yazi: o.neden === 'kapandi' ? 'Oda kapandı' : o.neden === 'atildin' ? 'Odadan çıkarıldın' : 'Oda durdu', renk: 'uyari' };
   if (o.sorun) return { yazi: 'Odada sorun var', renk: 'uyari' };
   if (o.baglanti === 'koptu') return { yazi: `Bağlantı yok${kalan ? ` · ${kalan}` : ''}`, renk: 'uyari' };
   if (o.baglanti === 'baglaniyor') return { yazi: 'Bağlanılıyor…', renk: 'yok' };
-  if (o.degisiklik > 0) return { yazi: `${o.degisiklik} değişiklik bekliyor`, renk: 'is' };
-  if (kalan) return o.kendiliginden || o.giden.oran !== null ? { yazi: `${kalan} kayıt gidiyor`, renk: 'iyi' } : { yazi: `${kalan} kayıt gönderilmedi`, renk: 'is' };
+  if (o.degisiklik > 0) return { yazi: `${o.degisiklik} değişiklik bekliyor`, kisa: `${o.degisiklik} değişiklik`, renk: 'is' };
+  if (kalan) return o.kendiliginden || o.giden.oran !== null ? { yazi: `${kalan} kayıt gidiyor`, renk: 'iyi' } : { yazi: `${kalan} kayıt gönderilmedi`, kisa: `${kalan} gönderilmedi`, renk: 'is' };
   if (o.gelen.sayi > 0) return { yazi: `${o.gelen.sayi} kayıt geliyor`, renk: 'iyi' };
-  if (o.video) return { yazi: videoYaz(o.video), renk: 'iyi' };
-  return { yazi: `Oda: ${sayisi(o)}`, renk: 'iyi' };
+  if (o.video) return { yazi: videoYaz(o.video), kisa: `Video ${yuzdeYaz(o.video.oran)}`, renk: 'iyi' };
+  return { yazi: `Oda: ${sayisi(o)}`, kisa: `Oda ${sayisi(o).replace(' bağlı', '')}`, renk: 'iyi' };
 }
-export const odaOzeti = (o: OdaDurumu): string => o.baglanti === 'bagli' ? sayisi(o) : o.baglanti === 'bitti' ? odaDugmesi(o).yazi.replace(/^Oda /, '') : o.baglanti === 'koptu' ? 'Bağlantı yok' : 'Bağlanılıyor…';
+export const odaBasligi = (o: OdaDurumu): string => o.baglanti === 'bagli' ? `Oda · ${sayisi(o)}` : o.baglanti === 'bitti' ? odaDugmesi(o).yazi : `Oda · ${o.baglanti === 'koptu' ? 'Bağlantı yok' : 'Bağlanılıyor…'}`;
 export const baglantiSozu = (o: OdaDurumu): string => o.baglanti === 'bagli' ? 'Bağlı' : o.baglanti === 'koptu' ? 'Bağlantı yok' : odaDugmesi({ ...o, sorun: null }).yazi;
 
 export function kisiHali(k: OdaKisisi, bagliyim: boolean, simdi = new Date()): string {

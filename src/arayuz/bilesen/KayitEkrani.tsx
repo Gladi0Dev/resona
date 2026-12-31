@@ -8,13 +8,12 @@ import { gezilen, karakteri, komsu, replikAdi, sayilir, sirali } from '../mantik
 import { turet } from '../mantik/renk.ts';
 import { AkanImlec, BOY_VARSAYILAN, boySinirla, CanliDalga, canliSutunlar } from '../mantik/serit.ts';
 import { surguden, surguye } from '../mantik/seviye.ts';
-import { odaBoyu, ODA_EN_AZ, panelYeri, paylastir } from '../mantik/yerlesim.ts';
+import { paylastir } from '../mantik/yerlesim.ts';
 import { dbYaz, kisaZaman } from '../mantik/yazim.ts';
 import { AlimPaneli } from './AlimPaneli.tsx';
 import { KayitSeridi } from './EkranSeridi.tsx';
 import { GirisPaneli } from './GirisPaneli.tsx';
-import { Ayrac, degisken, Simge, Surgu, tuvalHazirla, useBoy, useHerKare, usePaneller } from './ortak.tsx';
-import { OdaPaneli } from './Oda.tsx';
+import { Ayrac, degisken, Simge, Surgu, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
 import { ReplikListesi } from './ReplikListesi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
 import { useNotAcik, YenidenDugmesi, YenidenNedeni, YenidenNotu } from './YenidenIste.tsx';
@@ -107,14 +106,13 @@ function ReplikMetni({ p, boy }: { p: Proje; boy: number | undefined }) {
 
 const ORTA_EN_AZ = 400, VIDEO_EN_AZ = 150, VIDEO_CUBUGU = 47, METIN_EN_AZ = 124, PANEL_EN_AZ = 150, GIRIS_EN_AZ = 110;
 export function KayitEkrani() {
-  const p = useArayuz(projesi)!, pn = usePaneller(), suruyor = useArayuz(s => kayitta(s)), boylar = useArayuz(s => s.boylar);
+  const p = useArayuz(projesi)!, pn = useArayuz(s => s.paneller), suruyor = useArayuz(s => kayitta(s)), boylar = useArayuz(s => s.boylar);
   const kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok);
-  const solAcik = pn.replikler === 'acik', sagVar = pn.giris !== 'gizli' || pn.alimlar !== 'gizli' || pn.oda !== 'gizli', sagAcik = pn.giris === 'acik' || pn.alimlar === 'acik' || pn.oda === 'acik';
+  const solAcik = pn.replikler === 'acik', sagVar = pn.giris !== 'gizli' || pn.alimlar !== 'gizli', sagAcik = pn.giris === 'acik' || pn.alimlar === 'acik';
   const sabit = (pn.replikler === 'ince' ? 37 : 0) + (sagVar && !sagAcik ? 231 : 0) + 2;
   const l = paylastir(en - sabit, ORTA_EN_AZ, [...(solAcik ? [{ enAz: 210, varsayilan: kis(en * 0.2, 270, 520), istenen: boylar.sol }] : []), ...(sagAcik ? [{ enAz: 250, varsayilan: kis(en * 0.185, 280, 500), istenen: boylar.sag }] : [])]);
   const sol = solAcik ? l[0] : undefined, sag = sagAcik ? l.at(-1) : undefined;
-  const odali = pn.oda === 'acik' && pn.alimlar === 'acik', odaCok = Math.max(ODA_EN_AZ, boy - panelYeri(pn.giris, GIRIS_EN_AZ) - PANEL_EN_AZ - 1), oda = odaBoyu(boylar.oda, innerHeight, odaCok);
-  const girisCok = Math.max(GIRIS_EN_AZ, boy - PANEL_EN_AZ - 1 - (odali ? oda + 1 : panelYeri(pn.oda, 0))), metinCok = Math.max(METIN_EN_AZ, boy - VIDEO_CUBUGU - boySinirla(boylar.serit ?? BOY_VARSAYILAN, innerHeight) - VIDEO_EN_AZ), ikisi = pn.giris === 'acik' && (pn.alimlar === 'acik' || pn.oda === 'acik');
+  const girisCok = Math.max(GIRIS_EN_AZ, boy - PANEL_EN_AZ - 1), metinCok = Math.max(METIN_EN_AZ, boy - VIDEO_CUBUGU - boySinirla(boylar.serit ?? BOY_VARSAYILAN, innerHeight) - VIDEO_EN_AZ), ikisi = pn.giris === 'acik' && pn.alimlar === 'acik';
   return <main ref={kok} className={suruyor ? 'kayitE suruyor' : 'kayitE'} style={degisken({ ...(sol ? { '--sol': `${sol.boy}px` } : {}), ...(sag ? { '--sag': `${sag.boy}px` } : {}) })}>
     {pn.replikler !== 'gizli' && <div className={pn.replikler === 'ince' ? 'sutun dik' : 'sutun sol'}><ReplikListesi /></div>}
     {sol && <Ayrac ad="Replik listesinin genişliği" eksen="x" taraf="once" enAz={210} enCok={sol.enCok} istenen={boylar.sol} koy={(x, y) => boyKoy('sol', x, y)} />}
@@ -123,7 +121,6 @@ export function KayitEkrani() {
       <ReplikMetni p={p} boy={boylar.metin === undefined || !boy ? undefined : kis(boylar.metin, METIN_EN_AZ, metinCok)} /></div>
     {sag && <Ayrac ad="Sağ sütunun genişliği" eksen="x" taraf="sonra" sinif="sola" enAz={250} enCok={sag.enCok} istenen={boylar.sag} koy={(x, y) => boyKoy('sag', x, y)} />}
     {sagVar && <div className={sagAcik ? 'sutun sagS' : 'sutun sagS ince'}><GirisPaneli boy={ikisi && boylar.giris !== undefined && boy ? kis(boylar.giris, GIRIS_EN_AZ, girisCok) : undefined} />
-      {ikisi && <Ayrac ad="Giriş panelinin yüksekliği" eksen="y" taraf="once" enAz={GIRIS_EN_AZ} enCok={girisCok} istenen={boylar.giris} koy={(x, y) => boyKoy('giris', x, y)} />}<AlimPaneli />
-      {odali && <Ayrac ad="Oda panelinin yüksekliği" eksen="y" taraf="sonra" enAz={ODA_EN_AZ} enCok={odaCok} istenen={boylar.oda} koy={(x, y) => boyKoy('oda', x, y)} />}<OdaPaneli boy={odali ? oda : undefined} /></div>}
+      {ikisi && <Ayrac ad="Giriş panelinin yüksekliği" eksen="y" taraf="once" enAz={GIRIS_EN_AZ} enCok={girisCok} istenen={boylar.giris} koy={(x, y) => boyKoy('giris', x, y)} />}<AlimPaneli /></div>}
   </main>;
 }

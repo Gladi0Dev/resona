@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent as PE, type ReactNode, type RefObject } from 'react';
-import { panelKoy, useArayuz, type PanelAdi, type PanelHali } from '../durum.ts';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as PE, type ReactNode, type RefObject } from 'react';
+import { panelKoy, useArayuz, type PanelAdi } from '../durum.ts';
 import { kis } from '../mantik/gorunum.ts';
-import { gorunenPaneller } from '../mantik/yerlesim.ts';
 
 const D = 'dolu';
 const SIMGE: Record<string, string | [string, typeof D]> = {
@@ -141,21 +140,16 @@ export function Anahtar({ ad, acik, koy, kapali, ipucu }: { ad: string; acik: bo
   return <button type="button" className="anahtar" role="switch" aria-checked={acik} disabled={kapali} title={ipucu} onClick={() => koy(!acik)}><i />{ad}</button>;
 }
 
-export const PANELLER: Record<PanelAdi, [ad: string, simge: string]> = { replikler: ['Replikler', 'replikler'], giris: ['Giriş', 'giris'], alimlar: ['Tekrarlar', 'alimlar'], ozellikler: ['Özellikler', 'ozellikler'], oda: ['Oda', 'kisiler'] };
-const pencereDinle = (f: () => void): (() => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f); };
-export function usePaneller(): Record<PanelAdi, PanelHali> {
-  const pn = useArayuz(s => s.paneller), sira = useArayuz(s => s.panelSirasi), odada = useArayuz(s => s.oda !== null), duzelt = useArayuz(s => s.ekran === 'duzelt'), pencere = useSyncExternalStore(pencereDinle, () => innerHeight);
-  return useMemo(() => gorunenPaneller(pn, { odada, duzelt, pencere, sira }), [pn, odada, duzelt, pencere, sira]);
-}
-export function Panel({ ad, sayi, ek, ozet, sinif = '', dikey = false, boy, children }: { ad: PanelAdi; sayi?: number; ek?: string; ozet: string; sinif?: string; dikey?: boolean; boy?: number | undefined; children: ReactNode }) {
-  const hal = usePaneller()[ad], [baslik, simge] = PANELLER[ad];
+export const PANELLER: Record<PanelAdi, [ad: string, simge: string]> = { replikler: ['Replikler', 'replikler'], giris: ['Giriş', 'giris'], alimlar: ['Tekrarlar', 'alimlar'], ozellikler: ['Özellikler', 'ozellikler'] };
+export function Panel({ ad, sayi, ozet, sinif = '', dikey = false, boy, children }: { ad: PanelAdi; sayi?: number; ozet: string; sinif?: string; dikey?: boolean; boy?: number | undefined; children: ReactNode }) {
+  const hal = useArayuz(s => s.paneller[ad]), [baslik, simge] = PANELLER[ad];
   if (hal === 'gizli') return null;
   if (hal === 'ince') return <section className={`inik ${dikey ? 'dik' : ''}`} aria-label={baslik}>
     <button className="ac" title={`${baslik} panelini aç`} onClick={() => panelKoy(ad, 'acik')}><Simge ad={simge} /><span className="kirp"><b>{baslik}</b>{ozet && ` · ${ozet}`}</span></button>
     <button className="gz" title="Gizle. Üstteki “Paneller” listesinden geri gelir." aria-label={`${baslik} panelini gizle`} onClick={() => panelKoy(ad, 'gizli')}><Simge ad="kapat" /></button>
   </section>;
   return <section className={`panel ${sinif} ${boy === undefined ? '' : 'boylu'}`} style={boy === undefined ? undefined : degisken({ '--boy': `${boy}px` })} aria-label={baslik}>
-    <header className="serit"><h2>{baslik}{sayi ? ` (${sayi})` : ''}</h2>{ek && <span className="seritY kirp">{ek}</span>}<button className="gz" title="Küçült" aria-label={`${baslik} panelini küçült`} onClick={() => panelKoy(ad, 'ince')}><Simge ad="eksi" /></button></header>
+    <header className="serit"><h2>{baslik}{sayi ? ` (${sayi})` : ''}</h2><button className="gz" title="Küçült" aria-label={`${baslik} panelini küçült`} onClick={() => panelKoy(ad, 'ince')}><Simge ad="eksi" /></button></header>
     {children}
   </section>;
 }

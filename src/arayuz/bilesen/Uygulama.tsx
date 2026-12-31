@@ -15,7 +15,7 @@ import { KayitEkrani } from './KayitEkrani.tsx';
 import { Noktalar } from './Noktalar.tsx';
 import { PaketAc } from './PaketAc.tsx';
 import { OdaDugmesi, OdaPencereleri, odayiGoster } from './Oda.tsx';
-import { Menu, odagiFareyle, odakIzle, PANELLER, Simge, usePaneller } from './ortak.tsx';
+import { Menu, odagiFareyle, odakIzle, PANELLER, Simge } from './ortak.tsx';
 import { basaGit, kareAdimi, sonaGit, Tasima } from './Tasima.tsx';
 
 const { getState: al, setState: koy } = useArayuz;
@@ -66,9 +66,9 @@ function tusIsle(e: KeyboardEvent): void {
 const ADIMLAR: [Ekran | 'aktar', string][] = [['kayit', 'Kayıt yap'], ['duzelt', 'Düzelt'], ['guzel', 'Sesi güzelleştir'], ['aktar', 'Dışa aktar']];
 
 function Baslik() {
-  const ad = useArayuz(s => s.durum?.proje?.ad ?? null), ekran = useArayuz(s => s.ekran), aktarAcik = useArayuz(s => s.aktarAcik), k = useArayuz(s => kayitta(s)), pn = usePaneller(), mesgul = useArayuz(s => s.mesgul), tarar = useArayuz(s => s.suruklerkenSes), sesVar = useArayuz(s => !!s.durum?.proje?.klipler.length);
+  const ad = useArayuz(s => s.durum?.proje?.ad ?? null), ekran = useArayuz(s => s.ekran), aktarAcik = useArayuz(s => s.aktarAcik), k = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), mesgul = useArayuz(s => s.mesgul), tarar = useArayuz(s => s.suruklerkenSes), sesVar = useArayuz(s => !!s.durum?.proje?.klipler.length);
   const bagli = useArayuz(s => !!s.durum?.proje && paketBagi(s.durum.proje) !== null), odada = useArayuz(s => s.oda !== null), salt = useArayuz(s => !!s.durum?.salt);
-  const buEkran: PanelAdi[] = [...(ekran === 'kayit' ? ['replikler', 'giris', 'alimlar'] as const : ekran === 'duzelt' ? ['ozellikler', 'alimlar'] as const : []), ...(odada ? ['oda' as const] : [])];
+  const buEkran: PanelAdi[] = ekran === 'kayit' ? ['replikler', 'giris', 'alimlar'] : ekran === 'duzelt' ? ['ozellikler', 'alimlar'] : [];
   const git = (a: Ekran | 'aktar'): void => (a === 'aktar' ? aktarAc() : ekranKoy(a));
   return <header className="baslik">
     <span className="marka">{URUN_ADI}</span>
@@ -81,7 +81,7 @@ function Baslik() {
         { ad: 'İzleri ayır…', simge: 'disa', kapali: k || !sesVar, yap: () => aktarAc('izler') }, { ad: 'Sürüklerken ses', isaret: tarar, yap: () => tercihKoy({ suruklerkenSes: !tarar }) }, '-', { ad: 'Projeyi kapat', simge: 'kapat', kapali: k, yap: () => void projeKapat() }, '-', { ad: 'Hakkında', simge: 'bilgi', kapali: k, yap: () => koy({ hakkindaAcik: true }) }]} />
       <span className="projeAd kirp" title={ad}>{ad}</span>
       <nav className="yol" aria-label="Sırayla yapılacaklar">{ADIMLAR.map(([a, b], i) => <span key={a}>{i > 0 && <i />}<button aria-current={(a === 'aktar' ? aktarAcik : !aktarAcik && ekran === a) ? 'step' : undefined} disabled={k} onClick={() => git(a)}><b>{i + 1}</b>{b}</button></span>)}</nav>
-      <Menu ad="Paneller" sag ogeler={[...buEkran.map(a => ({ ad: `${PANELLER[a][0]}${pn[a] === 'ince' ? ' (küçük)' : ''}`, isaret: pn[a] !== 'gizli', yap: () => panelKoy(a, pn[a] === 'acik' ? 'gizli' : 'acik') })), ...(buEkran.length ? ['-' as const] : []), { ad: 'Yerleşimi sıfırla', yap: yerlesimiSifirla }]} />
+      <div className="baslikS"><OdaDugmesi /><Menu ad="Paneller" sag ogeler={[...buEkran.map(a => ({ ad: `${PANELLER[a][0]}${pn[a] === 'ince' ? ' (küçük)' : ''}`, isaret: pn[a] !== 'gizli', yap: () => panelKoy(a, pn[a] === 'acik' ? 'gizli' : 'acik') })), ...(buEkran.length ? ['-' as const] : []), { ad: 'Yerleşimi sıfırla', yap: yerlesimiSifirla }]} /></div>
     </>}
   </header>;
 }
@@ -96,7 +96,7 @@ function Uyarilar({ hepsi }: { hepsi: boolean }) {
 function DurumCubugu() {
   const ses = useArayuz(s => s.ses), diskte = useArayuz(s => s.durum?.diskte), salt = useArayuz(s => s.durum?.salt), mesgul = useArayuz(s => s.mesgul);
   const m = ses?.girisler.find(a => a.id === ses.giris && a.kip === ses.girisKip) ?? ses?.girisler.find(a => a.varsayilan);
-  return <div className="durumC"><OdaDugmesi /><span className="kirp">Mikrofon: {m?.ad.replace(/^Mikrofon \((.*)\)$/i, '$1') ?? 'yok'}</span><span className="es kirp" role="status">{mesgul && `${mesgul}…`}</span><span>{salt ? 'Salt okunur' : diskte ? 'Değişiklikler kaydedildi' : 'Diske yazılıyor…'}</span></div>;
+  return <div className="durumC"><span className="kirp">Mikrofon: {m?.ad.replace(/^Mikrofon \((.*)\)$/i, '$1') ?? 'yok'}</span><span className="es kirp" role="status">{mesgul && `${mesgul}…`}</span><span>{salt ? 'Salt okunur' : diskte ? 'Değişiklikler kaydedildi' : 'Diske yazılıyor…'}</span></div>;
 }
 
 export function Uygulama() {

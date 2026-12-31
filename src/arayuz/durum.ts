@@ -22,15 +22,15 @@ import { uyariBiriktir } from './mantik/uyari.ts';
 import { IZ_BOY } from './mantik/yerlesim.ts';
 
 export type Ekran = 'kayit' | 'duzelt' | 'guzel';
-export type PanelAdi = 'replikler' | 'giris' | 'alimlar' | 'ozellikler' | 'oda';
+export type PanelAdi = 'replikler' | 'giris' | 'alimlar' | 'ozellikler';
 export type PanelHali = 'acik' | 'ince' | 'gizli';
 export interface Eylem { ad: string; ipucu?: string; yap: () => void }
 export interface Uyari { no: number; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; eylemler: Eylem[]; konu?: 'giris' | 'cikis' | 'aygit' | 'alim' | 'kayit' | 'tasima' | 'dosya' | 'altyazi' | undefined; klip?: Kimlik | undefined; altyazi?: Kimlik | undefined }
 export type KayitDurumu = 'yok' | 'geriSayim' | 'kayitta' | 'bitiyor';
 export interface SurenKayit { durum: KayitDurumu; kalanSn: number; replik: Kimlik | null; iz: Kimlik | null; izAdi: string; bas: number }
 const KAYIT_YOK: SurenKayit = { durum: 'yok', kalanSn: 0, replik: null, iz: null, izAdi: '', bas: 0 };
-export type BoyAdi = 'sol' | 'sag' | 'giris' | 'metin' | 'serit' | 'sagD' | 'videoD' | 'ozellik' | 'baslik' | 'seritD' | 'sesler' | 'videoG' | 'seritG' | 'oda';
-const BOY_ADLARI: readonly BoyAdi[] = ['sol', 'sag', 'giris', 'metin', 'serit', 'sagD', 'videoD', 'ozellik', 'baslik', 'seritD', 'sesler', 'videoG', 'seritG', 'oda'];
+export type BoyAdi = 'sol' | 'sag' | 'giris' | 'metin' | 'serit' | 'sagD' | 'videoD' | 'ozellik' | 'baslik' | 'seritD' | 'sesler' | 'videoG' | 'seritG';
+const BOY_ADLARI: readonly BoyAdi[] = ['sol', 'sag', 'giris', 'metin', 'serit', 'sagD', 'videoD', 'ozellik', 'baslik', 'seritD', 'sesler', 'videoG', 'seritG'];
 
 export interface IstekNotu { replik: Kimlik; not: string; ilk: string }
 export interface Taslak { replik: Kimlik; metin: string; kisi: string; ilk: { metin: string; kisi: string } }
@@ -46,7 +46,7 @@ interface ArayuzDurumu {
   mesgul: string | null;
   ekran: Ekran; aktarAcik: boolean; aktarTuru: AktarTuru | null; noktaAcik: boolean; hakkindaAcik: boolean; aktar: { calisiyor: boolean; oran: number; sira: [number, number] | null; sonuc: AktarmaSonucu | null };
   paket: PaketOnizleme | null; paketAliniyor: boolean; paketHatasi: string | null; paketSirada: number;
-  oda: OdaDurumu | null; odaPencere: OdaPenceresi | null; metniDegisen: Kimlik | null;
+  oda: OdaDurumu | null; odaAcik: boolean; odaPencere: OdaPenceresi | null; metniDegisen: Kimlik | null;
   replik: Kimlik | null; duzenlenen: Taslak | null; istekNotu: IstekNotu | null; karakter: Kimlik | null; secili: ReadonlySet<Kimlik>; arac: 'sec' | 'kes';
   imlec: number; caliyor: boolean; dinlenen: Kimlik | null;
   hiz: number; dongu: { acik: boolean; cizilen: Aralik | null }; prova: { kalanSn: number; replik: Kimlik | null; bas: number } | null;
@@ -57,15 +57,15 @@ interface ArayuzDurumu {
   seritGorunum: Gorunum | null;
   acikAlimlar: Kimlik | null;
   boylar: Partial<Record<BoyAdi, number>>; izBoylari: Record<Kimlik, number>;
-  altyazi: boolean; geriSayim: number; bip: boolean; suruklerkenSes: boolean; paneller: Record<PanelAdi, PanelHali>; panelSirasi: readonly PanelAdi[];
+  altyazi: boolean; geriSayim: number; bip: boolean; suruklerkenSes: boolean; paneller: Record<PanelAdi, PanelHali>;
   uyarilar: Uyari[];
   girisOlu: boolean; dertler: readonly Dert[]; efektler: EfektListesi | null; guzelIz: Kimlik | null; guzelIsi: GuzelIsi | null; guzelNotlar: { ad: string; l: readonly string[]; klipler: ReadonlySet<Kimlik> } | null; karsi: { iz: Kimlik; taraf: Taraf } | null;
   oneri: { iz: Kimlik; sonuc: SesOnerisi | null } | null; ayrintiAcik: boolean;
 }
 
-const VARSAYILAN_PANEL: Record<PanelAdi, PanelHali> = { replikler: 'acik', giris: 'acik', alimlar: 'acik', ozellikler: 'acik', oda: 'acik' }, PANEL_SIRASI: readonly PanelAdi[] = ['oda', 'ozellikler', 'alimlar'];
+const VARSAYILAN_PANEL: Record<PanelAdi, PanelHali> = { replikler: 'acik', giris: 'acik', alimlar: 'acik', ozellikler: 'acik' };
 const ANAHTAR = 'resona.gorunum', IZ_BOY_VARSAYILAN = 88;
-type Tercih = 'altyazi' | 'geriSayim' | 'bip' | 'suruklerkenSes' | 'paneller' | 'izBoy' | 'boylar' | 'izBoylari';
+type Tercih = 'altyazi' | 'geriSayim' | 'bip' | 'suruklerkenSes' | 'paneller' | 'izBoy' | 'boylar' | 'izBoylari' | 'odaAcik';
 const sayilar = (v: unknown, anahtar: (a: string) => boolean): Record<string, number> => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([a, x]) => anahtar(a) && typeof x === 'number' && x > 0 && x < 10000).slice(-500)) as Record<string, number>;
 function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
   try {
@@ -75,24 +75,24 @@ function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
       const h = (v.paneller as Record<string, unknown>)[a];
       if (h === 'acik' || h === 'ince' || h === 'gizli') pn[a] = h;
     }
-    return { paneller: pn, boylar: sayilar(v.boylar, a => BOY_ADLARI.includes(a as BoyAdi)), izBoylari: sayilar(v.izBoylari, a => a.length === 36), ...Object.fromEntries((['altyazi', 'bip', 'suruklerkenSes'] as const).filter(a => typeof v[a] === 'boolean').map(a => [a, v[a] as boolean])), ...([0, 3, 5].includes(v.geriSayim as number) ? { geriSayim: v.geriSayim as number } : {}), ...(typeof v.izBoy === 'number' ? { izBoy: kis(v.izBoy, IZ_BOY[0], IZ_BOY[1]) } : {}) };
+    return { paneller: pn, boylar: sayilar(v.boylar, a => BOY_ADLARI.includes(a as BoyAdi)), izBoylari: sayilar(v.izBoylari, a => a.length === 36), ...Object.fromEntries((['altyazi', 'bip', 'suruklerkenSes', 'odaAcik'] as const).filter(a => typeof v[a] === 'boolean').map(a => [a, v[a] as boolean])), ...([0, 3, 5].includes(v.geriSayim as number) ? { geriSayim: v.geriSayim as number } : {}), ...(typeof v.izBoy === 'number' ? { izBoy: kis(v.izBoy, IZ_BOY[0], IZ_BOY[1]) } : {}) };
   } catch { return {}; }
 }
 
 export const useArayuz = create<ArayuzDurumu>(() => ({
-  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null }, ...PAKET_YOK, paketSirada: 0, oda: null, odaPencere: null, metniDegisen: null,
+  durum: null, onizleme: null, ses: null, son: null, mesgul: null, ekran: 'kayit', aktarAcik: false, aktarTuru: null, noktaAcik: false, hakkindaAcik: false, aktar: { calisiyor: false, oran: 0, sira: null, sonuc: null }, ...PAKET_YOK, paketSirada: 0, oda: null, odaAcik: false, odaPencere: null, metniDegisen: null,
   replik: null, duzenlenen: null, istekNotu: null, karakter: null, secili: new Set(), arac: 'sec', imlec: 0, caliyor: false, dinlenen: null,
   hiz: 1, dongu: { acik: false, cizilen: null }, prova: null,
   kayit: KAYIT_YOK, kayitIz: null, sonKayit: null, seciliIz: null, seciliIsaret: null, gorunum: { bas: 0, sik: 480 }, en: 1000, izBoy: IZ_BOY_VARSAYILAN, dikey: 0, seritGorunum: null, acikAlimlar: null, boylar: {}, izBoylari: {},
-  altyazi: true, geriSayim: 3, bip: true, suruklerkenSes: true, paneller: VARSAYILAN_PANEL, panelSirasi: PANEL_SIRASI, uyarilar: [],
+  altyazi: true, geriSayim: 3, bip: true, suruklerkenSes: true, paneller: VARSAYILAN_PANEL, uyarilar: [],
   girisOlu: false, dertler: HAZIR_DERTLER, efektler: null, guzelIz: null, guzelIsi: null, guzelNotlar: null, karsi: null, oneri: null, ayrintiAcik: false, ...tercihOku(),
 }));
 const { getState: al, setState: koy } = useArayuz;
 
 export function tercihKoy(t: Partial<Pick<ArayuzDurumu, Tercih>>): void {
   koy(t);
-  const { altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari } = al();
-  try { localStorage.setItem(ANAHTAR, JSON.stringify({ altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari })); } catch { }
+  const { altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari, odaAcik } = al();
+  try { localStorage.setItem(ANAHTAR, JSON.stringify({ altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari, odaAcik })); } catch { }
 }
 const SUZGEC = 'resona.suzgec', EN_COK_SUZGEC = 200;
 function suzgecOku(): Record<Kimlik, Kimlik> {
@@ -106,10 +106,7 @@ function hatirlananSuzgec(p: Proje, l: readonly Replik[]): Kimlik | null {
   const k = p.karakterler.length > 1 ? suzgecOku()[p.id] ?? oyuncuSuzgeci(p) : null;
   return k && l.some(r => r.karakter === k) ? k : null;
 }
-export function panelKoy(a: PanelAdi, h: PanelHali): void {
-  if (h === 'acik') koy(s => ({ panelSirasi: [a, ...s.panelSirasi.filter(x => x !== a)] }));
-  tercihKoy({ paneller: { ...al().paneller, [a]: h } });
-}
+export const panelKoy = (a: PanelAdi, h: PanelHali): void => tercihKoy({ paneller: { ...al().paneller, [a]: h } });
 export function boyKoy(ad: BoyAdi, px: number | null, yaz = true): void {
   const { [ad]: _, ...boylar } = al().boylar;
   (yaz ? tercihKoy : koy)({ boylar: px === null ? boylar : { ...boylar, [ad]: Math.round(px) } });
@@ -118,7 +115,7 @@ export function izBoyKoy(iz: Kimlik, px: number | null, yaz = true): void {
   const { [iz]: _, ...izBoylari } = al().izBoylari;
   (yaz ? tercihKoy : koy)({ izBoylari: px === null ? izBoylari : { ...izBoylari, [iz]: kis(Math.round(px), IZ_BOY[0], IZ_BOY[1]) } });
 }
-export const yerlesimiSifirla = (): void => { tercihKoy({ paneller: VARSAYILAN_PANEL, boylar: {}, izBoylari: {}, izBoy: IZ_BOY_VARSAYILAN }); koy({ dikey: 0, panelSirasi: PANEL_SIRASI }); };
+export const yerlesimiSifirla = (): void => { tercihKoy({ paneller: VARSAYILAN_PANEL, boylar: {}, izBoylari: {}, izBoy: IZ_BOY_VARSAYILAN }); koy({ dikey: 0 }); };
 
 export const canli = {
   saat: { caliyor: false, konum: 0, anMs: 0 } as SaatAni,
@@ -237,7 +234,7 @@ export const odaIsi = <T>(is: () => Promise<Sonuc<T>>): Promise<Sonuc<T>> => is(
 export async function odayiAc(ayar: OdaAcAyari): Promise<Sonuc> {
   if (!(await yaziyiBekle())) return YAZILAMADI;
   const y = await odaIsi(() => kopru().odaAc(ayar));
-  if (y.tamam) panelKoy('oda', 'acik');
+  if (y.tamam) tercihKoy({ odaAcik: true });
   return y;
 }
 export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
@@ -245,7 +242,7 @@ export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
   const y = await mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
-  if (y.tamam) { panelKoy('oda', 'acik'); okunanlariGoster(karakterler); }
+  if (y.tamam) { tercihKoy({ odaAcik: true }); okunanlariGoster(karakterler); }
   return y;
 }
 function okunanlariGoster(karakterler: readonly Kimlik[]): void {
