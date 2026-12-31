@@ -109,7 +109,7 @@ async function hizli(s, kapi, kod, film, srt) {
   denet('davet metni panoda', davet.startsWith('“Bölüm 3” dublajına davetlisin.\n1. Resona’yı aç, “Odaya katıl”a bas.\n2. Bu iletinin tamamını yapıştır.\nRESONA1 '));
   const [a, c0] = await Promise.all([yeni('Ayşe'), yeni('Can')]); let c = c0;
   await katil(a, 'Ayşe', film); await katil(c, 'Can', film);
-  await y.kadar('document.querySelector(".odaD")?.textContent === "Oda 3 / 3"'); await liste(y, true); await resim('herkes-bagli', y); denet('yönetmen herkesi görür', /Oda · 3 \/ 3 bağlı.*Selin.*Ayşe.*0 \/ 8.*Can.*0 \/ 8/.test(await yazi(y, '.odaL')), await yazi(y, '.odaL'));
+  await y.kadar('document.querySelector(".odaD")?.textContent === "Oda 3 / 3"'); await liste(y, true); await resim('herkes-bagli', y); denet('yönetmen herkesi görür', /Oda · 3 \/ 3 bağlı.*Ayşe.*0 \/ 8.*Can.*0 \/ 8.*Selin/.test(await yazi(y, '.odaL')), await yazi(y, '.odaL'));
   const p0 = await y.p(), A = kisinin(p0, 'Ayşe'), C = kisinin(p0, 'Can');
 
   const birlikte = await birlikteKaydet([[a, A[0]], [c, C[0]]], 1500, async () => { await kadar('yönetmen kayıtları görür', async () => ((await yazi(y, '.odaL')).match(/Kayıt yapıyor/g) ?? []).length === 2, 5000).then(() => denet('yönetmen iki oyuncunun da kaydettiğini görür', true), e => denet('yönetmen iki oyuncunun da kaydettiğini görür', false, e.message)); await resim('ayni-anda-kayit', y, a, c); });
