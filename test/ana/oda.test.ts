@@ -91,7 +91,7 @@ test('OS19 yanlış paketler projeyi değiştirmez, bozuk bildirilir', async () 
   await e.katil(y.pano, 'Mehmet', ['Mehmet']);
   await e.kaydet(e.replik(2).id, 3);
   await kadar('ikincinin kaydı', () => gelen(y, 2) === 1);
-  const sahibi = Object.keys(canli(y).defter.ek.baglar)[0]!, a = await o.kaydet(o.replik(0).id, 1), b = await o.kaydet(o.replik(1).id, 2), r = o.replik(0).id, once = y.p;
+  const sahibi = await kadar('bağ yazıldı', () => Object.keys(canli(y).defter.ek.baglar)[0]), a = await o.kaydet(o.replik(0).id, 1), b = await o.kaydet(o.replik(1).id, 2), r = o.replik(0).id, once = y.p;
   const l = [
     await kotuPaket(o, [a], m => { m.proje.id = randomUUID(); }, r),
     await kotuPaket(o, [a, b], () => {}, r),
@@ -286,7 +286,7 @@ test('güncellemeden sonra oyuncunun Ctrl+Z ve Ctrl+Y’si yeni metinleri korur;
   for (let i = 0; i < 3; i++) await y.metin(i, `Yeni ${i + 1}`);
   await adla(y, 'Ayşegül'); await y.oda.simdi();
   await kadar('güncellendi', () => o.replik(2).metin === 'Yeni 3' && o.p.karakterler.some(x => x.ad === 'Ayşegül') && canli(o)['sonGidis']()?.hal === 'islendi');
-  expect(fs.readdirSync(path.join(canli(o).klasor, 'gelen'))).toEqual([]);
+  await kadar('yerel paket silindi', () => !fs.readdirSync(path.join(canli(o).klasor, 'gelen')).length);
   const dene = async (): Promise<void> => {
     o.oda.geriSar(o.o!, 'geriAl'); expect(o.o!.depo.dusen).toBe(1); yeniMi(); expect(duyulan(o.p, o.replik(0).id)).toEqual([]);
     expect(o.o!.depo.yineleAd).not.toBeNull(); o.oda.geriSar(o.o!, 'yinele'); yeniMi(); expect(duyulan(o.p, o.replik(0).id).length).toBe(1);
@@ -303,6 +303,7 @@ test('saklanan son paket bozuksa sessizce geçilir, geleceğe ait zaman saklanı
   await kadar('metin', () => o.replik(0).metin === 'Yarın' && canli(o)['sonGidis']()?.hal === 'islendi');
   const { klasor } = canli(o), son = canli(o)['son']!; expect(Date.parse(son.manifest.ham!)).toBeGreaterThan(t + 80_000_000);
   expect(await sonGidisOku(klasor)).toEqual(son);
+  const g = canli(o)['sonGidis']()!; await Promise.all(Array.from({ length: 5 }, () => canli(o)['gidisBitti'](g, son.manifest, canli(o).k.karakterler))); expect(await sonGidisOku(klasor)).toEqual(son);
   await o.kapat(); fs.writeFileSync(path.join(klasor, 'songidis.json'), '{"dosya":"x"'); await o.projeAc();
   expect(canli(o)['son']).toBeNull(); canli(o).sonGidisiKoy(); expect(o.replik(0).metin).toBe('Yarın');
   const mehmet = o.p.karakterler.find(x => x.ad === 'Mehmet')!.id; await kadar('bağlı', () => o.durum?.baglanti === 'bagli');

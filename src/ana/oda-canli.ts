@@ -65,7 +65,7 @@ export class Canli {
   private isleme: { iptal: AbortController; bitti: Promise<unknown> } | null = null; private yasak = 0; private uyguluyor = false; private noktaKondu = false; private elle = false;
   private sonProje: Proje | null = null; private bitenler = new Map<Kimlik, { imza: string; an: number }>(); private acele = false; private readonly yapilamayan = new Set<Kimlik>();
   private gidisAni = 0; private gidisZorla = false; private degisiklik = 0; private videoHazirlaniyor: Promise<void> | null = null;
-  private son: SonGidis | null = null; private uyarlanacak = false; private uyarlanan: { p: Proje; karakterler: Kimlik[]; q: Proje } | null = null;
+  private son: SonGidis | null = null; private sonYazma: Promise<void> = Promise.resolve(); private uyarlanacak = false; private uyarlanan: { p: Proje; karakterler: Kimlik[]; q: Proje } | null = null;
   private sonDurum = ''; private durumAni = -Infinity; private sonKayitta = false; private yayAni = -Infinity; private yayZ: NodeJS.Timeout | null = null; private defterZ: NodeJS.Timeout | null = null; private kapandi = false;
   private readonly yukleyici = new Isci('gönderme', () => this.gonder()); private readonly indirici = new Isci('alma', () => this.al()); private readonly bildirici = new Isci('bildirme', () => this.bildir()); private readonly isleyici = new Isci('ekleme', () => this.isle());
   private readonly paketci = new Isci('paketleme', () => this.paketle()); private readonly gidisci = new Isci('oyuncu paketi', () => this.gidisYap()); private readonly durumcu = new Isci('durum', () => this.durumGonder());
@@ -455,6 +455,7 @@ export class Canli {
       if (this.kapandi) return null;
       if (kod === 'bekle' || kod === 'vazgecildi' || kod === 'kapali' || iptal.signal.aborted) return YOKLA_MS;
       if (yerHatasi(e)) { this.yer = true; this.yayla(); return this.t.sure.geriEnCok; }
+      if ((kod === 'dosyaYok' || kod === 'ENOENT') && this.son?.dosya === g.dosya) return YOKLA_MS;
       if (kod === 'dosyaYok' || kod === 'ENOENT') { await this.gelenSil(g.dosya); return koy('duyuldu'); }
       if (e instanceof KullaniciHatasi && ['paketBozuk', 'yeniSurum', 'baskaProje', 'eklenemedi', 'goruntuTuru', 'goruntuYok', 'mp4'].includes(kod)) {
         if (g.tur === 'video') o.uyar('uyari', `Video eklenemedi. ${e.message}`);
@@ -515,8 +516,8 @@ export class Canli {
 
   private async gelenPaketi(g: Gelen): Promise<AcikPaket> { const yol = gelenYolu(this.klasor, g.dosya); return this.son?.dosya === g.dosya ? { yol, boy: g.boy, ani: 0, manifest: this.son.manifest, girisler: new Map() } : odaPaketiAc(yol); }
   private async gidisBitti(g: Gelen, manifest: Hamli<GidisManifesti>, karakterler: Kimlik[]): Promise<void> {
-    this.son = { dosya: g.dosya, manifest };
-    await sonGidisYaz(this.klasor, this.son);
+    const son: SonGidis = this.son = { dosya: g.dosya, manifest };
+    await (this.sonYazma = this.sonYazma.catch(() => {}).then(() => sonGidisYaz(this.klasor, son)));
     const eski = [...this.defter.gelen.values()].filter(x => x.tur === 'gidis' && x.sira < g.sira).map(x => x.dosya);
     await this.defter.yaz({ sil: eski, gelen: [{ ...g, hal: this.k.karakterler === karakterler ? 'islendi' : 'indi' }] });
     for (const id of [...eski, g.dosya]) await this.gelenSil(id);
