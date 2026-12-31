@@ -1,6 +1,8 @@
 import type { DonusAyari, GidisAyari } from '../ortak/paket.ts';
 import type { AyirAyari, GuzelAyar, Islem, Karsilastirma, Degisiklik, SesKipi } from '../ortak/sozlesme.ts';
+import { ODA_SINIR, type OdaAcAyari } from '../ortak/oda.ts';
 import { guzelAyarOku } from '../cekirdek/guzellestir.ts';
+import { ODA_KIMLIGI } from '../cekirdek/oda.ts';
 import { islemOku } from '../cekirdek/sema.ts';
 import { kanallarGecerli } from './ses-tercihi.ts';
 
@@ -38,6 +40,11 @@ export const gidisAyari: Denet<GidisAyari> = (v, y) => {
   return { kisi: dizge(200, 1)(o.kisi, `${y}.kisi`), video: mantik(o.video, `${y}.video`), karakterler: l.map(x => kimlik(x, `${y}.karakterler`)) };
 };
 export const donusAyari: Denet<DonusAyari> = (v, y) => { const o = paketAyari(v, y); return { kisi: dizge(200, 1)(o.kisi, `${y}.kisi`), hepsi: mantik(o.hepsi, `${y}.hepsi`) }; };
+export const kimlikListesi: Denet<string[]> = (v, y) => Array.isArray(v) && v.length <= ODA_SINIR.karakter ? v.map(x => kimlik(x, y)) : ret(y, 'kimlik listesi geçersiz');
+export const odaUyesi: Denet<string> = (v, y) => typeof v === 'string' && ODA_KIMLIGI.test(v) ? v : ret(y, 'üye kimliği değil');
+export const odaAdi: Denet<string> = (v, y) => typeof v === 'string' && v.length <= 2 * ODA_SINIR.ad && v.trim() && [...v].length <= ODA_SINIR.ad ? v : ret(y, 'ad geçersiz');
+export const davetMetni: Denet<string | null> = bosOlur(dizge(ODA_SINIR.davet));
+export const odaAcAyari: Denet<OdaAcAyari> = (v, y) => { const o = paketAyari(v, y); return { ad: odaAdi(o.ad, `${y}.ad`), video: mantik(o.video, `${y}.video`), sunucuKodu: bosOlur(dizge(ODA_SINIR.sunucuKodu))(o.sunucuKodu, `${y}.sunucuKodu`) }; };
 export const klipListesi: Denet<string[]> = (v, y) => Array.isArray(v) && v.length > 0 && v.length <= EN_COK_DEGISIKLIK ? v.map(x => kimlik(x, y)) : ret(y, 'klip listesi geçersiz');
 export const guzelAyari: Denet<GuzelAyar> = (v, y) => guzelAyarOku(v) ?? ret(y, 'ayar geçersiz');
 export const karsilastirma: Denet<Karsilastirma> = (v, y) => { const o = v as Record<string, unknown> | null; return o && typeof o === 'object' ? { klipler: klipListesi(o['klipler'], y), taraf: secenek<'once' | 'sonra'>('once', 'sonra')(o['taraf'], y) } : ret(y, 'karşılaştırma geçersiz'); };

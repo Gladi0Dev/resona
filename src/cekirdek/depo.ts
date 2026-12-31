@@ -1,14 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ResonaDosyasi, Medya, Proje } from '../ortak/proje.ts';
+import type { Alim, Iz, Kimlik, Klip, Medya, Proje, Replik, ResonaDosyasi, Varlik } from '../ortak/proje.ts';
 import { PAKET_BAGI } from '../ortak/paket.ts';
-import type { BasvuruVerisi, Islem } from '../ortak/sozlesme.ts';
+import type { BasvuruVerisi, Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { Basvurular, islenmisYolu } from './basvuru.ts';
 import { bosProje } from './bosProje.ts';
 import { OTO_ARA, seyrelt, type OtoNokta } from './otoNokta.ts';
-import { farkIslemi, IslemHatasi, islemKur, uygula as islemUygula } from './islemler.ts';
-import { EN_COK_DOSYA, islemOku, projeOku, projeYaz, SemaHatasi, SURUM, type Artik, type OkunanProje } from './sema.ts';
+import { ayriKlip, farkIslemi, IslemHatasi, islemKur, replikYeri, uygula as islemUygula, Yazim } from './islemler.ts';
+import { EN_COK_DOSYA, islemOku, projeOku, projeYaz, SemaHatasi, SINIR, SURUM, TABLOLAR, type Artik, type OkunanProje, type Tablo } from './sema.ts';
 import { crcSatiri, crcSatiriOku, satirlar } from './wavDosya.ts';
 import { dosyaAdi, ESKI_KILIT, medyaYoluGecerli, projeDosyasiMi } from './yol.ts';
 
@@ -25,7 +25,7 @@ export interface AcilisRaporu {
 }
 export interface Nokta { ad: string; zaman: string; dosya: string; oto?: true }
 
-const EN_COK_GECMIS = 500, NESIL_ISLEM = 500, NESIL_BAYT = 8 * 1024 * 1024, SAKLA = 20, SAKLA_GUN = 7;
+const EN_COK_GECMIS = 500, EN_COK_GELEN = 2000, NESIL_ISLEM = 500, NESIL_BAYT = 8 * 1024 * 1024, SAKLA = 20, SAKLA_GUN = 7;
 export const COP = /^islenmis-(\d{4})(\d{2})(\d{2})$/;
 const DIZIN_MS = 50, BOY_MS = 3000;
 const KOK = /^(\d{6,9})-([0-9a-f]{32})$/, EXLOCK = 0x10000000;
@@ -33,8 +33,9 @@ export const MEDYA_KLASORLERI = ['kayit', 'ice-alinan', 'islenmis', 'video', 'al
 const ICERIK = ['nesil', 'islem', 'cop', 'onbellek', 'medya', ...MEDYA_KLASORLERI.map(m => `medya/${m}`)];
 const SALT_YAZILAMIYOR = 'Bu klasöre yazılamıyor. Dinleyebilirsin, değiştiremezsin.';
 
-interface Adim { n: number; islem: Islem }
-interface Satir { n: number; tur: 'islem' | 'geriAl' | 'yinele'; hedef: number; islem: Islem }
+interface GelenIslem extends Islem { izler?: Degisiklik[] | undefined }
+interface Adim { n: number; islem: Islem; asil?: GelenIslem }
+interface Satir { n: number; tur: 'islem' | 'geriAl' | 'yinele'; hedef: number; islem: Islem; gelen?: boolean; izler?: Degisiklik[] | undefined; gelenler?: { n: number; islem: Islem }[] | undefined }
 interface Gunluk { baslik: { onceki: string | null; n: number } | null; satirlar: Satir[]; boy: number; bozuk: { satir: number; kalanSatir: number } | null; sonEksik: boolean }
 
 const ozet = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
@@ -55,6 +56,11 @@ function baslikMi(x: Record<string, unknown>, kok: string): { onceki: string | n
   return x['tur'] === 'bas' && x['nesil'] === kok && typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && (o === null || (typeof o === 'string' && KOK.test(o))) ? { onceki: o, n } : null;
 }
 
+function gelenleriOku(x: unknown): Satir['gelenler'] {
+  if (x === undefined) return undefined;
+  if (!Array.isArray(x) || x.length > EN_COK_GELEN) throw new Error();
+  return x.map((g: Record<string, unknown> | null) => { const n = g?.['n']; if (typeof n !== 'number') throw new Error(); return { n, islem: islemOku(g) }; });
+}
 function gunlukOku(yol: string, kok: string, sureBak = (): void => {}): Gunluk {
   const g: Gunluk = { baslik: null, satirlar: [], boy: 0, bozuk: null, sonEksik: false };
   let b: Uint8Array;
@@ -73,7 +79,7 @@ function gunlukOku(yol: string, kok: string, sureBak = (): void => {}): Gunluk {
       } else {
         if (n !== g.baslik!.n + sira - 1) throw new Error();
         const tur = x['geriAl'] !== undefined ? 'geriAl' : x['yinele'] !== undefined ? 'yinele' : 'islem', hedef = tur === 'islem' ? n : x[tur];
-        g.satirlar.push({ n, tur, hedef: typeof hedef === 'number' ? hedef : -1, islem: islemOku({ ad: x['ad'], geri: x['geri'] ?? [], ileri: x['ileri'], kalici: x['kalici'] }) });
+        g.satirlar.push({ n, tur, hedef: typeof hedef === 'number' ? hedef : -1, islem: islemOku({ ad: x['ad'], geri: x['geri'] ?? [], ileri: x['ileri'], kalici: x['kalici'] }), gelen: x['gelen'] === true, izler: x['izler'] === undefined ? undefined : islemOku({ ad: '', geri: [], ileri: x['izler'] }).ileri, gelenler: gelenleriOku(x['gelenler']) });
       }
     } catch { g.bozuk = { satir: sira, kalanSatir: [...satirlar(b.subarray(konum))].length }; break; }
     konum = s.son; g.sonEksik = !s.tam;
@@ -128,7 +134,7 @@ export async function diskBasvurulari(proje: string, dinlen: () => Promise<void>
     await dinlen();
     const g = gunlukOku(path.join(proje, 'islem', `${k}.gunluk`), k);
     if (!g.baslik || g.bozuk || g.sonEksik) return null;
-    for (const s of g.satirlar) b.islem(s.islem);
+    for (const s of g.satirlar) { b.islem(s.islem); for (const x of s.gelenler ?? []) b.islem(x.islem); }
   }
   return b.veri;
 }
@@ -138,11 +144,154 @@ const bagKuran = (i: Islem): boolean => baglar(i.ileri) && !baglar(i.geri);
 
 class Gecmis {
   geri: Adim[] = []; ileri: Adim[] = [];
-  isle(s: Satir): void {
-    if (s.tur === 'islem') { this.geri.push({ n: s.n, islem: s.islem }); this.ileri = []; if (this.geri.length > EN_COK_GECMIS) this.geri.shift(); return; }
-    const [al, ver] = s.tur === 'geriAl' ? [this.geri, this.ileri] : [this.ileri, this.geri];
-    if (al.at(-1)?.n === s.hedef) ver.push(al.pop()!); else { this.geri = []; this.ileri = []; }
+  private gelen = 0;
+  get dolu(): boolean { return this.geri.length - this.gelen + this.ileri.length >= EN_COK_GECMIS || this.gelen >= EN_COK_GELEN; }
+  hedef(tur: 'geriAl' | 'yinele'): { a: Adim; ust: number } | null {
+    const son = this.ileri.at(-1), alt = tur === 'geriAl' ? -1 : son?.n ?? -1;
+    let i = this.geri.length;
+    while (i > 0 && this.geri[i - 1]!.asil && this.geri[i - 1]!.n > alt) i--;
+    const a = tur === 'geriAl' ? this.geri[i - 1] : son;
+    return a ? { a, ust: i } : null;
   }
+  isle(s: Satir): void {
+    if (s.tur === 'islem') {
+      this.geri.push(s.gelen ? { n: s.n, islem: s.islem, asil: s.izler ? { ...s.islem, izler: s.izler } : s.islem } : { n: s.n, islem: s.islem });
+      if (s.gelen) this.gelen++; else this.ileri = [];
+      while (this.geri.length - this.gelen > EN_COK_GECMIS || this.gelen > EN_COK_GELEN) {
+        const a = this.geri.shift()!;
+        if (a.asil) { this.gelen--; if ((this.ileri.at(-1)?.n ?? Infinity) < a.n) this.ileri = []; }
+      }
+      return;
+    }
+    const h = this.hedef(s.tur);
+    if (h?.a.n !== s.hedef || (h.ust < this.geri.length && !s.gelenler)) { this.geri = []; this.ileri = []; this.gelen = 0; return; }
+    const yeni = new Map(s.gelenler?.map(g => [g.n, g.islem])), ust = this.geri.splice(h.ust).map(a => ({ ...a, islem: yeni.get(a.n) ?? a.islem }));
+    if (s.tur === 'geriAl') this.ileri.push(this.geri.pop()!); else this.geri.push(this.ileri.pop()!);
+    this.geri.push(...ust);
+  }
+}
+
+type Nesne = Record<string, unknown>;
+const ayni = (a: unknown, b: unknown): boolean => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+const ayniListe = (a: readonly Degisiklik[], b: readonly Degisiklik[]): boolean => a.length === b.length && a.every((x, i) => { const y = b[i]!; return x.tablo === y.tablo && x.id === y.id && x.alan === y.alan && x.sira === y.sira && ayni(x.deger, y.deger); });
+function birlestir(once: Nesne, sonra: Nesne, simdi: Nesne): Nesne {
+  const c = { ...simdi };
+  for (const a of new Set([...Object.keys(once), ...Object.keys(sonra)])) if (!ayni(once[a], sonra[a])) { if (Object.hasOwn(sonra, a)) c[a] = sonra[a]; else delete c[a]; }
+  return c;
+}
+const ekleriBirlestir = (once: unknown, sonra: unknown, simdi: unknown): Nesne | null => { const e = birlestir((once ?? {}) as Nesne, (sonra ?? {}) as Nesne, (simdi ?? {}) as Nesne); return Object.keys(e).length ? e : null; };
+function nesneBirlestir(tablo: Degisiklik['tablo'], once: Nesne, sonra: Nesne, simdi: Nesne): Nesne {
+  if (ayni(once, simdi)) return sonra;
+  const { ekler: _ekler, ...c } = birlestir(once, sonra, simdi), ekler = ekleriBirlestir(once['ekler'], sonra['ekler'], simdi['ekler']);
+  if (tablo === 'replikler') { const kay = (sonra['giris'] as number) - (once['giris'] as number); if (kay) c['comp'] = (simdi['comp'] as Replik['comp']).map(x => ({ ...x, bas: x.bas - kay, son: x.son - kay })); }
+  return ekler ? { ...c, ekler } : c;
+}
+function alanBirlestir(p: Proje, d: Degisiklik, once: unknown, simdi: unknown): unknown {
+  if (d.alan === 'ekler') return ayni(once, simdi) ? d.deger : ekleriBirlestir(once, d.deger, simdi);
+  if (d.tablo !== 'alimlar') return d.deger;
+  if (d.alan === 'sonKlipler' && Array.isArray(d.deger)) { const l = new Set((d.deger as Klip[]).map(k => k.id)), var_ = new Map(p.klipler.filter(k => l.has(k.id)).map(k => [k.id, k])); return (d.deger as Klip[]).map(k => var_.get(k.id) ?? k); }
+  if (d.alan !== 'ankraj') return d.deger;
+  return p.alimlar.find(a => a.id === d.id)!.replik === null ? simdi : (simdi as number) + (d.deger as number) - (once as number);
+}
+class DizinliYazim extends Yazim {
+  private dizin: { sahibi: Map<Kimlik, Kimlik | null>; belgeler: Map<Kimlik, Set<Kimlik>>; klipler: Map<Kimlik, Set<Kimlik>> } | null = null;
+  private alimKoy(a: Alim): void {
+    const { sahibi, belgeler } = this.dizin!;
+    sahibi.set(a.belge, a.replik);
+    if (a.replik !== null) { const l = belgeler.get(a.replik); if (l) l.add(a.belge); else belgeler.set(a.replik, new Set([a.belge])); }
+  }
+  private klipKoy(k: Klip, var_: boolean): void {
+    const { klipler } = this.dizin!, yer = k.kaynak.tur === 'belge' ? k.kaynak.belge : k.kaynak.replik, l = klipler.get(yer);
+    if (!var_) l?.delete(k.id); else if (!ayriKlip(k)) { if (l) l.add(k.id); else klipler.set(yer, new Set([k.id])); }
+  }
+  override yap(d: Degisiklik): [Degisiklik, Degisiklik] {
+    const c = super.yap(d);
+    if (!this.dizin || (d.tablo !== 'alimlar' && d.tablo !== 'klipler')) return c;
+    if (d.alan === undefined && d.tablo === 'klipler') { if (c[1].deger) this.klipKoy(c[1].deger as Klip, false); if (d.deger) this.klipKoy(d.deger as Klip, true); }
+    else if (d.alan === undefined && !c[1].deger) this.alimKoy(d.deger as Alim);
+    else if (d.alan === undefined || d.alan === 'replik' || d.alan === 'belge' || d.alan === 'kaynak' || (d.tablo === 'klipler' && d.alan === 'ekler')) this.dizin = null;
+    return c;
+  }
+  ikiKlip(belgeler: ReadonlySet<Kimlik>, konan: ReadonlySet<Kimlik>): boolean {
+    if (!this.dizin) {
+      this.dizin = { sahibi: new Map(), belgeler: new Map(), klipler: new Map() };
+      for (const a of this.p.alimlar) this.alimKoy(a);
+      for (const k of this.p.klipler) this.klipKoy(k, true);
+    }
+    const x = this.dizin;
+    return [...belgeler].some(b => { const r = x.sahibi.get(b); return !!r && [r, ...x.belgeler.get(r)!].some(y => [...x.klipler.get(y) ?? []].some(k => !konan.has(k))); });
+  }
+}
+function tutarsiz(y: DizinliYazim, l: readonly Degisiklik[]): boolean {
+  const { p } = y, konan = new Set<Kimlik>(), belgeler = new Set<Kimlik>(), giden = new Set<Kimlik>();
+  for (const { tablo, id, alan, deger } of l) {
+    if (alan === undefined && deger === null) { if (tablo === 'karakterler') giden.add(id); continue; }
+    const oku = (a: string): unknown => alan === undefined ? (deger as Nesne)[a] : alan === a ? deger : undefined, kisi = tablo === 'replikler' || tablo === 'izler' ? oku('karakter') : null, iz = tablo === 'klipler' ? oku('iz') : undefined;
+    if ((kisi && !y.varMi('karakterler', kisi as Kimlik)) || (iz && !y.varMi('izler', iz as Kimlik))) return true;
+    if (tablo === 'replikler' && (alan === undefined || alan === 'giris' || alan === 'cikis')) { const r = alan === undefined ? deger as Replik : p.replikler.find(x => x.id === id)!; if (!(r.cikis > r.giris)) return true; }
+    if (tablo !== 'klipler' || alan !== undefined) continue;
+    const { kaynak } = deger as Klip;
+    if (kaynak.tur !== 'belge') continue;
+    if (!y.varMi('belgeler', kaynak.belge)) return true;
+    konan.add(id); belgeler.add(kaynak.belge);
+  }
+  if (giden.size && [...p.replikler, ...p.izler].some(x => x.karakter !== null && giden.has(x.karakter) && !y.varMi('karakterler', x.karakter))) return true;
+  if (belgeler.size && y.ikiKlip(belgeler, konan)) return true;
+  return p.klipler.length > SINIR.klip || p.replikler.length > SINIR.replik || p.izler.length > SINIR.iz || p.karakterler.length > SINIR.karakter;
+}
+function gelenIzleri(p: Proje, i: Islem): Degisiklik[] {
+  const l = new Set(i.ileri.flatMap(d => d.tablo === 'klipler' && d.alan === undefined && d.deger !== null ? [(d.deger as Klip).iz] : []));
+  return p.izler.flatMap((z, sira) => l.has(z.id) ? [{ tablo: 'izler' as const, id: z.id, deger: z, sira }] : []);
+}
+function yenidenKur(y: DizinliYazim, asil: GelenIslem): Islem {
+  y.kaliciYap(asil.kalici);
+  const i: Degisiklik[] = [], g: Degisiklik[] = [], silinen = new Map<string, { once: Nesne; simdi: Nesne }>(), sonuc = (ileri: Degisiklik[], geri: Degisiklik[]): Islem => ({ ad: asil.ad, ileri, geri, ...(asil.kalici ? { kalici: asil.kalici } : {}) });
+  const yap = (d: Degisiklik): [Degisiklik, Degisiklik] => { const c = y.yap(d); i.push(c[0]); g.push(c[1]); return c; };
+  const izEkle = (d: Degisiklik): Degisiklik => { const z = d.deger as Iz; return z.karakter === null || y.varMi('karakterler', z.karakter) ? d : { ...d, deger: { ...z, karakter: null } }; };
+  try {
+    for (const [n, d] of asil.ileri.entries()) {
+      const e = asil.geri[asil.geri.length - 1 - n], anahtar = `${d.tablo} ${d.id}`, butun = d.alan === undefined, sil = butun && d.deger === null, yeni = butun && !sil && e?.deger === null;
+      if (!e || (butun && y.varMi(d.tablo as Tablo, d.id) === yeni)) throw new IslemHatasi('Gelen adım projeyle uyuşmuyor.');
+      let x = d;
+      if (yeni) {
+        const s = silinen.get(anahtar);
+        if (s) x = { ...x, deger: nesneBirlestir(d.tablo, s.once, d.deger as Nesne, s.simdi) };
+        if (d.tablo === 'izler') x = izEkle(x);
+        if (d.tablo === 'klipler') { const { iz } = d.deger as Klip, z = y.varMi('izler', iz) ? undefined : asil.izler?.find(q => q.id === iz); if (z) yap(izEkle(z)); }
+        if (d.tablo === 'replikler') { const l = y.p.replikler, { giris } = x.deger as Replik, s = Math.min(d.sira ?? l.length, l.length); if ((l[s - 1]?.giris ?? -Infinity) > giris || (l[s]?.giris ?? Infinity) < giris) x = { ...x, sira: replikYeri(l, giris) }; }
+      }
+      const [a, b] = yap(x);
+      if (sil) silinen.set(anahtar, { once: e.deger as Nesne, simdi: b.deger as Nesne });
+      else if (!yeni) x = { ...d, deger: butun ? nesneBirlestir(d.tablo, e.deger as Nesne, d.deger as Nesne, b.deger as Nesne) : alanBirlestir(y.p, d, e.deger, b.deger) };
+      if (x.deger === d.deger) continue;
+      islemOku({ ad: '', geri: [], ileri: [x] });
+      i[i.length - 1] = yeni ? a : y.yap(x)[0];
+    }
+    if (tutarsiz(y, i)) throw new IslemHatasi('Gelen adım projeyi bozuyor.');
+    return sonuc(i, g.reverse());
+  } catch (h) {
+    if (!(h instanceof IslemHatasi || h instanceof SemaHatasi)) throw h;
+    for (const d of g.reverse()) y.yap(d);
+    return sonuc([], []);
+  }
+}
+function projeFarki(p: Proje, q: Proje): Degisiklik[] {
+  const d: Degisiklik[] = [], alanlar = (tablo: 'proje' | 'master', a: Nesne, b: Nesne, l: Iterable<string>): void => { for (const alan of l) if (!ayni(a[alan], b[alan])) d.push({ tablo, id: b['id'] as Kimlik, alan, deger: b[alan] ?? null }); };
+  for (const t of Object.keys(TABLOLAR) as Tablo[]) {
+    const a: readonly Varlik[] = p[t], b: readonly Varlik[] = q[t];
+    if (a === b) continue;
+    const kalan = new Set(b.map(v => v.id)), l = a.filter(v => kalan.has(v.id)), duran = new Set(l.map(v => v.id)), sil = (id: Kimlik): void => { d.push({ tablo: t, id, deger: null }); };
+    for (let i = a.length - 1; i >= 0; i--) if (!kalan.has(a[i]!.id)) sil(a[i]!.id);
+    for (const [i, v] of b.entries()) {
+      if (l[i] && l[i]!.id !== v.id && l[i + 1]?.id === v.id) { const [x] = l.splice(i, 1); duran.delete(x!.id); sil(x!.id); }
+      if (l[i]?.id === v.id) { if (!ayni(l[i], v)) d.push({ tablo: t, id: v.id, deger: v }); continue; }
+      if (duran.has(v.id)) { l.splice(l.findIndex(x => x.id === v.id), 1); sil(v.id); }
+      l.splice(i, 0, v); duran.add(v.id); d.push({ tablo: t, id: v.id, deger: v, sira: i });
+    }
+  }
+  alanlar('proje', p as unknown as Nesne, q as unknown as Nesne, ['ad', 'panYasasi', 'zamanCizgisi', 'zamanKodu', 'ekler']);
+  alanlar('master', p.master as unknown as Nesne, q.master as unknown as Nesne, new Set([...Object.keys(p.master), ...Object.keys(q.master)]));
+  return d;
 }
 
 export class Depo {
@@ -290,7 +439,7 @@ export class Depo {
   private gecmisiKur(kok: string, g: Gunluk): void {
     const zincir: Gunluk[] = [];
     let bayt = 0, beklenen = g.baslik?.n ?? 0;
-    for (let o = g.baslik?.onceki ?? null, k = kok; o !== null && no(o) < no(k) && this.gecmis.geri.length + this.gecmis.ileri.length < EN_COK_GECMIS && zincir.length < 60 && bayt < 64 * 1024 * 1024;) {
+    for (let o = g.baslik?.onceki ?? null, k = kok; o !== null && no(o) < no(k) && !this.gecmis.dolu && zincir.length < 60 && bayt < 64 * 1024 * 1024;) {
       const e = gunlukOku(this.yol('islem', `${o}.gunluk`), o);
       e.satirlar = e.satirlar.filter(s => s.n <= beklenen);
       if (!e.baslik || e.baslik.n + e.satirlar.length !== beklenen) break;
@@ -368,10 +517,11 @@ export class Depo {
     if (this.salt !== null) throw new DepoHatasi('salt', this.salt);
   }
 
-  get geriAd(): string | null { const a = this.gecmis.geri.at(-1); return a && !bagKuran(a.islem) ? a.islem.ad : null; }
+  dusen = 0;
+  get geriAd(): string | null { const a = this.gecmis.hedef('geriAl')?.a; return a && !bagKuran(a.islem) ? a.islem.ad : null; }
   get yineleAd(): string | null { return this.gecmis.ileri.at(-1)?.islem.ad ?? null; }
 
-  uygula(islem: Islem): Proje {
+  uygula(islem: Islem, gelen = false): Proje {
     this.yazilabilir();
     let i: Islem, p: Proje;
     try { const t = islemOku(islem); i = islemKur(this.proje, t.ad, t.ileri, t.kalici); p = islemUygula(this.proje, i, 'ileri'); } catch (h) {
@@ -379,25 +529,38 @@ export class Depo {
       throw h;
     }
     if (!i.ileri.length && !i.kalici) return this.proje;
+    const izler = gelen ? gelenIzleri(this.proje, i) : [], ek = izler.length ? { izler } : {};
     this.proje = p; this.n++;
-    this.gecmis.isle({ n: this.n, tur: 'islem', hedef: this.n, islem: i });
-    this.satirYaz({ n: this.n, ad: i.ad, zaman: new Date().toISOString(), geri: i.geri, ileri: i.ileri, kalici: i.kalici });
+    this.gecmis.isle({ n: this.n, tur: 'islem', hedef: this.n, islem: i, gelen, ...ek });
+    this.satirYaz({ n: this.n, ...(gelen ? { gelen } : {}), ad: i.ad, zaman: new Date().toISOString(), geri: i.geri, ileri: i.ileri, kalici: i.kalici, ...ek });
     return this.proje;
   }
   geriAl(): boolean { return this.adim('geriAl'); }
   yinele(): boolean { return this.adim('yinele'); }
   private adim(tur: 'geriAl' | 'yinele'): boolean {
     this.yazilabilir();
-    const a = (tur === 'geriAl' ? this.gecmis.geri : this.gecmis.ileri).at(-1);
-    if (!a || (tur === 'geriAl' && bagKuran(a.islem))) return false;
-    let p: Proje;
-    try { p = islemUygula(this.proje, a.islem, tur === 'geriAl' ? 'geri' : 'ileri'); } catch (h) {
-      if (h instanceof IslemHatasi) throw new DepoHatasi('gecersiz', 'Geri alma burada durdu: geçmiş projeyle uyuşmuyor. Proje değişmedi.');
-      throw h;
+    this.dusen = 0;
+    const h = this.gecmis.hedef(tur);
+    if (!h || (tur === 'geriAl' && bagKuran(h.a.islem))) return false;
+    const { a } = h, ust = this.gecmis.geri.slice(h.ust), once = this.proje, y = new DizinliYazim(once), gelenler: { n: number; islem: Islem }[] = [];
+    let dusen = 0;
+    try {
+      for (const g of ust.toReversed()) for (const d of g.islem.geri) y.yap(d);
+      if (tur === 'yinele') y.kaliciYap(a.islem.kalici);
+      for (const d of tur === 'geriAl' ? a.islem.geri : a.islem.ileri) y.yap(d);
+      for (const g of ust) {
+        const islem = yenidenKur(y, g.asil!);
+        if (g.islem.ileri.length && !islem.ileri.length) dusen++;
+        if (!ayniListe(islem.ileri, g.islem.ileri) || !ayniListe(islem.geri, g.islem.geri)) gelenler.push({ n: g.n, islem });
+      }
+    } catch (e) {
+      if (e instanceof IslemHatasi) throw new DepoHatasi('gecersiz', 'Geri alma burada durdu: geçmiş projeyle uyuşmuyor. Proje değişmedi.');
+      throw e;
     }
-    this.proje = p; this.n++;
-    this.gecmis.isle({ n: this.n, tur, hedef: a.n, islem: a.islem });
-    this.satirYaz({ n: this.n, [tur]: a.n, ad: a.islem.ad, zaman: new Date().toISOString(), ileri: tur === 'geriAl' ? a.islem.geri : a.islem.ileri, kalici: tur === 'geriAl' ? undefined : a.islem.kalici });
+    this.proje = y.p; this.dusen = dusen; this.n++;
+    this.gecmis.isle({ n: this.n, tur, hedef: a.n, islem: a.islem, gelenler });
+    const satir = { n: this.n, [tur]: a.n, ad: a.islem.ad, zaman: new Date().toISOString() };
+    this.satirYaz(ust.length ? { ...satir, ileri: projeFarki(once, y.p), gelenler: gelenler.map(g => ({ n: g.n, ...g.islem })) } : { ...satir, ileri: tur === 'geriAl' ? a.islem.geri : a.islem.ileri, kalici: tur === 'geriAl' ? undefined : a.islem.kalici });
     return true;
   }
 
@@ -449,7 +612,7 @@ export class Depo {
   get taranabilir(): boolean { const r = this.rapor; return !this.kapandi && this.salt === null && this.diskte && !r.bozukNesiller.length && r.bozukGunluk === null && !r.disaridanDegismis && this.klasorBagi() === null; }
   canliBasvurular(b: Basvurular): void {
     b.proje(this.proje, this.artiklar); if (this.acilis !== this.proje) b.proje(this.acilis);
-    for (const l of [this.gecmis.geri, this.gecmis.ileri]) for (const a of l) b.islem(a.islem);
+    for (const l of [this.gecmis.geri, this.gecmis.ileri]) for (const a of l) { b.islem(a.islem); if (a.asil) b.islem(a.asil); }
   }
   coptenAl(m: Medya): boolean {
     if (this.salt !== null || this.kapandi || this.klasorBagi() !== null || m.konum.tur !== 'proje' || m.konum.yol !== islenmisYolu(m.id)) return false;
