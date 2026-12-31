@@ -14,8 +14,8 @@ import { Hakkinda } from './Hakkinda.tsx';
 import { KayitEkrani } from './KayitEkrani.tsx';
 import { Noktalar } from './Noktalar.tsx';
 import { PaketAc } from './PaketAc.tsx';
-import { OdaDugmesi, OdaPencereleri } from './Oda.tsx';
-import { Menu, odagiFareyle, odakIzle, PANELLER, Simge } from './ortak.tsx';
+import { OdaDugmesi, OdaPencereleri, odayiGoster } from './Oda.tsx';
+import { Menu, odagiFareyle, odakIzle, PANELLER, Simge, usePaneller } from './ortak.tsx';
 import { basaGit, kareAdimi, sonaGit, Tasima } from './Tasima.tsx';
 
 const { getState: al, setState: koy } = useArayuz;
@@ -66,9 +66,9 @@ function tusIsle(e: KeyboardEvent): void {
 const ADIMLAR: [Ekran | 'aktar', string][] = [['kayit', 'Kayıt yap'], ['duzelt', 'Düzelt'], ['guzel', 'Sesi güzelleştir'], ['aktar', 'Dışa aktar']];
 
 function Baslik() {
-  const ad = useArayuz(s => s.durum?.proje?.ad ?? null), ekran = useArayuz(s => s.ekran), aktarAcik = useArayuz(s => s.aktarAcik), k = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), mesgul = useArayuz(s => s.mesgul), tarar = useArayuz(s => s.suruklerkenSes), sesVar = useArayuz(s => !!s.durum?.proje?.klipler.length);
+  const ad = useArayuz(s => s.durum?.proje?.ad ?? null), ekran = useArayuz(s => s.ekran), aktarAcik = useArayuz(s => s.aktarAcik), k = useArayuz(s => kayitta(s)), pn = usePaneller(), mesgul = useArayuz(s => s.mesgul), tarar = useArayuz(s => s.suruklerkenSes), sesVar = useArayuz(s => !!s.durum?.proje?.klipler.length);
   const bagli = useArayuz(s => !!s.durum?.proje && paketBagi(s.durum.proje) !== null), odada = useArayuz(s => s.oda !== null), salt = useArayuz(s => !!s.durum?.salt);
-  const buEkran: PanelAdi[] = ekran === 'kayit' ? ['replikler', 'giris', 'alimlar'] : ekran === 'duzelt' ? ['ozellikler', 'alimlar'] : [];
+  const buEkran: PanelAdi[] = [...(ekran === 'kayit' ? ['replikler', 'giris', 'alimlar'] as const : ekran === 'duzelt' ? ['ozellikler', 'alimlar'] as const : []), ...(odada ? ['oda' as const] : [])];
   const git = (a: Ekran | 'aktar'): void => (a === 'aktar' ? aktarAc() : ekranKoy(a));
   return <header className="baslik">
     <span className="marka">{URUN_ADI}</span>
@@ -76,7 +76,7 @@ function Baslik() {
       <Menu ad="Dosya" ogeler={[
         { ad: 'Video ekle…', simge: 'video', kapali: k || !!mesgul, yap: () => void dosyaEkle('video') }, { ad: 'Altyazı ekle (SRT)…', simge: 'replikler', kapali: k || !!mesgul, yap: () => void dosyaEkle('srt') }, { ad: 'Ses ekle…', simge: 'ses', kapali: k || !!mesgul, yap: () => void dosyaEkle('ses') }, '-',
         { ad: 'Paket aç…', simge: 'dosyalar', kapali: k || !!mesgul, yap: () => void paketAc() }, ...(bagli ? [{ ad: 'Kayıtlarımı gönder…', simge: 'disa', kapali: k, yap: () => aktarAc('donus') }] : [{ ad: 'Oyuncuya gönder…', simge: 'disa', kapali: k, yap: () => aktarAc('gidis') }]), '-',
-        ...(odada ? [{ ad: 'Odayı göster', simge: 'kisiler', yap: () => koy({ odaAcik: true }) }] : [...(bagli ? [] : [{ ad: 'Oda aç…', simge: 'kisiler', kapali: k || !!mesgul || salt, yap: () => odaPenceresiAc({ tur: 'ac' }) }]), { ad: 'Odaya katıl…', simge: 'katil', kapali: k || !!mesgul, yap: () => odaPenceresiAc({ tur: 'katil' }) }]), '-',
+        ...(odada ? [{ ad: 'Odayı göster', simge: 'kisiler', yap: odayiGoster }] : [...(bagli ? [] : [{ ad: 'Oda aç…', simge: 'kisiler', kapali: k || !!mesgul || salt, yap: () => odaPenceresiAc({ tur: 'ac' }) }]), { ad: 'Odaya katıl…', simge: 'katil', kapali: k || !!mesgul, yap: () => odaPenceresiAc({ tur: 'katil' }) }]), '-',
         { ad: 'Dönüş noktası koy', simge: 'gecmis', tus: 'Ctrl+S', yap: () => void noktaKoy() }, { ad: 'Dönüş noktasına dön…', simge: 'geriAl', kapali: k, yap: () => koy({ noktaAcik: true }) }, '-',
         { ad: 'İzleri ayır…', simge: 'disa', kapali: k || !sesVar, yap: () => aktarAc('izler') }, { ad: 'Sürüklerken ses', isaret: tarar, yap: () => tercihKoy({ suruklerkenSes: !tarar }) }, '-', { ad: 'Projeyi kapat', simge: 'kapat', kapali: k, yap: () => void projeKapat() }, '-', { ad: 'Hakkında', simge: 'bilgi', kapali: k, yap: () => koy({ hakkindaAcik: true }) }]} />
       <span className="projeAd kirp" title={ad}>{ad}</span>

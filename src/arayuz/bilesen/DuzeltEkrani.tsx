@@ -6,14 +6,15 @@ import { kis } from '../mantik/gorunum.ts';
 import { klipAlimi, replikAdi } from '../mantik/replik.ts';
 import { bolmeEngeli } from '../mantik/secim.ts';
 import { surguden, surguye } from '../mantik/seviye.ts';
-import { paylastir } from '../mantik/yerlesim.ts';
+import { odaBoyu, ODA_EN_AZ, panelYeri, paylastir } from '../mantik/yerlesim.ts';
 import { dbYaz, sayiYaz } from '../mantik/yazim.ts';
 import { FADE_ADI, sureKutusu, sureOku, type FadeKenari } from '../mantik/yumusak.ts';
 import { AlimPaneli } from './AlimPaneli.tsx';
 import { Cizelge, hepsiniGoster, yakinlastirDugme } from './Cizelge.tsx';
 import { IsaretOzellikleri } from './Isaretler.tsx';
 import { VideoCubugu } from './KayitEkrani.tsx';
-import { Ayrac, degisken, Panel, Simge, Surgu, useBoy } from './ortak.tsx';
+import { Ayrac, degisken, Panel, Simge, Surgu, useBoy, usePaneller } from './ortak.tsx';
+import { OdaPaneli } from './Oda.tsx';
 import { ProjeHaritasi } from './ProjeHaritasi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
 import { YenidenBolumu } from './YenidenIste.tsx';
@@ -66,13 +67,14 @@ function Ozellikler({ boy }: { boy: number | undefined }) {
 
 const CIZELGE_EN_AZ = 560, SAG_EN_AZ = 250, BASLIK_EN_AZ = 180, VIDEO_EN_AZ = 90, CUBUKLAR = 48, OZELLIK_EN_AZ = 110, ALIM_EN_AZ = 150, INCE = 37;
 export function DuzeltEkrani() {
-  const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null || s.seciliIsaret !== null), isaretSecili = useArayuz(s => s.seciliIsaret !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = useArayuz(s => s.paneller), boylar = useArayuz(s => s.boylar);
+  const p = useArayuz(projesi)!, arac = useArayuz(s => s.arac), silinir = useArayuz(s => s.secili.size > 0 || s.seciliIz !== null || s.seciliIsaret !== null), isaretSecili = useArayuz(s => s.seciliIsaret !== null), izSecili = useArayuz(s => s.secili.size === 0 && s.seciliIz !== null), suruyor = useArayuz(s => kayitta(s)), pn = usePaneller(), boylar = useArayuz(s => s.boylar);
   const kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok), aracKoy = (a: 'sec' | 'kes') => () => useArayuz.setState({ arac: a });
   const [sag] = paylastir(en - 1, CIZELGE_EN_AZ, [{ enAz: SAG_EN_AZ, varsayilan: kis(en * 0.21, 280, 520), istenen: boylar.sagD }]), cizEn = en - 1 - sag!.boy;
   const baslikCok = Math.max(BASLIK_EN_AZ, Math.min(480, cizEn - 260)), baslik = kis(boylar.baslik ?? (en < 1240 ? 232 : en < 2400 ? 296 : 340), BASLIK_EN_AZ, baslikCok);
-  const alt = (pn.ozellikler === 'acik' ? OZELLIK_EN_AZ + 1 : pn.ozellikler === 'ince' ? INCE : 0) + (pn.alimlar === 'acik' ? ALIM_EN_AZ : pn.alimlar === 'ince' ? INCE : 0);
-  const videoCok = Math.max(VIDEO_EN_AZ, boy - CUBUKLAR - alt), video = kis(boylar.videoD ?? Math.min((sag!.boy * 9) / 16, boy * 0.42), VIDEO_EN_AZ, videoCok);
-  const ikisi = pn.ozellikler === 'acik' && pn.alimlar === 'acik', ozCok = Math.max(OZELLIK_EN_AZ, boy - CUBUKLAR - video - ALIM_EN_AZ - 1);
+  const alt = (pn.ozellikler === 'acik' ? OZELLIK_EN_AZ + 1 : pn.ozellikler === 'ince' ? INCE : 0) + (pn.alimlar === 'acik' ? ALIM_EN_AZ : pn.alimlar === 'ince' ? INCE : 0), odaYeri = panelYeri(pn.oda, ODA_EN_AZ);
+  const videoCok = Math.max(VIDEO_EN_AZ, boy - CUBUKLAR - alt - odaYeri), video = kis(boylar.videoD ?? Math.min((sag!.boy * 9) / 16, boy * 0.42), VIDEO_EN_AZ, videoCok);
+  const odali = pn.oda === 'acik' && pn.alimlar === 'acik', odaCok = Math.max(ODA_EN_AZ, boy - CUBUKLAR - video - alt - 1), oda = odaBoyu(boylar.oda, innerHeight, odaCok);
+  const ikisi = pn.ozellikler === 'acik' && (pn.alimlar === 'acik' || pn.oda === 'acik'), ozCok = Math.max(OZELLIK_EN_AZ, boy - CUBUKLAR - video - ALIM_EN_AZ - 1 - (odali ? oda + 1 : panelYeri(pn.oda, 0)));
   return <main ref={kok} className={suruyor ? 'duzeltE suruyor' : 'duzeltE'} style={degisken({ '--sag': `${sag!.boy}px`, '--baslik': `${Math.round(baslik)}px`, '--video': `${Math.round(video)}px` })}>
     <section className="cizelgeP" aria-label="Çizelge">
       <div className="cubuk">
@@ -94,6 +96,7 @@ export function DuzeltEkrani() {
       <Ayrac ad="Videonun yüksekliği" eksen="y" taraf="once" enAz={VIDEO_EN_AZ} enCok={videoCok} istenen={boylar.videoD} olc={() => video} koy={(x, y) => boyKoy('videoD', x, y)} />
       {pn.ozellikler !== 'gizli' && <Ozellikler boy={ikisi && boylar.ozellik !== undefined && boy ? kis(boylar.ozellik, OZELLIK_EN_AZ, ozCok) : undefined} />}
       {ikisi && <Ayrac ad="Özellikler panelinin yüksekliği" eksen="y" taraf="once" enAz={OZELLIK_EN_AZ} enCok={ozCok} istenen={boylar.ozellik} koy={(x, y) => boyKoy('ozellik', x, y)} />}
-      <AlimPaneli /></div>
+      <AlimPaneli />
+      {odali && <Ayrac ad="Oda panelinin yüksekliği" eksen="y" taraf="sonra" enAz={ODA_EN_AZ} enCok={odaCok} istenen={boylar.oda} koy={(x, y) => boyKoy('oda', x, y)} />}<OdaPaneli boy={odali ? oda : undefined} /></div>
   </main>;
 }

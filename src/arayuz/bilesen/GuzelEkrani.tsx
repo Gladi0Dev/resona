@@ -7,11 +7,12 @@ import { kopru } from '../kopru.ts';
 import { kis } from '../mantik/gorunum.ts';
 import { ayarBos, DERT_CUMLESI, dertAdi, dertCevir, guzelIpucu, hamMi, izAyari, oyuncuSesleri, seciliSes, sesHali, sesler, sesYazisi, type SesHali } from '../mantik/guzel.ts';
 import { boySinirla } from '../mantik/serit.ts';
-import { paylastir } from '../mantik/yerlesim.ts';
+import { odaBoyu, ODA_EN_AZ, panelYeri, paylastir } from '../mantik/yerlesim.ts';
 import { Ayrinti } from './Ayrinti.tsx';
 import { GUZEL_SERIT_BOY, GuzelSeridi } from './EkranSeridi.tsx';
 import { VideoCubugu } from './KayitEkrani.tsx';
-import { Anahtar, Ayrac, degisken, Simge, Surgu, useBoy } from './ortak.tsx';
+import { Anahtar, Ayrac, degisken, Simge, Surgu, useBoy, usePaneller } from './ortak.tsx';
+import { OdaPaneli } from './Oda.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
 import '../stil/guzel.css';
 
@@ -70,16 +71,17 @@ function Alt({ p, z, h, kapali }: { p: Proje; z: Iz; h: SesHali; kapali: boolean
   </div></div>;
 }
 
-const ORTA_EN_AZ = 640, SESLER_EN_AZ = 250, VIDEO_EN_AZ = 90, LISTE_EN_AZ = 150;
+const ORTA_EN_AZ = 640, SESLER_EN_AZ = 250, VIDEO_EN_AZ = 90, LISTE_EN_AZ = 150, ODALI_LISTE = 96;
 export function GuzelEkrani() {
   const p = useArayuz(projesi)!, istenen = useArayuz(s => s.guzelIz), suruyor = useArayuz(s => kayitta(s)), isVar = useArayuz(s => s.guzelIsi !== null), boylar = useArayuz(s => s.boylar), efektYok = useArayuz(s => !!s.efektler?.hata && !s.efektler.liste.length), hazirlar = useArayuz(s => s.dertler), dertler = efektYok ? [] : hazirlar, kok = useRef<HTMLElement>(null), [en, boy] = useBoy(kok);
   const l = sesler(p), z = seciliSes(p, istenen), [sol] = paylastir(en - 1, ORTA_EN_AZ, [{ enAz: SESLER_EN_AZ, varsayilan: kis(en * 0.21, 262, 480), istenen: boylar.sesler }]), kayip = useArayuz(kayipSesler), h = z && sesHali(p, z, kayip), kapali = suruyor || isVar;
-  const videoCok = Math.max(VIDEO_EN_AZ, boy - 48 - LISTE_EN_AZ - 36), video = kis(boylar.videoG ?? Math.min((sol!.boy * 9) / 16, boy * 0.36), VIDEO_EN_AZ, videoCok), govde = boy - boySinirla(boylar.seritG ?? GUZEL_SERIT_BOY, innerHeight);
+  const pn = usePaneller(), odali = pn.oda === 'acik', listeYeri = (odali ? ODALI_LISTE : LISTE_EN_AZ) + 36, videoCok = Math.max(VIDEO_EN_AZ, boy - 48 - listeYeri - panelYeri(pn.oda, ODA_EN_AZ)), video = kis(boylar.videoG ?? Math.min((sol!.boy * 9) / 16, boy * 0.36), VIDEO_EN_AZ, videoCok), odaCok = Math.max(ODA_EN_AZ, boy - 48 - video - listeYeri - 1), govde = boy - boySinirla(boylar.seritG ?? GUZEL_SERIT_BOY, innerHeight);
   return <main ref={kok} className={suruyor ? 'guzelE suruyor' : 'guzelE'} style={degisken({ '--sol': `${sol!.boy}px`, '--video': `${Math.round(video)}px` })}>
     <div className="sutun sol"><VideoAlani kucuk /><VideoCubugu p={p} />
       <Ayrac ad="Videonun yüksekliği" eksen="y" taraf="once" enAz={VIDEO_EN_AZ} enCok={videoCok} istenen={boylar.videoG} olc={() => video} koy={(x, y) => boyKoy('videoG', x, y)} />
       <section className="panel" aria-label="Sesler"><header className="serit"><h2>Sesler{l.length ? ` (${l.length})` : ''}</h2></header>
-        <div className="liste">{l.map(x => <SesSatiri key={x.id} p={p} z={x} secili={x.id === z?.id} />)}{!l.length && <p className="not">Ses kaydedince burada görünür.</p>}</div></section></div>
+        <div className="liste">{l.map(x => <SesSatiri key={x.id} p={p} z={x} secili={x.id === z?.id} />)}{!l.length && <p className="not">Ses kaydedince burada görünür.</p>}</div></section>
+      {odali && <Ayrac ad="Oda panelinin yüksekliği" eksen="y" taraf="sonra" enAz={ODA_EN_AZ} enCok={odaCok} istenen={boylar.oda} koy={(x, y) => boyKoy('oda', x, y)} />}<OdaPaneli boy={odali ? odaBoyu(boylar.oda, innerHeight, odaCok) : undefined} /></div>
     <Ayrac ad="Ses listesinin genişliği" eksen="x" taraf="once" enAz={SESLER_EN_AZ} enCok={sol!.enCok} istenen={boylar.sesler} koy={(x, y) => boyKoy('sesler', x, y)} />
     <div className={govde < 540 ? 'guzelO alcak' : 'guzelO'}>
       {z && h ? <><div className="guzelK" key={z.id}><div className="guzelI" style={degisken({ '--renk': z.renk })}>

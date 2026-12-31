@@ -27,7 +27,7 @@ export function odaDugmesi(o: OdaDurumu): { yazi: string; renk: OdaRengi } {
   if (o.video) return { yazi: videoYaz(o.video), renk: 'iyi' };
   return { yazi: `Oda: ${sayisi(o)}`, renk: 'iyi' };
 }
-export const odaBasligi = (o: OdaDurumu): string => o.baglanti === 'bagli' ? `Oda · ${sayisi(o)}` : o.baglanti === 'bitti' ? odaDugmesi(o).yazi : `Oda · ${o.baglanti === 'koptu' ? 'Bağlantı yok' : 'Bağlanılıyor…'}`;
+export const odaOzeti = (o: OdaDurumu): string => o.baglanti === 'bagli' ? sayisi(o) : o.baglanti === 'bitti' ? odaDugmesi(o).yazi.replace(/^Oda /, '') : o.baglanti === 'koptu' ? 'Bağlantı yok' : 'Bağlanılıyor…';
 export const baglantiSozu = (o: OdaDurumu): string => o.baglanti === 'bagli' ? 'Bağlı' : o.baglanti === 'koptu' ? 'Bağlantı yok' : odaDugmesi({ ...o, sorun: null }).yazi;
 
 export function kisiHali(k: OdaKisisi, bagliyim: boolean, simdi = new Date()): string {
