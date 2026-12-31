@@ -1,5 +1,5 @@
 import type { Alim, Iz, Json, Karakter, Kimlik, Klip, Medya, Ornek, Proje, Replik } from '../ortak/proje.ts';
-import { PAKET_BAGI, PAKET_BICIMI, PAKET_SURUMU, YENIDEN_ISTEGI, type DonusAyari, type DonusManifesti, type GidisAyari, type GidisManifesti, type PaketAlimi, type PaketBagi, type PaketDosyasi, type PaketKarakteri, type PaketKlibi, type PaketManifesti, type PaketOnizleme, type PaketRepligi, type PaketTuru } from '../ortak/paket.ts';
+import { BEKLER, PAKET_BAGI, PAKET_BICIMI, PAKET_SURUMU, YENIDEN_ISTEGI, type DonusAyari, type DonusManifesti, type GidisAyari, type GidisManifesti, type Hamli, type PaketAlimi, type PaketBagi, type PaketDosyasi, type PaketKarakteri, type PaketKlibi, type PaketManifesti, type PaketOnizleme, type PaketRepligi, type PaketTuru } from '../ortak/paket.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
 import { alanlar, alimGorunumu, alimKur, ayriKlip, belgeKur, bosKlip, bosReplik, ekle, fadeSigdir, islemOlustur, katla, kayitIzi, kayitliMi, kayitYeri, kisalt, klipGirisi, metinsizMi, ozgunSes, repligeKoy, replikAdi, replikKlipDizini, replikYeri, sonraki, sonSiniri, ustKat, Yazim, yerEki } from './islemler.ts';
@@ -9,11 +9,13 @@ import { dosyaAdi } from './yol.ts';
 export class PaketHatasi extends Error { override name = 'PaketHatasi'; readonly kod: 'bozuk' | 'yeniSurum'; constructor(kod: 'bozuk' | 'yeniSurum', ileti: string) { super(ileti); this.kod = kod; } }
 export const PAKET_ICERIGI = 'paket.json';
 export const METIN_DEGISTI = 'Metin değişti';
-const PAKET_ZAMANI = 'resona.paketZamani', EN_COK_ALIM = 15_000, EN_COK_ORNEK = 1e10, EN_COK_BOY = 2 ** 46;
+const PAKET_ZAMANI = 'resona.paketZamani', PAKET_HAM_ZAMANI = 'resona.paketHamZamani', EN_COK_ALIM = 15_000, EN_COK_ORNEK = 1e10, EN_COK_BOY = 2 ** 46;
 const YONETMENIN_SECTIGI: ReadonlySet<Replik['durum']> = new Set(['secildi', 'onaylandi', 'mikste', 'bitti']);
 const nesneMi = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const bozuk = (neden: string): never => { throw new PaketHatasi('bozuk', neden); };
 const ms = (s: unknown): number => { const t = typeof s === 'string' ? Date.parse(s) : NaN; return Number.isFinite(t) ? t : 0; };
+interface Zaman { yazildi: number; ham: number }
+const sonraMi = (a: Zaman, m: PaketManifesti): boolean => a.ham && m.ham ? a.ham > ms(m.ham) : a.yazildi > ms(m.yazildi);
 
 const yer = O.tam(-EN_COK_ORNEK, EN_COK_ORNEK), sure = O.tam(0, EN_COK_ORNEK);
 const ozet: Oku<string> = (x, _b, _y) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x) ? x : bozuk('özet geçersiz');
@@ -67,10 +69,26 @@ export function gidisManifesti(p: Proje, a: GidisAyari, id: Kimlik, yazildi: str
 }
 export const paketVideoAdi = (ad: string, uzanti: 'mp4' | 'mov'): string => `video/${temizAd(ad)}.${uzanti}`;
 
+function belgeKlipDizini(p: Proje): Map<Kimlik, Klip[]> {
+  const c = new Map<Kimlik, Klip[]>();
+  for (const k of p.klipler) if (k.kaynak.tur === 'belge') { const l = c.get(k.kaynak.belge); if (l) l.push(k); else c.set(k.kaynak.belge, [k]); }
+  return c;
+}
+function duranKlipler(a: Alim, l: readonly Klip[]): readonly Klip[] {
+  const koyulan = l.filter(k => !k.sustur && !ayriKlip(k));
+  return koyulan.length ? koyulan : (a.sonKlipler ?? []).filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === a.belge && !k.sustur);
+}
+const klipYeri = (duran: readonly Klip[], l: readonly Klip[]): Ornek | null => { const k = (duran.length ? duran : l).reduce<Klip | null>((e, x) => e && e.icerikBas <= x.icerikBas ? e : x, null); return k && k.bas - k.icerikBas; };
+function kayitTabani(p: Proje, a: Alim, oran: number, yeri: Ornek | null, giris: Ornek): Ornek {
+  const { giris: kayit, klip } = kayitYeri(a);
+  if (kayit === null || yeri === null) return kayit ?? giris;
+  const ilk = a.ankraj + giris - Math.round((a.dosyaBas + a.gecikme) * p.oran / oran), uzak = yeri - (klip ?? ilk);
+  return yeri === ilk || Math.abs(uzak) <= Math.abs(uzak - (giris - kayit)) ? kayit : giris;
+}
 export interface GidisSonucu { islem: Islem | null; yeni: number; degisen: number; yeniden: number; kalkan: number; kalanKayit: number }
-export function gidisIslemi(p: Proje, m: GidisManifesti): GidisSonucu {
+export function gidisIslemi(p: Proje, m: Hamli<GidisManifesti>): GidisSonucu {
   const d: Degisiklik[] = [], bag = paketBagi(p), secili = new Set(m.secilen), sayi = { yeni: 0, degisen: 0, yeniden: 0, kalkan: 0, kalanKayit: 0 };
-  const karakterler = new Map(p.karakterler.map(k => [k.id, k])), replikler = new Map(p.replikler.map(r => [r.id, r])), alimlari = new Map<Kimlik, Alim[]>(), calan = new Set(p.klipler.map(k => k.kaynak.tur === 'belge' ? k.kaynak.belge : null));
+  const karakterler = new Map(p.karakterler.map(k => [k.id, k])), replikler = new Map(p.replikler.map(r => [r.id, r])), alimlari = new Map<Kimlik, Alim[]>(), calan = belgeKlipDizini(p), oranlar = new Map(p.belgeler.map(b => [b.id, b.oran]));
   for (const a of p.alimlar) if (a.replik !== null) { const l = alimlari.get(a.replik); if (l) l.push(a); else alimlari.set(a.replik, [a]); }
   const klipli = new Set(p.klipler.flatMap(k => k.kaynak.tur === 'comp' ? [k.kaynak.replik] : [])), kaydi = (id: Kimlik): boolean => klipli.has(id) || (alimlari.get(id) ?? []).some(a => !a.copte || calan.has(a.belge));
   for (const k of m.karakterler) {
@@ -106,9 +124,9 @@ export function gidisIslemi(p: Proje, m: GidisManifesti): GidisSonucu {
     if (!tasindi) { d.push(...alanlar('replikler', r, hepsi)); continue; }
     const kay = q.giris - r.giris;
     for (const a of alimlari.get(r.id) ?? []) {
-      const { giris, iz } = kayitYeri(a);
-      d.push(...alanlar('alimlar', a, { ankraj: a.ankraj - kay, ...yerEki(a, giris ?? r.giris, iz) }));
-      if (calan.has(a.belge) && (giris ?? r.giris) !== q.giris) sayi.kalanKayit++;
+      const l = calan.get(a.belge) ?? [], yeri = klipYeri(duranKlipler(a, l), l), taban = kayitTabani(p, a, oranlar.get(a.belge) ?? p.oran, yeri, r.giris);
+      d.push(...alanlar('alimlar', a, { ankraj: a.ankraj - kay, ...yerEki(a, taban, kayitYeri(a).iz, yeri) }));
+      if (l.length && taban !== q.giris) sayi.kalanKayit++;
     }
     l.splice(l.indexOf(r), 1); d.push({ tablo: 'replikler', id: r.id, deger: null });
     koy({ ...r, ...hepsi, comp: r.comp.map(c => ({ ...c, bas: c.bas - kay, son: c.son - kay })) });
@@ -119,26 +137,22 @@ export function gidisIslemi(p: Proje, m: GidisManifesti): GidisSonucu {
   const kalanlar = new Set([...m.karakterler.map(k => k.id), ...p.izler.map(z => z.karakter), ...p.replikler.filter(r => !kalkan.has(r.id) && !gelen.has(r.id)).map(r => r.karakter)]);
   for (const k of p.karakterler) if (k.ekler?.[PAKET_BAGI] === true && !kalanlar.has(k.id)) d.push({ tablo: 'karakterler', id: k.id, deger: null });
   const yeniBag: PaketBagi = { proje: m.proje.id, ad: m.proje.ad, kisi: m.kisi, paket: m.id };
-  d.push(...alanlar('proje', p, { ...(bag?.ad === p.ad ? { ad: m.proje.ad } : {}), zamanCizgisi: m.proje.zamanCizgisi, zamanKodu: m.proje.zamanKodu, ekler: { ...p.ekler, [PAKET_BAGI]: { ...yeniBag }, [PAKET_ZAMANI]: bag?.paket === m.id ? p.ekler?.[PAKET_ZAMANI] ?? m.yazildi : m.yazildi } }));
+  const { [PAKET_HAM_ZAMANI]: eskiHam, ...ekler } = p.ekler ?? {}, ham = bag?.paket === m.id ? eskiHam : m.ham;
+  d.push(...alanlar('proje', p, { ...(bag?.ad === p.ad ? { ad: m.proje.ad } : {}), zamanCizgisi: m.proje.zamanCizgisi, zamanKodu: m.proje.zamanKodu, ekler: { ...ekler, [PAKET_BAGI]: { ...yeniBag }, [PAKET_ZAMANI]: bag?.paket === m.id ? ekler[PAKET_ZAMANI] ?? m.yazildi : m.yazildi, ...(ham === undefined ? {} : { [PAKET_HAM_ZAMANI]: ham }) } }));
   return { islem: islemOlustur(p, bag ? 'Paketle güncelle' : 'Paketi aç', d), ...sayi };
 }
-export const dahaYenisiAcilmis = (p: Proje, m: GidisManifesti): boolean => paketBagi(p) !== null && ms(p.ekler?.[PAKET_ZAMANI]) > ms(m.yazildi);
+export const dahaYenisiAcilmis = (p: Proje, m: Hamli<GidisManifesti>): boolean => paketBagi(p) !== null && sonraMi({ yazildi: ms(p.ekler?.[PAKET_ZAMANI]), ham: ms(p.ekler?.[PAKET_HAM_ZAMANI]) }, m);
 
 const klipSirasi = (p: Proje): (a: Klip, b: Klip) => number => { const n = new Map(p.klipler.map((k, i) => [k.id, i])); return (a, b) => a.kat - b.kat || (n.get(a.id) ?? 0) - (n.get(b.id) ?? 0); };
 const duzBelge = (p: Proje, a: Alim): Medya | null => {
   const b = p.belgeler.find(x => x.id === a.belge), m = p.medya.find(x => x.id === a.hamMedya);
   return b && m?.ses && m.ses.oran === b.oran && m.ses.kanal === b.kanallar.length && b.kanallar.every((l, i) => l.length === 1 && l[0]!.medya === m.id && l[0]!.kaynakKanal === i && l[0]!.bas === 0) ? m : null;
 };
-function eskiYerde(p: Proje, x: Alim, oran: number, l: readonly Klip[], giris: Ornek, kayit: Ornek): boolean {
-  const yeri = Math.round((x.dosyaBas + x.gecikme) * p.oran / oran) - x.ankraj, uzak = (g: Ornek): number => l.reduce((t, k) => t + Math.abs(k.bas - k.icerikBas + yeri - g), 0);
-  return uzak(giris) <= uzak(giris + giris - kayit);
-}
 export interface DonusHazirligi { manifest: DonusManifesti; dosyalar: { yol: string; medya: Medya }[]; eksik: number; sahipsiz: number; disSes: number }
 export function donusHazirla(p: Proje, a: DonusAyari, id: Kimlik, yazildi: string, varMi: (m: Medya) => boolean = () => true): DonusHazirligi {
   const bag = paketBagi(p);
   if (!bag) throw new PaketHatasi('bozuk', 'Bu proje bir ekip paketinden açılmadı. Yönetmenin gönderdiği paketi aç, kayıtlarını orada yap.');
-  const replikler = new Map(p.replikler.map(r => [r.id, r])), karakterler = new Map(p.karakterler.map(k => [k.id, k])), belgeleri = new Map<Kimlik, Klip[]>(), sira = klipSirasi(p), sayac = new Map<Kimlik, number>(), adlar = new Set<string>();
-  for (const k of p.klipler) if (k.kaynak.tur === 'belge') { const l = belgeleri.get(k.kaynak.belge); if (l) l.push(k); else belgeleri.set(k.kaynak.belge, [k]); }
+  const replikler = new Map(p.replikler.map(r => [r.id, r])), karakterler = new Map(p.karakterler.map(k => [k.id, k])), belgeleri = belgeKlipDizini(p), sira = klipSirasi(p), sayac = new Map<Kimlik, number>(), adlar = new Set<string>();
   const alimlar: PaketAlimi[] = [], dosyalar: DonusHazirligi['dosyalar'] = [], giden = new Set<Kimlik>(), n = { eksik: 0, sahipsiz: 0, disSes: 0 };
   const adBul = (r: Replik, no: number): string => {
     const taban = `kayitlar/${metinsizMi(r) ? `Kayıt ${r.no}` : `${r.no} - ${temizAd(karakterler.get(r.karakter)?.ad ?? '')}`} - tekrar ${no}`;
@@ -146,18 +160,17 @@ export function donusHazirla(p: Proje, a: DonusAyari, id: Kimlik, yazildi: strin
   };
   for (const x of p.alimlar) {
     if (x.copte) continue;
-    const r = x.replik === null ? undefined : replikler.get(x.replik), l = belgeleri.get(x.belge) ?? [], duyulan = l.filter(k => !k.sustur);
+    const r = x.replik === null ? undefined : replikler.get(x.replik), l = [...belgeleri.get(x.belge) ?? []].sort(sira), duyulan = l.filter(k => !k.sustur);
     if (!r) { if (a.hepsi || duyulan.length) n.sahipsiz++; continue; }
     const no = (sayac.get(r.id) ?? 0) + 1;
     sayac.set(r.id, no);
     if (!a.hepsi && !duyulan.length) continue;
     const m = duzBelge(p, x);
     if (!m || !varMi(m)) { n.eksik++; continue; }
-    const secili = duyulan.filter(k => !ayriKlip(k)).sort(sira), konan = secili.length ? secili : (x.sonKlipler ?? []).filter(k => k.kaynak.tur === 'belge' && k.kaynak.belge === x.belge && !k.sustur);
-    const kayit = kayitYeri(x).giris, taban = kayit !== null && eskiYerde(p, x, m.ses!.oran, konan.length ? konan : l, r.giris, kayit) ? kayit : r.giris, b = replikBagi(r), eski = b !== null && x.replikSurum < b.surum;
+    const konan = duranKlipler(x, l), taban = kayitTabani(p, x, m.ses!.oran, klipYeri(konan, l), r.giris), b = replikBagi(r), eski = b !== null && x.replikSurum < b.surum;
     const klipler = konan.map((k): PaketKlibi => ({ bas: k.bas - taban, uzunluk: k.uzunluk, icerikBas: k.icerikBas, girisFade: k.girisFade, cikisFade: k.cikisFade }));
     const yol = adBul(r, no);
-    alimlar.push({ id: x.id, replik: r.id, metin: metinsizMi(r) || eski ? '' : b?.metin ?? r.metin, eskiMetin: eski, kullanilan: secili.length > 0, zaman: m.kayit?.zaman ?? null, dosya: { yol, boy: m.boy, sha256: m.sha256 ?? '0'.repeat(64) }, klipler,
+    alimlar.push({ id: x.id, replik: r.id, metin: metinsizMi(r) || eski ? '' : b?.metin ?? r.metin, eskiMetin: eski, kullanilan: duyulan.some(k => !ayriKlip(k)), zaman: m.kayit?.zaman ?? null, dosya: { yol, boy: m.boy, sha256: m.sha256 ?? '0'.repeat(64) }, klipler,
       dosyaBas: x.dosyaBas, dosyaBoy: x.dosyaBoy, gecikme: x.gecikme, ankraj: x.ankraj + r.giris - taban, puan: x.puan, kisa: x.kisa, kirpma: x.kirpma, tepe: x.tepe, gurultu: x.gurultu });
     dosyalar.push({ yol, medya: m }); giden.add(r.id);
   }
@@ -170,12 +183,12 @@ export function donusHazirla(p: Proje, a: DonusAyari, id: Kimlik, yazildi: strin
 
 type Yazgi = 'ayni' | 'kullan' | 'tekrar' | 'sahipsiz';
 export interface DonusAdimi { a: PaketAlimi; q: PaketRepligi; ne: Yazgi; kopya: boolean; eski: boolean; yerlesen: Alim | null }
-interface AlimBagi { alim: Kimlik; yazildi: number }
-const alimBagi = (a: Alim): AlimBagi | null => { const b = a.ekler?.[PAKET_BAGI]; return nesneMi(b) && typeof b['alim'] === 'string' ? { alim: b['alim'], yazildi: ms(b['yazildi']) } : null; };
-export function donusPlani(p: Proje, m: DonusManifesti): DonusAdimi[] {
-  const alimlar = new Map(p.alimlar.map(a => [a.id, a])), ozetler = new Map(p.medya.map(x => [x.id, x.sha256])), replikler = new Map(p.replikler.map(r => [r.id, r])), sahibi = new Map(p.alimlar.map(a => [a.belge, a])), klipleri = replikKlipDizini(p), calan = new Map<Kimlik, Klip[]>();
+interface AlimBagi extends Zaman { alim: Kimlik }
+const alimBagi = (a: Alim): AlimBagi | null => { const b = a.ekler?.[PAKET_BAGI]; return nesneMi(b) && typeof b['alim'] === 'string' ? { alim: b['alim'], yazildi: ms(b['yazildi']), ham: ms(b['ham']) } : null; };
+const alimEki = (a: PaketAlimi, m: Hamli<DonusManifesti>): Json => ({ alim: a.id, yazildi: m.yazildi, ...(m.ham === undefined ? {} : { ham: m.ham }) });
+export function donusPlani(p: Proje, m: Hamli<DonusManifesti>): DonusAdimi[] {
+  const alimlar = new Map(p.alimlar.map(a => [a.id, a])), ozetler = new Map(p.medya.map(x => [x.id, x.sha256])), replikler = new Map(p.replikler.map(r => [r.id, r])), sahibi = new Map(p.alimlar.map(a => [a.belge, a])), klipleri = replikKlipDizini(p), calan = belgeKlipDizini(p);
   const kopyalar = new Map(p.alimlar.flatMap(a => { const b = alimBagi(a); return b ? [[`${b.alim}|${ozetler.get(a.hamMedya)}`, a] as const] : []; })), gruplar = new Map<Kimlik, PaketAlimi[]>(), c: DonusAdimi[] = [];
-  for (const k of p.klipler) if (k.kaynak.tur === 'belge') { const l = calan.get(k.kaynak.belge); if (l) l.push(k); else calan.set(k.kaynak.belge, [k]); }
   for (const a of m.alimlar) { const l = gruplar.get(a.replik); if (l) l.push(a); else gruplar.set(a.replik, [a]); }
   const varOlan = (a: PaketAlimi): Alim | undefined => { const e = alimlar.get(a.id); return e !== undefined && ozetler.get(e.hamMedya) === a.dosya.sha256 ? e : kopyalar.get(`${a.id}|${a.dosya.sha256}`); };
   const hepsiVar = m.alimlar.every(a => varOlan(a) !== undefined), sonuncu = (l: readonly PaketAlimi[]): PaketAlimi | undefined => [...l].sort((x, y) => ms(x.zaman) - ms(y.zaman)).at(-1);
@@ -184,7 +197,12 @@ export function donusPlani(p: Proje, m: DonusManifesti): DonusAdimi[] {
     if (r.kilitli || l.some(k => k.kilit === 'tam')) return false;
     if (r.durum === 'yeniden') return q.yeniden?.istek === (istegi(r) ?? r.id);
     if (!l.length) return true;
-    return a.kullanilan && !YONETMENIN_SECTIGI.has(r.durum) && l.every(k => { const e = k.kaynak.tur === 'belge' ? sahibi.get(k.kaynak.belge) : undefined; return e !== undefined && e.paket !== null && e.oyuncu === m.gonderen && (alimBagi(e)?.yazildi ?? 0) <= ms(m.yazildi); });
+    return a.kullanilan && !YONETMENIN_SECTIGI.has(r.durum) && l.every(k => { const e = k.kaynak.tur === 'belge' ? sahibi.get(k.kaynak.belge) : undefined; return e !== undefined && e.paket !== null && e.oyuncu === m.gonderen && !sonraMi(alimBagi(e) ?? { yazildi: 0, ham: 0 }, m); });
+  };
+  const secilmis = (l: readonly PaketAlimi[]): PaketAlimi | undefined => l.findLast(a => a.kullanilan) ?? sonuncu(l);
+  const yerindenKalkan = (l: readonly PaketAlimi[], bosMu: boolean): PaketAlimi | undefined => {
+    const bekleyen = secilmis(l.filter(a => varOlan(a)?.ekler?.[BEKLER] === true)), son = secilmis(l);
+    return bekleyen ?? (bosMu && hepsiVar && son && varOlan(son)?.paket === m.id ? son : undefined);
   };
   const yerlesir = (r: Replik | undefined, q: PaketRepligi, a: PaketAlimi): Alim | null => {
     const e = varOlan(a), giris = r?.giris ?? q.giris, kendi = e !== undefined && r !== undefined && e.replik === r.id;
@@ -197,12 +215,12 @@ export function donusPlani(p: Proje, m: DonusManifesti): DonusAdimi[] {
     if (!l) continue;
     const r = replikler.get(q.id), serbest = !q.metin.trim(), yeniler = l.filter(a => !varOlan(a)), kullanilan = l.findLast(a => a.kullanilan), secilen = yeniler.findLast(a => a.kullanilan) ?? (!r || !kullanilan ? sonuncu(yeniler) : undefined);
     const aday = r ? secilen && konur(r, q, secilen) ? secilen : undefined : serbest ? secilen : undefined;
-    const eskisi = aday ? undefined : r?.durum === 'yeniden' ? kullanilan : hepsiVar && (r ? !klipleri.has(r.id) : serbest) ? kullanilan ?? sonuncu(l) : undefined, yerlesen = eskisi ? yerlesir(r, q, eskisi) : null;
+    const eskisi = aday ? undefined : r?.durum === 'yeniden' ? kullanilan : r || serbest ? yerindenKalkan(l, !r || !klipleri.has(r.id)) : undefined, yerlesen = eskisi ? yerlesir(r, q, eskisi) : null;
     for (const a of l) c.push({ a, q, kopya: alimlar.has(a.id), eski: !!r && (a.eskiMetin || (a.metin.trim() !== '' && a.metin.trim() !== r.metin.trim())), ne: !yeniler.includes(a) ? 'ayni' : !r && !serbest ? 'sahipsiz' : a === aday ? 'kullan' : 'tekrar', yerlesen: a === eskisi ? yerlesen : null });
   }
   return c;
 }
-export function donusSayilari(p: Proje, m: DonusManifesti): NonNullable<PaketOnizleme['donus']> {
+export function donusSayilari(p: Proje, m: Hamli<DonusManifesti>): NonNullable<PaketOnizleme['donus']> {
   const l = donusPlani(p, m), say = (ne: Yazgi): number => l.filter(x => x.ne === ne).length, var_ = new Set(p.replikler.map(r => r.id)), yenidenKonacak = l.filter(x => x.yerlesen).length;
   return { kayit: l.length, ayni: say('ayni'), kullanilacak: say('kullan'), tekrara: say('tekrar'), sahipsiz: say('sahipsiz'), eskiMetin: l.filter(x => (x.ne !== 'ayni' || x.yerlesen) && x.eski).length, yeniReplik: new Set(l.filter(x => (x.ne === 'kullan' || x.yerlesen) && !var_.has(x.q.id)).map(x => x.q.id)).size, ...(yenidenKonacak ? { yenidenKonacak } : {}) };
 }
@@ -225,7 +243,7 @@ const sifiraSigdir = (k: Klip): Klip[] => {
   return uzunluk > 0 ? [{ ...k, bas: 0, icerikBas: k.icerikBas + at, uzunluk, cikisFade, girisFade: fadeSigdir(k.girisFade, uzunluk - (cikisFade?.uzunluk ?? 0)) }] : [];
 };
 export interface DonusSonucu { islem: Islem | null; kullanilan: number; tekrar: number; sahipsiz: number; ayni: number; eskiMetin: number; yeniReplik: number; yerlesen: number; kisalan: number }
-export function donusIslemi(p: Proje, ham: DonusManifesti, sesler: ReadonlyMap<Kimlik, Medya>): DonusSonucu {
+export function donusIslemi(p: Proje, ham: Hamli<DonusManifesti>, sesler: ReadonlyMap<Kimlik, Medya>): DonusSonucu {
   const varlar = donusPlani(p, ham).filter(x => x.ne === 'ayni'), ayni = new Set(varlar.map(x => x.a.id)), m = { ...ham, alimlar: ham.alimlar.filter(a => ayni.has(a.id) || sesler.get(a.id)?.ses) };
   const plan = [...donusPlani(p, m).filter(x => x.ne !== 'ayni'), ...varlar.filter(x => x.yerlesen)], kisi = m.kisi.trim() || 'Oyuncu', gruplar = new Map<Kimlik, DonusAdimi[]>(), kalici: Degisiklik[] = [], ileri: Degisiklik[] = [], sayi = { kullanilan: 0, tekrar: 0, sahipsiz: 0, ayni: ayni.size, eskiMetin: 0, yeniReplik: 0, yerlesen: 0, kisalan: 0 };
   const yazim = new Yazim(p), y = yazim.p, yap = (l: Degisiklik[]): void => { for (const x of l) yazim.yap(x); ileri.push(...l); }, konacak = (x: DonusAdimi): boolean => x.ne === 'kullan' || x.yerlesen !== null;
@@ -253,13 +271,13 @@ export function donusIslemi(p: Proje, ham: DonusManifesti, sesler: ReadonlyMap<K
     const { a, q } = x, g = yerler.get(q.id)!, r = g.replik === null ? undefined : replikler.get(g.replik), giris = r?.giris ?? q.giris, surumu = r ? x.eski ? Math.max(0, r.surum - 1) : r.surum : 0;
     if (x.eski) sayi.eskiMetin++;
     if (x.yerlesen) {
-      const e = x.yerlesen, yeni = { replik: r!.id, replikSurum: e.replik === r!.id ? e.replikSurum : surumu, ankraj: a.ankraj, ...yerEki({ ekler: { ...e.ekler, [PAKET_BAGI]: { alim: a.id, yazildi: m.yazildi } } }, giris, g.iz!.id) };
+      const e = x.yerlesen, yeni = { replik: r!.id, replikSurum: e.replik === r!.id ? e.replikSurum : surumu, ankraj: a.ankraj, ...yerEki({ ekler: { ...e.ekler, [PAKET_BAGI]: alimEki(a, m) } }, giris, g.iz!.id) };
       sonra.push(...alanlar('alimlar', e, yeni), ...(e.sonKlipler ? [{ tablo: 'alimlar' as const, id: e.id, alan: 'sonKlipler', deger: null }] : []));
       eklenen.set(a.id, { ...e, ...yeni, sonKlipler: klipKur(r!, g.iz!, e.belge, a.klipler) });
       continue;
     }
     const ses = sesler.get(a.id)!, medya: Medya = { ...ses, ad: `${r ? replikAdi(y, r) : `Replik ${q.no}`} (${kisi})` }, belge = belgeKur(medya), klipler = !r || !g.iz ? [] : klipKur(r, g.iz, belge.id, a.klipler);
-    const ekler = { [PAKET_BAGI]: { alim: a.id, yazildi: m.yazildi } }, tam: Alim = { ...alimKur(medya, belge), ...(x.kopya ? {} : { id: a.id }), replik: r?.id ?? null, replikSurum: surumu, dosyaBas: a.dosyaBas, dosyaBoy: a.dosyaBoy, gecikme: a.gecikme, ankraj: r ? a.ankraj : giris + a.ankraj,
+    const ekler = { [PAKET_BAGI]: alimEki(a, m), ...(konacak(x) ? { [BEKLER]: true } : {}) }, tam: Alim = { ...alimKur(medya, belge), ...(x.kopya ? {} : { id: a.id }), replik: r?.id ?? null, replikSurum: surumu, dosyaBas: a.dosyaBas, dosyaBoy: a.dosyaBoy, gecikme: a.gecikme, ankraj: r ? a.ankraj : giris + a.ankraj,
       puan: a.puan, kisa: a.kisa, kirpma: a.kirpma, tepe: a.tepe, gurultu: a.gurultu, etiket: x.eski ? `${kisi} · eski metin` : kisi, oyuncu: m.gonderen, paket: m.id, ...yerEki({ ekler }, r?.giris ?? null, g.iz?.id ?? null), ...(klipler.length ? { sonKlipler: klipler } : {}) };
     const ilk: Alim = g.yeni ? { ...tam, replik: null, replikSurum: 0, ankraj: giris + a.ankraj, ...yerEki({ ekler }, null, g.iz?.id ?? null) } : tam;
     kalici.push(ekle('medya', medya), ekle('belgeler', belge), ekle('alimlar', ilk));

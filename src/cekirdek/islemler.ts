@@ -1,5 +1,5 @@
 import type { Alim, Altyazi, Db, Fade, Isaret, Iz, Json, Karakter, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
-import { YENIDEN_ISTEGI } from '../ortak/paket.ts';
+import { BEKLER, YENIDEN_ISTEGI } from '../ortak/paket.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
 import { bosIz, islemOku, istegeBagli, SemaHatasi, SINIR, type Tablo } from './sema.ts';
@@ -211,10 +211,14 @@ export function klipBol(p: Proje, ids: Kimlik[], konum: Ornek): Islem | null {
   return kur(p, l.length > 1 ? `${l.length} klibi böl` : 'Klibi böl', [...d, ...sag]);
 }
 
+function beklemez(p: Proje, replikler: ReadonlySet<Kimlik>): Degisiklik[] {
+  return p.alimlar.flatMap(a => { if (a.replik === null || a.ekler?.[BEKLER] === undefined || !replikler.has(a.replik)) return []; const { [BEKLER]: _bekler, ...ekler } = a.ekler; return alanlar('alimlar', a, { ekler }); });
+}
 function repligiBosalt(p: Proje, silinen: ReadonlySet<Kimlik>): Degisiklik[] {
   const belge = new Map(p.alimlar.filter(a => a.replik !== null).map(a => [a.belge, a.replik!])), etkilenen = new Set<Kimlik>(), duyulan = new Set<Kimlik>();
   for (const k of p.klipler) { const r = k.kaynak.tur === 'comp' ? k.kaynak.replik : belge.get(k.kaynak.belge); if (r !== undefined) (silinen.has(k.id) ? etkilenen : duyulan).add(r); }
-  return p.replikler.filter(r => etkilenen.has(r.id) && !duyulan.has(r.id)).flatMap(r => alanlar('replikler', r, { comp: [], durum: r.durum === 'gereksiz' || r.durum === 'yeniden' ? r.durum : 'bos' }));
+  const bosalan = new Set([...etkilenen].filter(r => !duyulan.has(r)));
+  return [...p.replikler.filter(r => bosalan.has(r.id)).flatMap(r => alanlar('replikler', r, { comp: [], durum: r.durum === 'gereksiz' || r.durum === 'yeniden' ? r.durum : 'bos' })), ...beklemez(p, bosalan)];
 }
 export function klipSil(p: Proje, ids: Kimlik[]): Islem | null {
   const l = secili(p, ids);
@@ -386,8 +390,8 @@ export function srtBirlestir(p: Proje, satirlar: SrtSatiri[], kaynak?: Medya): S
     const fark = y.giris - r.giris;
     n.comp = n.comp.map(c => ({ ...c, bas: c.bas - fark, son: c.son - fark }));
     for (const a of alimlari.get(r.id) ?? []) {
-      const { giris, iz } = kayitYeri(a);
-      d.push(...alanlar('alimlar', a, { ankraj: a.ankraj - fark, ...yerEki(a, giris ?? r.giris, iz) }));
+      const { giris, iz, klip } = kayitYeri(a);
+      d.push(...alanlar('alimlar', a, { ankraj: a.ankraj - fark, ...yerEki(a, giris ?? r.giris, iz, klip) }));
     }
     l.splice(eskiYer, 1);
     const yer = replikYeri(l, y.giris);
@@ -498,11 +502,11 @@ function alimYeri(p: Proje, a: Alim, b: SesBelgesi, konum: Ornek): Pick<Klip, 'b
   return x1 > ilk ? { bas, icerikBas: ilk, uzunluk: x1 - ilk } : null;
 }
 const KAYIT_YERI = 'resona.kayit';
-function kayitYeri(a: Alim): { giris: Ornek | null; iz: Kimlik | null } {
-  const e = a.ekler?.[KAYIT_YERI], o = typeof e === 'object' && e !== null && !Array.isArray(e) ? e : {}, { giris, iz } = o;
-  return { giris: Number.isSafeInteger(giris) ? giris as number : null, iz: typeof iz === 'string' ? iz : null };
+function kayitYeri(a: Alim): { giris: Ornek | null; iz: Kimlik | null; klip: Ornek | null } {
+  const e = a.ekler?.[KAYIT_YERI], o = typeof e === 'object' && e !== null && !Array.isArray(e) ? e : {}, { giris, iz, klip } = o, sayi = (x: Json | undefined): Ornek | null => Number.isSafeInteger(x) ? x as number : null;
+  return { giris: sayi(giris), iz: typeof iz === 'string' ? iz : null, klip: sayi(klip) };
 }
-const yerEki = (a: Pick<Alim, 'ekler'>, giris: Ornek | null, iz: Kimlik | null): Pick<Alim, 'ekler'> => ({ ekler: { ...a.ekler, [KAYIT_YERI]: { giris, iz } } });
+const yerEki = (a: Pick<Alim, 'ekler'>, giris: Ornek | null, iz: Kimlik | null, klip: Ornek | null = null): Pick<Alim, 'ekler'> => ({ ekler: { ...a.ekler, [KAYIT_YERI]: { giris, iz, ...(klip === null ? {} : { klip }) } } });
 export function alimKonumu(p: Proje, a: Alim): Ornek { return a.ankraj + (a.replik === null ? 0 : bul(p.replikler, a.replik)?.giris ?? kayitYeri(a).giris ?? 0); }
 
 export function kayitIzi(p: Proje, replik: Kimlik | null, iz?: Kimlik | null): { iz: Iz; yeni: boolean } {
@@ -540,7 +544,7 @@ const kisalt = (k: Klip, son: Ornek): Klip => {
 function repligeKoy(p: Proje, r: Replik, a: Alim, yeniler: Klip[], durum: Replik['durum'], yeniIz: Iz | null, eski: Klip[] = [...replikKlipleri(p, r.id), ...belgeKlipleri(p, a.belge).filter(ayriKlip)]): Degisiklik[] {
   const bas = Math.min(...yeniler.map(k => k.bas)), son = Math.max(...yeniler.map(k => k.bas + k.uzunluk));
   return [...klipleriSakla(p, eski.filter(k => k.kaynak.tur !== 'belge' || k.kaynak.belge !== a.belge)), ...sil('klipler', eski, new Set(eski.map(k => k.id))), ...(yeniIz ? [ekle('izler', yeniIz)] : []), ...yeniler.map(k => ekle('klipler', k)),
-    ...alanlar('replikler', r, { durum, comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }], ...(metinsizMi(r) ? { cikis: Math.max(r.giris + 1, son) } : {}) })];
+    ...alanlar('replikler', r, { durum, comp: [{ alim: a.id, bas: bas - r.giris, son: son - r.giris, kayma: 0, kazanc: 0, gecis: 0 }], ...(metinsizMi(r) ? { cikis: Math.max(r.giris + 1, son) } : {}) }), ...beklemez(p, new Set([r.id]))];
 }
 function alimKlibi(p: Proje, r: Replik, a: Alim, b: SesBelgesi, konum: Ornek, durum: Replik['durum'], hedef: { iz: Iz; yeni: boolean }): Degisiklik[] {
   const yer = alimYeri(p, a, b, konum);

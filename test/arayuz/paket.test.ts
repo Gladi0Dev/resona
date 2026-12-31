@@ -41,6 +41,10 @@ describe('gelen paketin anlatımı', () => {
     expect(m({ kullanilacak: 4, ayni: 8, yenidenKonacak: 3 })).toEqual(['Kayıtları ekle', '4’ü yerine konacak, 8’i sende zaten var.', 'Sende olanların 3’ü yerinde değil, yerine konacak.']);
   });
   it('kopya: ne olduğu anlatılır, ayrı proje kurulabilir, odak Vazgeç’te', () => { const m = paketMetni(oz({ kopya: true, gidis: G }), 'Eski'); expect(m).toMatchObject({ dugme: 'Ayrı proje kur', odakVazgecte: true, proje: '1. Bölüm' }); expect(m.satirlar.map(s => s.yazi).join(' ')).toMatch(/bu bilgisayarda da duruyor.*Yönetmensen açmana gerek yok.*Oyuncuysan sana ayrı bir proje kurulur/); expect(m.not).toMatch(/“Eski” kapanır/); expect(paketMetni(oz({ gidis: G })).odakVazgecte).toBeUndefined(); expect(paketMetni(oz({ kopya: true, engel: 'Olmaz.' })).dugme).toBeNull(); });
+  it('kendi hazırladığı dönüş paketinde uyarı en üstte, odak Vazgeç’te, ekleme yine açık; eklenecek yoksa uyarı da yok', () => {
+    const m = paketMetni(oz({ tur: 'donus', hedef: 'baska', kopya: true, donus: { ...D, kullanilacak: 12 } }), 'Eski'); expect(m).toMatchObject({ dugme: 'Kayıtları ekle', odakVazgecte: true, satirlar: [{ simge: 'uyar', uyari: true, yazi: 'Bu paketi bu bilgisayarda sen hazırladın. Oyuncuysan yönetmenine gönder; yönetmensen kayıtlar öteki projeye eklenir.' }, { yazi: 'Hepsi yerine konacak.' }] }); expect(m.not).toMatch(/“Eski” kapanır/);
+    const bos = paketMetni(oz({ tur: 'donus', hedef: 'baska', kopya: true, donus: { ...D, ayni: 12 } })); expect(bos).toMatchObject({ dugme: null, satirlar: [{ yazi: 'Hepsi sende zaten var.' }] }); expect(bos.odakVazgecte).toBeUndefined(); expect(paketMetni(oz({ tur: 'donus', hedef: 'baska', donus: { ...D, kullanilacak: 12 } })).odakVazgecte).toBeUndefined();
+  });
   it('engel varsa yalnız ileti', () => { expect(paketMetni(oz({ engel: 'Olmaz.', gidis: G }))).toMatchObject({ dugme: null, not: null, satirlar: [{ yazi: 'Olmaz.' }] }); expect(paketMetni(oz({ tur: 'donus', hedef: 'yok', donus: D })).dugme).toBeNull(); });
 });
 

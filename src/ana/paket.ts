@@ -117,7 +117,7 @@ export async function paketAc(yol: string): Promise<AcikPaket> {
       const b = await al(g.veri, g.boy);
       if (b.length !== g.boy) throw new ZipHatasi('paket bilgisi yarım');
       const manifest = paketOku(guvenliJson(b)), simdi = Date.now();
-      if (Date.parse(manifest.yazildi) > simdi) manifest.yazildi = new Date(simdi).toISOString();
+      if (Date.parse(manifest.yazildi) > simdi) { manifest.ham = manifest.yazildi; manifest.yazildi = new Date(simdi).toISOString(); }
       return { yol, boy, ani: s.mtimeMs, girisler, manifest };
     });
   } catch (e) {
@@ -192,13 +192,16 @@ export async function hedefBul(m: PaketManifesti, acik: Oturum | null, klasorler
   };
   const oranEngeli = (p: Proje): string | null => p.oran === m.proje.oran ? null : `Paket ${kHz(m.proje.oran)}, “${p.ad}” projesi ${kHz(p.oran)}. Ses kaymasın diye açılmıyor.`;
   if (m.tur === 'gidis') return kur(uygun(bagli), p => oranEngeli(p) ?? (dahaYenisiAcilmis(p, m) ? 'Bu paketin daha yenisini zaten açtın. Eskisi açılırsa yeni değişiklikler geri gider.' : null)) ?? { hedef: 'yeni', klasor: null, proje: null, engel: null, ...(l.some(kendi) ? { kopya: true } : {}) };
-  return kur(uygun(kendi), oranEngeli) ?? { hedef: 'yok', klasor: null, proje: null, engel: l.some(y => y.id === m.gonderen) ? 'Bu paketi sen hazırladın. Yönetmenine gönder; kayıtların onun projesine eklenir.' : `“${m.proje.ad}” projesi bu bilgisayarda yok. Bu paketi projeyi hazırlayan kişi açmalı.` };
+  const h = kur(uygun(kendi), oranEngeli), benden = l.some(y => y.id === m.gonderen);
+  if (h) return benden && h.engel === null ? { ...h, kopya: true } : h;
+  return { hedef: 'yok', klasor: null, proje: null, engel: benden ? 'Bu paketi sen hazırladın. Yönetmenine gönder; kayıtların onun projesine eklenir.' : `“${m.proje.ad}” projesi bu bilgisayarda yok. Bu paketi projeyi hazırlayan kişi açmalı.` };
 }
+const videoAyni = (p: Proje, v: NonNullable<GidisManifesti['video']>): boolean => { const etkin = p.videolar.find(x => x.goster); return p.medya.some(x => x.id === etkin?.medya && x.sha256 === v.sha256); };
 export function onizle(p: AcikPaket, h: PaketHedefi, kimlik: Kimlik): PaketOnizleme {
   const m = p.manifest, o: PaketOnizleme = { kimlik, tur: m.tur, dosyaAdi: path.basename(p.yol), projeAdi: m.proje.ad, kisi: m.kisi, boy: p.boy, hedef: h.hedef, hedefAdi: h.proje?.ad ?? null, engel: h.engel, ...(h.kopya ? { kopya: true } : {}) };
   if (m.tur === 'donus') return { ...o, donus: h.proje ? donusSayilari(h.proje, m) : { kayit: m.alimlar.length, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: m.alimlar.filter(a => a.eskiMetin).length, sahipsiz: 0, yeniReplik: 0 } };
   const secili = new Set(m.secilen.length ? m.secilen : m.replikler.map(r => r.karakter)), onun = m.replikler.filter(r => secili.has(r.karakter) && !r.gerekmez), { yeni, degisen, yeniden, kalkan } = gidisIslemi(h.hedef === 'yeni' || !h.proje ? bosProje(m.proje.ad, m.proje.oran) : h.proje, m);
-  return { ...o, gidis: { replik: m.replikler.length, onun: onun.length, karakterler: m.karakterler.filter(k => secili.has(k.id)).map(k => k.ad), video: m.video !== null, yeni, degisen, yeniden, kalkan } };
+  return { ...o, gidis: { replik: m.replikler.length, onun: onun.length, karakterler: m.karakterler.filter(k => secili.has(k.id)).map(k => k.ad), video: m.video !== null && !(h.proje && videoAyni(h.proje, m.video)), yeni, degisen, yeniden, kalkan } };
 }
 export async function paketDurdu(p: AcikPaket): Promise<boolean> { const s = await fs.promises.stat(p.yol).catch(() => null); return !!s && s.size === p.boy && s.mtimeMs === p.ani; }
 
@@ -212,9 +215,9 @@ export const paketiIsle = (o: Oturum, p: AcikPaket): Promise<PaketSonucu> => o.e
 
 async function gidisiIsle(o: Oturum, pk: AcikPaket, m: GidisManifesti, iptal: AbortSignal): Promise<PaketSonucu> {
   o.yazilabilir(); o.klasorDenetle('video');
-  const notlar: string[] = [], yeniMi = !o.proje.replikler.length, etkin = o.proje.videolar.find(v => v.goster), { video: mv } = m, ayni = mv && o.proje.medya.some(x => x.id === etkin?.medya && x.sha256 === mv.sha256);
+  const notlar: string[] = [], yeniMi = !o.proje.replikler.length, { video: mv } = m;
   let video: VideoHazirligi | null = null;
-  if (mv && !ayni) await araKlasorde(o, async ara => {
+  if (mv && !videoAyni(o.proje, mv)) await araKlasorde(o, async ara => {
     await o.yerDenetle(gercekBoy(pk, mv));
     const yol = path.join(ara, `${randomUUID()}.${/\.mov$/i.test(mv.yol) ? 'mov' : 'mp4'}`);
     if (!await cikar(pk, mv.yol, mv.boy, mv.sha256, yol, iptal)) { notlar.push('Paketteki video bozuk geldi, eklenmedi. Paketi yeniden indirip bir daha açabilirsin.'); return; }

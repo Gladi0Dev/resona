@@ -47,6 +47,7 @@ const PAKETLER: Record<string, Senaryo> = {
   donusYerinde: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, ayni: 12, yenidenKonacak: 12 } },
   donusKarisik: { tur: 'donus', hedef: 'acik', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 12, kullanilacak: 4, ayni: 8, yenidenKonacak: 3 } },
   kopya: { kopya: true, gidis: GIDIS },
+  donusKopya: { tur: 'donus', kopya: true, hedef: 'baska', hedefAdi: 'Tuz Rotası, bölüm 3', donus: { ...DONUS, kayit: 3, kullanilacak: 3 } },
   engel: { tur: 'donus', hedef: 'yok', engel: 'Bu kayıtların projesi bu bilgisayarda bulunamadı. Paketi projeyi hazırlayan kişi açmalı.' },
   uzun: { projeAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü', kisi: 'Şükriye Hanımefendi’nin Büyük Oğlu Çağrı', dosyaAdi: 'Karşılaştırabileceklerinizdenmişçesine uzun adlı bir belgesel dizisinin on ikinci bölümü - Şükriye için.resonapaket', gidis: { ...GIDIS, replik: 1240, onun: 312, karakterler: ['Nehir', 'Rıza Kaptan', 'Sarp', 'Telsiz', 'Mualla', 'Liman Görevlisi', 'Kalabalık'] } },
 };

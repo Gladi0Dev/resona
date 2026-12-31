@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as I from '../../src/cekirdek/islemler.ts';
+import { paketMetni } from '../../src/arayuz/mantik/paket.ts';
 import { zipOku, ZipYazici } from '../../src/cekirdek/zip.ts';
 import { ornekKodla, wavBasligiYaz } from '../../src/cekirdek/wav.ts';
 import { bekle, bitir, denet, klasorAc, Uygulama } from './ana-ortak.mjs';
@@ -109,6 +110,7 @@ try {
   const kOnce = JSON.stringify(op.klipler), gs = await al(o, on); op = await proje(o);
   denet('istek ve yeni metin gelir, klipler ve video olduğu gibi kalır', op.replikler.find(r => r.id === benim[0].id).yenidenNedeni === 'daha kızgın' && op.replikler.find(r => r.id === benim[1].id).metin === 'Yeni söz' && op.replikler.filter(r => r.durum === 'yeniden').length === 2 && JSON.stringify(op.klipler) === kOnce && op.videolar.length === 1, gs.ileti);
   { const once = duz(op); await o.cagir('geriAl'); await bekle(100); const g = await proje(o); denet('güncelleme tek adımda geri alınır, bağ kalır', g.replikler.find(r => r.id === benim[1].id).metin !== 'Yeni söz' && !g.replikler.some(r => r.durum === 'yeniden') && g.ekler['resona.paket'].proje === yonetmenId); await o.cagir('yinele'); await bekle(100); denet('güncelleme yinelenir', duz(await proje(o)) === once); }
+  on = await goster(o, g2); { const s = (await o.durum()).surum, m = paketMetni(on); denet('güncel ve videolu paket yeniden açılınca güncelleme önerilmez', on.gidis.video === false && on.gidis.yeni + on.gidis.degisen + on.gidis.yeniden + on.gidis.kalkan === 0 && m.dugme === null && m.satirlar.map(x => x.yazi).join() === 'Repliklerin zaten güncel.', JSON.stringify(on.gidis)); const r = await al(o, on); denet('güncel paket alınsa da proje değişmez', (await o.durum()).surum === s && duz(await proje(o)) === duz(op), r.ileti); }
   on = await goster(o, g1); denet('eski paket geç açılırsa engellenir', /daha yenisini/.test(on.engel ?? ''), on.engel); denet('engelli paket alınmaz', (await o.k_('paketAl', on.kimlik)).kod === 'paketEngel' && JSON.stringify(await proje(o)) === JSON.stringify(op));
   op = await kaydet(o, benim[0], 700); const d2 = y('paketler', 'd2.resonapaket'); await paketle(o, 'donusPaketi', { kisi: 'Ayşe', hepsi: false }, d2);
   await u.cagir('projeKapat'); on = await goster(u, d2, 'ac'); { const r = await al(u, on); denet('olağan ikinci dönüş uyarı saymaz, bilgi söylenir', !r.notlar.length && /zaten projedeydi/.test(r.ileti), `${r.ileti} [${r.notlar.join(' ')}]`); } p = await proje(u);
@@ -134,7 +136,12 @@ try {
   { const eski = path.join(c.k, 'projeler', 'Bölüm 1'), yer = path.join(c.k, 'projeler', 'Kopya'); await u.cagir('projeKapat'); fs.cpSync(klasoru(u, 'Bölüm 1'), yer, { recursive: true }); fs.rmSync(eski, { recursive: true, force: true, maxRetries: 5 }); await u.cagir('projeAc', (await u.k_('sonProjeler')).find(x => x.ad === 'Bölüm 1').kimlik);
     const once = JSON.stringify(fs.readdirSync(yer, { recursive: true }).sort()), l = fs.readdirSync(path.dirname(yer)); on = await goster(c, g1, 'ac'); denet('yönetmenin klasörü kopyalanmış oyuncuda paket açılabilir', on.hedef === 'yeni' && on.kopya === true && on.engel === null, JSON.stringify(on)); await al(c, on); const q = await proje(c);
     denet('ayrı oyuncu projesi kurulur, kopyaya dokunulmaz', q.id !== yonetmenId && q.ekler['resona.paket'].proje === yonetmenId && q.replikler.length === 6 && fs.readdirSync(path.dirname(yer)).length === l.length + 1 && JSON.stringify(fs.readdirSync(yer, { recursive: true }).sort()) === once);
-    await c.cagir('projeKapat'); on = await goster(c, g1, 'ac'); denet('sonraki paket kopyaya değil oyuncu projesine gider', on.hedef === 'baska' && on.engel === null && !on.kopya, JSON.stringify(on)); await c.cagir('paketBirak', on.kimlik); }
+    await c.cagir('projeKapat'); on = await goster(c, g1, 'ac'); denet('sonraki paket kopyaya değil oyuncu projesine gider', on.hedef === 'baska' && on.engel === null && !on.kopya, JSON.stringify(on)); await c.cagir('paketBirak', on.kimlik);
+    { const kl = path.join(path.dirname(yer), fs.readdirSync(path.dirname(yer)).find(a => !l.includes(a))); fs.writeFileSync(c.dosyaKancasi, path.join(kl, fs.readdirSync(kl).find(a => a.endsWith('.resona')))); await c.cagir('projeAc', null); await bekle(100); }
+    const cp = await kaydet(c, q.replikler.find(r => r.durum === 'bos'), 600), dc = y('paketler', 'dc.resonapaket'); await paketle(c, 'donusPaketi', { kisi: 'Ayşe', hepsi: false }, dc);
+    on = await goster(c, dc); { const m = paketMetni(on, cp.ad); denet('oyuncu kendi kayıt paketini açınca kopyaya eklenmeden uyarılır', on.hedef === 'baska' && on.kopya === true && on.engel === null && on.donus.kayit === 1 && m.odakVazgecte === true && /sen hazırladın/.test(m.satirlar[0].yazi) && m.dugme === 'Kayıtları ekle', m.satirlar.map(x => x.yazi).join(' ')); }
+    await c.cagir('paketBirak', on.kimlik); denet('uyarıda vazgeçince oyuncu projesi açık kalır, kopyaya dokunulmaz', (await proje(c)).id === q.id && (await proje(c)).alimlar.length === 1 && JSON.stringify(fs.readdirSync(yer, { recursive: true }).sort()) === once);
+    on = await goster(u, dc); denet('yönetmenin açık projesinde aynı paket uyarısız', on.hedef === 'acik' && !on.kopya && on.engel === null && on.donus.kayit === 1, JSON.stringify(on)); await u.cagir('paketBirak', on.kimlik); await c.cagir('projeKapat'); }
 
   { const r = await girisler(d1), m = JSON.parse(r.al('paket.json').toString('utf8')), x = m.alimlar.find(a => a.kullanilan), b = Buffer.from(r.b); b[r.l.find(g => g.ad === x.dosya.yol).veri + 5000] ^= 1; fs.writeFileSync(bozuk, b);
     await u.cagir('yeniProje', 'Başka'); on = await goster(u, bozuk); denet('başka proje açıkken paketin projesi bulunur', on.hedef === 'baska' && on.hedefAdi === 'Bölüm 1'); await u.cagir('paketBirak', on.kimlik); }

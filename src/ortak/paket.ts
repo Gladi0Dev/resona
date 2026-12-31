@@ -5,6 +5,7 @@ export const PAKET_BICIMI = 'resona-paket';
 export const PAKET_SURUMU: [number, number] = [1, 0];
 export const PAKET_BAGI = 'resona.paket';
 export const YENIDEN_ISTEGI = 'resona.yeniden';
+export const BEKLER = 'resona.bekler';
 
 export type PaketTuru = 'gidis' | 'donus';
 export interface PaketDosyasi { yol: string; boy: number; sha256: string }
@@ -15,7 +16,8 @@ export type PaketAlimi = Pick<Alim, 'id' | 'dosyaBas' | 'dosyaBoy' | 'gecikme' |
 interface PaketOrtagi { bicim: typeof PAKET_BICIMI; surum: [number, number]; id: Kimlik; yazildi: string; kisi: string; proje: Pick<Proje, 'id' | 'ad' | 'oran' | 'zamanCizgisi' | 'zamanKodu'>; karakterler: PaketKarakteri[]; replikler: PaketRepligi[] }
 export interface GidisManifesti extends PaketOrtagi { tur: 'gidis'; secilen: Kimlik[]; video: (PaketDosyasi & { ad: string; bas: Ornek; ilkKare: number }) | null }
 export interface DonusManifesti extends PaketOrtagi { tur: 'donus'; gonderen: Kimlik; alimlar: PaketAlimi[] }
-export type PaketManifesti = GidisManifesti | DonusManifesti;
+export type Hamli<T> = T & { ham?: string };
+export type PaketManifesti = Hamli<GidisManifesti | DonusManifesti>;
 
 export interface GidisAyari { kisi: string; karakterler: Kimlik[]; video: boolean }
 export interface DonusAyari { kisi: string; hepsi: boolean }

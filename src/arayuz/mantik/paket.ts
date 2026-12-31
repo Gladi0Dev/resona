@@ -55,13 +55,13 @@ function gidisMetni(o: PaketOnizleme, acik: string | null): PaketMetni {
   };
 }
 function donusMetni(o: PaketOnizleme, acik: string | null): PaketMetni {
-  const d = o.donus ?? { kayit: 0, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: 0, sahipsiz: 0, yeniReplik: 0 }, kisi = o.kisi || 'Oyuncu', n = d.kayit, donecek = d.yenidenKonacak ?? 0, yalnizEski = n > 0 && (d.ayni === n || donecek === n), bos = n === 0 || (yalnizEski && !donecek);
+  const d = o.donus ?? { kayit: 0, ayni: 0, kullanilacak: 0, tekrara: 0, eskiMetin: 0, sahipsiz: 0, yeniReplik: 0 }, kisi = o.kisi || 'Oyuncu', n = d.kayit, donecek = d.yenidenKonacak ?? 0, yalnizEski = n > 0 && (d.ayni === n || donecek === n), bos = n === 0 || (yalnizEski && !donecek), kopya = o.kopya === true && !bos;
   const parcalar = ([[d.kullanilacak, 'yerine konacak'], [d.tekrara, 'tekrarlara eklenecek'], [d.ayni, 'sende zaten var']] as const).filter(([x]) => x > 0).map(([x, ne]) => `${pay(x, n)}${ne}`);
   const ozet = !n ? 'Pakette kayıt yok.' : yalnizEski && donecek ? (n === 1 ? 'Bu kayıt sende zaten var ama yerinde değil.' : donecek === n ? `${n} kayıt sende zaten var ama yerinde değil.` : `Hepsi sende zaten var ama ${sayiEkli(donecek)} yerinde değil.`) : d.ayni === n ? (n === 1 ? 'Bu kayıt sende zaten var.' : 'Hepsi sende zaten var.') : parcalar.length ? `${parcalar.join(', ')}.` : `${n} kayıt var.`;
   return {
-    baslik: n ? `${kisi} ${n} kayıt gönderdi` : `${kisi} paket gönderdi`, proje: o.hedefAdi ?? o.projeAdi, dugme: bos ? null : yalnizEski ? 'Yerine koy' : 'Kayıtları ekle', suruyor: yalnizEski ? 'Kayıtlar yerine konuyor' : 'Kayıtlar ekleniyor',
+    baslik: n ? `${kisi} ${n} kayıt gönderdi` : `${kisi} paket gönderdi`, proje: o.hedefAdi ?? o.projeAdi, dugme: bos ? null : yalnizEski ? 'Yerine koy' : 'Kayıtları ekle', suruyor: yalnizEski ? 'Kayıtlar yerine konuyor' : 'Kayıtlar ekleniyor', ...(kopya ? { odakVazgecte: true as const } : {}),
     not: bos ? null : [acik !== null && o.hedef === 'baska' && `Açık projen “${acik}” kapanır, yaptıkların kayıtlı.`, 'Eski kayıtların silinmez.'].filter(Boolean).join(' '),
-    satirlar: [...satir(bos ? 'tik' : 'alimlar', ozet.charAt(0).toLocaleUpperCase('tr') + ozet.slice(1)), ...(bos ? [] : [
+    satirlar: [...satir('uyar', kopya && 'Bu paketi bu bilgisayarda sen hazırladın. Oyuncuysan yönetmenine gönder; yönetmensen kayıtlar öteki projeye eklenir.', true), ...satir(bos ? 'tik' : 'alimlar', ozet.charAt(0).toLocaleUpperCase('tr') + ozet.slice(1)), ...(bos ? [] : [
       ...satir('yeniden', !yalnizEski && donecek > 0 && `Sende olanların ${sayiEkli(donecek)} yerinde değil, yerine konacak.`),
       ...satir('arti', d.yeniReplik > 0 && `${d.yeniReplik} serbest kayıt listeye yeni satır olarak eklenecek.`),
       ...satir('uyar', d.eskiMetin > 0 && `${d.eskiMetin} kayıt eski metinle okunmuş. Dinleyip denetle.`, true),
