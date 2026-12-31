@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DosyaKimligi, Kutu, OdaDosyaTuru, OdaKimligi, OdaNedeni, OdaRolu, UyeKimligi } from '../ortak/oda.ts';
+import type { GidisManifesti, Hamli } from '../ortak/paket.ts';
 import type { Kimlik } from '../ortak/proje.ts';
 import { ODA_KIMLIGI, type GidenHali, type GidisIzi, type GonderenBaglari } from '../cekirdek/oda.ts';
+import { paketOku } from '../cekirdek/paket.ts';
+import { guvenliJson } from '../cekirdek/sema.ts';
 import { crcSatiri, crcSatiriOku, satirlar } from '../cekirdek/wavDosya.ts';
 
 export interface Kasa { sifrele(duz: string): Promise<string | null>; coz(sifreli: string): Promise<string | null> }
@@ -49,6 +52,15 @@ export function odaKaydiOku(klasor: string): OdaKaydi | null {
 export async function odaKaydiYaz(klasor: string, k: OdaKaydi): Promise<void> { for (const a of ['giden', 'gelen']) await fs.promises.mkdir(path.join(klasor, a), { recursive: true }); await yerineYaz(kayitYolu(klasor), JSON.stringify(k)); }
 export function odaKayitlari(kok: string): OdaKaydi[] {
   try { return fs.readdirSync(kok, { withFileTypes: true }).filter(e => e.isDirectory() && ODA_KIMLIGI.test(e.name)).flatMap(e => odaKaydiOku(path.join(kok, e.name)) ?? []); } catch { return []; }
+}
+export interface SonGidis { dosya: DosyaKimligi; manifest: Hamli<GidisManifesti> }
+const sonGidisYolu = (klasor: string): string => path.join(klasor, 'songidis.json');
+export const sonGidisYaz = (klasor: string, s: SonGidis): Promise<void> => yerineYaz(sonGidisYolu(klasor), JSON.stringify({ dosya: s.dosya, ham: s.manifest.ham ?? null, manifest: s.manifest }));
+export async function sonGidisOku(klasor: string): Promise<SonGidis | null> {
+  try {
+    const { dosya, ham, manifest } = guvenliJson(await fs.promises.readFile(sonGidisYolu(klasor))) as { dosya?: unknown; ham?: unknown; manifest?: unknown }, m = paketOku(manifest);
+    return m.tur === 'gidis' && kimlikMi(dosya) ? { dosya, manifest: yazi(ham) ? { ...m, ham } : m } : null;
+  } catch { return null; }
 }
 export const odaSil = (klasor: string): Promise<void> => fs.promises.rm(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 

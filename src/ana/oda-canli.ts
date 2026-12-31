@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ODA_KAPANIS, ODA_SINIR, ODA_SURE, type DosyaKimligi, type OdaBaglantisi, type OdaDurumu, type OdaGorunumu, type OdaHatasi, type OdaNedeni, type OdaSorunu, type SunucuDosyasi, type SunucuUyesi } from '../ortak/oda.ts';
-import type { GidisManifesti } from '../ortak/paket.ts';
+import { ODA_KAPANIS, ODA_SINIR, ODA_SURE, type DosyaKimligi, type OdaBaglantisi, type OdaDurumu, type OdaGorunumu, type OdaHatasi, type OdaNedeni, type OdaSorunu, type SunucuDosyasi, type SunucuUyesi, type UyeDurumu } from '../ortak/oda.ts';
+import type { GidisManifesti, Hamli } from '../ortak/paket.ts';
 import type { Kimlik, Proje, Video } from '../ortak/proje.ts';
-import { adlariDagit, anahtarlariTuret, degisenReplikler, donusDenetle, durumKutula, gidisIzi, gidisUyarla, iletiOku, odaDurumu, sonrakiZaman, ustveriAc, ustveriKutula, uyeCoz, uyeDurumu, yeniBitenler, yeniOdaKimligi, YANIT, type BitenTekrar, type CozukUye, type Gidenler, type OdaAnahtarlari, type OdaYaniti } from '../cekirdek/oda.ts';
+import { adlariDagit, anahtarlariTuret, degisenReplikler, donusDenetle, durumKutula, gidisIzi, gidisUyarla, iletiOku, odaDurumu, sonGidisIslemi, sonrakiZaman, ustveriAc, ustveriKutula, uyeCoz, uyeDurumu, yeniBitenler, yeniOdaKimligi, YANIT, type BitenTekrar, type CozukUye, type Gidenler, type OdaAnahtarlari, type OdaYaniti } from '../cekirdek/oda.ts';
+import { uygula } from '../cekirdek/islemler.ts';
 import { gidisManifesti, paketBagi } from '../cekirdek/paket.ts';
 import { SemaHatasi } from '../cekirdek/sema.ts';
 import { KullaniciHatasi } from './ipc.ts';
 import { bayrakla, mp4Ac } from './medya.ts';
 import { Durduruldu, OdaAgi, sunucuIzni, type Bag, type OdaTasiyici } from './oda-ag.ts';
 import { dosyaOzetle, dosyaSil, indir, yukle, type AktarimAyari } from './oda-aktarim.ts';
-import { Defter, gelenYolu, gidenYolu, odaKaydiYaz, odaKlasoru, videoKlasoru, type Gelen, type Giden, type OdaKaydi, type OdaSirlari } from './oda-dosya.ts';
+import { Defter, gelenYolu, gidenYolu, odaKaydiYaz, odaKlasoru, sonGidisOku, sonGidisYaz, videoKlasoru, type Gelen, type Giden, type OdaKaydi, type OdaSirlari, type SonGidis } from './oda-dosya.ts';
 import type { Oturum } from './oturum.ts';
 import { donusYazisi, paketAc, paketiIsle, paketYaz, type AcikPaket } from './paket.ts';
 import { yetis } from './yetis.ts';
@@ -23,7 +24,7 @@ export interface OdaOrtami {
   engel(o: Oturum, kendi: number): boolean; caliyor(): boolean; kayitta(): boolean;
 }
 export const EN_COK_VIDEO = ODA_SINIR.videoBayt;
-const YOKLA_MS = 200, YASAK_MS = 1500, BIRAK_MS = 3000, GIDIS_MS = 120_000, HATA_MS = 60_000, ILK_NOKTA = 'Odadan gelenlerden önce';
+const YOKLA_MS = 200, YASAK_MS = 1500, BIRAK_MS = 3000, HATA_MS = 60_000, ILK_NOKTA = 'Odadan gelenlerden önce';
 const titre = (ms: number): number => ms * (0.8 + Math.random() * 0.4);
 const yerHatasi = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOSPC' || (e instanceof KullaniciHatasi && e.kod === 'yerYok');
 const kodu = (e: unknown): string => e instanceof KullaniciHatasi ? e.kod : (e as NodeJS.ErrnoException)?.code ?? (e as Error)?.name ?? 'bilinmiyor';
@@ -64,6 +65,7 @@ export class Canli {
   private isleme: { iptal: AbortController; bitti: Promise<unknown> } | null = null; private yasak = 0; private uyguluyor = false; private noktaKondu = false; private elle = false;
   private sonProje: Proje | null = null; private bitenler = new Map<Kimlik, { imza: string; an: number }>(); private acele = false; private readonly yapilamayan = new Set<Kimlik>();
   private gidisAni = 0; private gidisZorla = false; private degisiklik = 0; private videoHazirlaniyor: Promise<void> | null = null;
+  private son: SonGidis | null = null; private uyarlanacak = false; private uyarlanan: { p: Proje; karakterler: Kimlik[]; q: Proje } | null = null;
   private sonDurum = ''; private durumAni = -Infinity; private sonKayitta = false; private yayAni = -Infinity; private yayZ: NodeJS.Timeout | null = null; private defterZ: NodeJS.Timeout | null = null; private kapandi = false;
   private readonly yukleyici = new Isci('gönderme', () => this.gonder()); private readonly indirici = new Isci('alma', () => this.al()); private readonly bildirici = new Isci('bildirme', () => this.bildir()); private readonly isleyici = new Isci('ekleme', () => this.isle());
   private readonly paketci = new Isci('paketleme', () => this.paketle()); private readonly gidisci = new Isci('oyuncu paketi', () => this.gidisYap()); private readonly durumcu = new Isci('durum', () => this.durumGonder());
@@ -78,6 +80,7 @@ export class Canli {
   }
   static async ac(t: OdaOrtami, k: OdaKaydi, sir: OdaSirlari | null): Promise<Canli> {
     const c = new Canli(t, k, sir, await Defter.ac(odaKlasoru(t.kok, k.oda)));
+    if (!c.yonetmen) c.son = await sonGidisOku(c.klasor);
     await c.artiklariSil();
     return c;
   }
@@ -165,8 +168,8 @@ export class Canli {
 
   async sunucudan<Tip>(y: Promise<OdaYaniti<Tip>>): Promise<OdaYaniti<Tip>> { const s = await y; if (!s.tamam && s.hata) await this.odaHatasi(s.hata); return s; }
   private async odaHatasi(h: OdaHatasi): Promise<void> { if (h.kod === 'atildin') await this.bitir('atildin'); else if (h.kod === 'surum') await this.bitir('eskiSurum'); }
-  async gorunumAl(): Promise<OdaYaniti<OdaGorunumu>> {
-    const y = await this.sunucudan(this.ag!.iste('GET', `?sonra=${this.sonra}`, YANIT.gorunum, null, this.iptal.signal));
+  async gorunumAl(dur: AbortSignal = this.iptal.signal): Promise<OdaYaniti<OdaGorunumu>> {
+    const y = await this.sunucudan(this.ag!.iste('GET', `?sonra=${this.sonra}`, YANIT.gorunum, null, AbortSignal.any([this.iptal.signal, dur])));
     if (!y.tamam) { if (y.hata?.kod === 'yok') await this.bitir('kapandi'); return y; }
     const g = y.deger;
     this.saatFarki = g.saat - Date.now(); this.davetBitis = g.davetBitis;
@@ -262,7 +265,7 @@ export class Canli {
     if (g.hal === 'hazir') await this.defter.yaz({ giden: [{ ...g, hal: 'yukleniyor' }] });
     const s = this.ayar(g.dosya, video, o => { if (video) this.videoOran = o; else this.gidenOran = o; }, () => this.siradakiGiden()?.dosya !== g.dosya);
     let y: Awaited<ReturnType<typeof yukle>>;
-    try { y = await yukle(this.ag!, this.a!, this.k.uye, g, kaynak, s); } catch (e) { if (!(e instanceof Durduruldu) || this.kapandi) throw e; return this.bekleme('yukle'); } finally { s.bitti(); }
+    try { y = await yukle(this.ag!, this.a!, this.k.uye, g, kaynak, s); } catch (e) { if (!(e instanceof Durduruldu) || this.kapandi) throw e; return this.bekleme('yukle'); } finally { s.bitti(); if (!video) this.gidenOran = null; }
     if (this.kapandi) return null;
     const simdiki = this.defter.giden.get(g.dosya);
     if (!simdiki || (simdiki.hal !== 'yukleniyor' && simdiki.hal !== 'hazir')) return 0;
@@ -464,16 +467,16 @@ export class Canli {
   private ilkNokta(o: Oturum): void { if (!this.noktaKondu) { this.noktaKondu = true; o.otoNokta(ILK_NOKTA); } }
   private async uygula(o: Oturum, g: Gelen, s: NonNullable<Parameters<typeof paketiIsle>[2]>): Promise<number> {
     if (g.tur === 'video') return this.videoUygula(o, g, s);
-    const pk = await odaPaketiAc(gelenYolu(this.klasor, g.dosya)), m = pk.manifest, bozuk = (): KullaniciHatasi => new KullaniciHatasi('paketBozuk', 'Paket bozuk.');
+    const { karakterler } = this.k, pk = await this.gelenPaketi(g), m = pk.manifest, bozuk = (): KullaniciHatasi => new KullaniciHatasi('paketBozuk', 'Paket bozuk.');
     let manifest: AcikPaket['manifest'], ek: Parameters<Defter['yaz']>[0]['ek'];
     if (g.tur === 'donus') {
       const uyeler = this.uyeler.length ? this.uyeler : [], ad = adlariDagit(this.defter.ek.uyeler).get(g.gonderen) ?? 'Oyuncu', d = g.replik === null ? null : donusDenetle(m, { proje: o.proje.id, replik: g.replik, uye: g.gonderen, ad: adlariDagit(uyeler).get(g.gonderen) ?? ad, baglar: this.defter.ek.baglar, uyeler: new Set(uyeler.map(u => u.uye)) });
       if (!d) throw bozuk();
       manifest = d.manifest; ek = { baglar: d.baglar };
     } else {
-      const x = m.tur === 'gidis' ? gidisUyarla<GidisManifesti>({ ...m, kisi: this.k.ad, video: null }, this.k.karakterler) : null;
+      const x = m.tur === 'gidis' ? gidisUyarla<GidisManifesti>({ ...m, kisi: this.k.ad, video: null }, karakterler) : null;
       if (m.tur !== 'gidis' || paketBagi(o.proje)?.proje !== m.proje.id) throw bozuk();
-      if (!x) { await this.defter.yaz({ gelen: [{ ...g, hal: 'islendi' }] }); return 0; }
+      if (!x) { await this.gidisBitti(g, m, karakterler); return 0; }
       manifest = x;
     }
     this.ilkNokta(o); this.uyguluyor = true;
@@ -481,10 +484,8 @@ export class Canli {
     this.uyguluyor = false;
     if (r.bozuk) throw bozuk();
     if (!o.depo.diskte) return YOKLA_MS;
+    if (m.tur === 'gidis') await this.gidisBitti(g, m, karakterler); else await this.defter.yaz({ gelen: [{ ...g, hal: 'islendi' }], ...(ek ? { ek } : {}) });
     this.yer = false;
-    const eski = g.tur === 'gidis' ? [...this.defter.gelen.values()].filter(x => x.tur === 'gidis' && x.sira < g.sira).map(x => x.dosya) : [];
-    await this.defter.yaz({ sil: eski, gelen: [{ ...g, hal: 'islendi' }], ...(ek ? { ek } : {}) });
-    for (const id of eski) await this.gelenSil(id);
     this.bildirici.uyan(); this.yayla();
     return 0;
   }
@@ -512,14 +513,26 @@ export class Canli {
     await yetis(i.bitti, ODA_SURE.yolVer);
   }
 
+  private async gelenPaketi(g: Gelen): Promise<AcikPaket> { const yol = gelenYolu(this.klasor, g.dosya); return this.son?.dosya === g.dosya ? { yol, boy: g.boy, ani: 0, manifest: this.son.manifest, girisler: new Map() } : odaPaketiAc(yol); }
+  private async gidisBitti(g: Gelen, manifest: Hamli<GidisManifesti>, karakterler: Kimlik[]): Promise<void> {
+    this.son = { dosya: g.dosya, manifest };
+    await sonGidisYaz(this.klasor, this.son);
+    const eski = [...this.defter.gelen.values()].filter(x => x.tur === 'gidis' && x.sira < g.sira).map(x => x.dosya);
+    await this.defter.yaz({ sil: eski, gelen: [{ ...g, hal: this.k.karakterler === karakterler ? 'islendi' : 'indi' }] });
+    for (const id of [...eski, g.dosya]) await this.gelenSil(id);
+  }
+  sonGidisiKoy(): void {
+    const { o, son } = this, i = o && son && sonGidisIslemi(o.proje, son.manifest, this.k.karakterler);
+    if (i) o.islemUygula(i, true).catch(e => console.error('Oyuncu paketi yeniden uygulanamadı:', kodu(e)));
+  }
   private sonGidis(): Gelen | null { return [...this.defter.gelen.values()].filter(g => g.tur === 'gidis' && g.hal !== 'bozuk').sort((a, b) => b.sira - a.sira)[0] ?? null; }
-  async gidisGetir(): Promise<AcikPaket | null> {
-    this.elle = true;
+  async gidisGetir(dur: AbortSignal): Promise<AcikPaket | null> {
+    this.elle = true; this.geri.indir = 0;
     try {
-      for (const t0 = performance.now(); performance.now() - t0 < GIDIS_MS;) {
+      while (!dur.aborted) {
         const g = this.sonGidis();
         if (!g) return null;
-        if (g.hal === 'indi' || g.hal === 'islendi') { if (fs.existsSync(gelenYolu(this.klasor, g.dosya))) return await odaPaketiAc(gelenYolu(this.klasor, g.dosya)); await this.defter.yaz({ gelen: [{ ...g, hal: 'duyuldu' }] }); }
+        if (g.hal === 'indi' || g.hal === 'islendi') { if (this.son?.dosya === g.dosya || fs.existsSync(gelenYolu(this.klasor, g.dosya))) return await this.gelenPaketi(g); await this.defter.yaz({ gelen: [{ ...g, hal: 'duyuldu' }] }); }
         if (this.geri.indir >= this.t.sure.geriEnAz * 4) break;
         this.indirici.uyan();
         await new Promise(c => setTimeout(c, 50));
@@ -527,8 +540,25 @@ export class Canli {
       throw new KullaniciHatasi('ulasilamadi', 'Sunucuya ulaşılamadı. İnternetini denetle, yeniden dene.');
     } finally { this.elle = false; }
   }
-  async gidisIslendi(): Promise<void> { const g = this.sonGidis(); if (g?.hal === 'indi') await this.defter.yaz({ gelen: [{ ...g, hal: 'islendi' }] }); }
-  async gidisiYenile(): Promise<void> { const g = this.sonGidis(); if (g?.hal !== 'islendi') return; await this.defter.yaz({ gelen: [{ ...g, hal: 'indi' }] }); this.isleyici.uyan(); }
+  async gidisIslendi(pk: AcikPaket): Promise<void> { const g = this.sonGidis(), m = pk.manifest; if (g?.hal === 'indi' && m.tur === 'gidis' && pk.yol === gelenYolu(this.klasor, g.dosya)) await this.gidisBitti(g, m, this.k.karakterler).catch(e => console.error('Oyuncu paketi saklanamadı:', kodu(e))); }
+  async karakterleriKoy(karakterler: Kimlik[]): Promise<void> {
+    this.uyarlanacak = true;
+    try {
+      await this.kaydet({ karakterler });
+      const g = [...this.defter.gelen.values()].filter(x => x.tur === 'gidis' && (x.hal === 'islendi' || x.hal === 'indi')).sort((a, b) => b.sira - a.sira)[0];
+      if (g) await this.defter.yaz({ gelen: [{ ...g, hal: 'indi' }] });
+    } finally { this.uyarlanacak = false; }
+    this.isleyici.uyan(); this.degisti_();
+  }
+  private kendiDurumu(o: Oturum): UyeDurumu {
+    const karakterler = this.yonetmen ? [] : this.k.karakterler, { son } = this;
+    let p = o.proje;
+    if (son && (this.uyarlanacak || [...this.defter.gelen.values()].some(g => g.tur === 'gidis' && g.hal === 'indi'))) {
+      if (this.uyarlanan?.p !== p || this.uyarlanan.karakterler !== karakterler) { const i = sonGidisIslemi(p, son.manifest, karakterler); this.uyarlanan = { p, karakterler, q: i ? uygula(p, i, 'ileri') : p }; }
+      p = this.uyarlanan.q;
+    } else this.uyarlanan = null;
+    return uyeDurumu(p, { karakterler, kayitta: this.t.kayitta(), gidenler: this.gidenler() });
+  }
 
   kendiligindenDegisti(): void { this.paketci.uyan(); this.degisti_(); }
   private degisti_(): void { this.durumcu.uyan(); this.yayla(); }
@@ -549,7 +579,7 @@ export class Canli {
     if (!o || !this.bagli || !this.bag) return null;
     const kalan = this.durumAni + this.t.sure.durumArasi - performance.now();
     if (kalan > 0) return kalan;
-    const d = uyeDurumu(o.proje, { karakterler: this.yonetmen ? [] : this.k.karakterler, kayitta: this.t.kayitta(), gidenler: this.gidenler() }), s = JSON.stringify(d);
+    const d = this.kendiDurumu(o), s = JSON.stringify(d);
     if (s === this.sonDurum) return null;
     if (this.bag.gonder(JSON.stringify({ t: 'durum', durum: durumKutula(this.a!, this.k.uye, d) }))) { this.sonDurum = s; this.durumAni = performance.now(); }
     return null;
@@ -567,7 +597,7 @@ export class Canli {
     if (!o || !this.defter.ek.kuruldu) return null;
     const giden = [...this.defter.giden.values()], gelen = [...this.defter.gelen.values()].filter(g => g.hal === 'duyuldu' || g.hal === 'iniyor' || g.hal === 'indi'), v = this.etkinVideo();
     const video = this.yonetmen ? this.videoHazirlaniyor || giden.some(g => g.tur === 'video' && (g.hal === 'hazir' || g.hal === 'yukleniyor')) : gelen.some(g => g.tur === 'video'), bitti = this.baglanti === 'bitti';
-    return odaDurumu({ p: o.proje, ben: this.k.uye, yonetmen: this.yonetmen, sunucu: this.k.sunucu, baglanti: this.baglanti, neden: this.neden, sorun: bitti ? null : this.sorun(), uyeler: this.uyeler, gidenler: this.gidenler(), gidisBekler: giden.some(g => g.tur === 'gidis' && g.hal !== 'gonderilemedi'), gidenOran: this.gidenOran,
+    return odaDurumu({ p: o.proje, ben: this.k.uye, yonetmen: this.yonetmen, sunucu: this.k.sunucu, baglanti: this.baglanti, neden: this.neden, sorun: bitti ? null : this.sorun(), uyeler: this.uyeler.map(u => u.uye === this.k.uye ? { ...u, durum: this.kendiDurumu(o) } : u), gidenler: this.gidenler(), gidisBekler: giden.some(g => g.tur === 'gidis' && g.hal !== 'gonderilemedi'), gidenOran: this.gidenOran,
       gelenler: gelen.flatMap(g => g.tur === 'donus' && g.replik ? [g.replik] : []), gelenOran: this.gelenOran, gelenBekler: this.bekler, video: video && !bitti ? { yon: this.yonetmen ? 'giden' : 'gelen', oran: this.videoOran } : null, videoDegisti: !bitti && !this.videoHazirlaniyor && v !== null && v.medya !== this.defter.ek.video, degisiklik: bitti ? 0 : this.degisiklik, kendiliginden: this.k.kendiliginden });
   }
   yayla(): void {

@@ -5,10 +5,10 @@ import { ODA_SURE, type DavetBilgisi, type OdaAcAyari, type OdaHatasi, type OdaK
 import type { GidisManifesti } from '../ortak/paket.ts';
 import type { Kimlik, Proje } from '../ortak/proje.ts';
 import type { KopruOlay } from '../ortak/sozlesme.ts';
-import { anahtarlariTuret, davetMetni, davetOku, gidisUyarla, kunyeKutula, odaAdi, OdaMetniHatasi, ozetHex, sunucuGecerli, sunucuKoduOku, yeniOdaKimligi, YANIT, type Davet, type SunucuKodu } from '../cekirdek/oda.ts';
-import { paketBagi } from '../cekirdek/paket.ts';
+import { anahtarlariTuret, davetMetni, davetOku, gidisUyarla, kunyeKutula, odaAdi, OdaMetniHatasi, ozetHex, sunucuGecerli, sunucuKoduOku, yeniOdaKimligi, YANIT, type Davet, type OdaYaniti, type SunucuKodu } from '../cekirdek/oda.ts';
+import { geriGelenSahipsizler, paketBagi } from '../cekirdek/paket.ts';
 import { KullaniciHatasi } from './ipc.ts';
-import type { OdaTasiyici } from './oda-ag.ts';
+import { Durduruldu, type OdaTasiyici } from './oda-ag.ts';
 import { Canli, EN_COK_VIDEO, type OdaOrtami, type OdaSureleri } from './oda-canli.ts';
 import { Defter, defterOku, odaKaydiOku, odaKaydiYaz, odaKayitlari, odaKlasoru, odaSil, sirlariAc, sirlariKapat, sunucuKaydiOku, sunucuKaydiYaz, videoKlasoru, type Kasa, type OdaKaydi, type OdaSirlari } from './oda-dosya.ts';
 import type { Oturum } from './oturum.ts';
@@ -20,7 +20,7 @@ export interface OdaDis {
   yay(o: KopruOlay): void; oturum(): Oturum | null; engel(o: Oturum, kendi: number): boolean; caliyor(): boolean; kayitta(): boolean; ayniKlasor(a: string, b: string): boolean;
   hedefAc(m: GidisManifesti): Promise<{ o: Oturum; yeni: boolean; uygula: boolean }>; bosuKaldir(o: Oturum): Promise<void>;
 }
-const DAVET_PAYI = 86_400_000, GIDIS_BEKLE = 180_000, EN_COK_DAVET = 20, BITEN: readonly (OdaNedeni | null)[] = ['kapandi', 'atildin', 'anahtarYok'];
+const DAVET_PAYI = 86_400_000, IS_MS = 120_000, EN_COK_PANO = 4_000_000, EN_COK_DAVET = 20, BITEN: readonly (OdaNedeni | null)[] = ['kapandi', 'atildin', 'anahtarYok'];
 const ILETI: Record<string, string> = {
   davetYok: 'Davet bulunamadı. Daveti yapıştır.', davetBozuk: 'Davet eksik kopyalanmış. İletinin tamamını kopyalayıp yeniden yapıştır.', kodBozuk: 'Sunucu kodu eksik ya da yanlış. Tamamını kopyalayıp yeniden yapıştır.', katilimKapali: 'Bu davetin süresi dolmuş. Yönetmenden yenisini iste.',
   yok: 'Bu oda kapatılmış.', dolu: 'Oda dolu. Yönetmene haber ver.', ulasilamadi: 'Sunucuya ulaşılamadı. İnternetini denetle, yeniden dene.', yetki: 'Sunucu bu kodu kabul etmedi. Kodu yeniden yapıştır.', benim: 'Bu odayı sen açtın.', surum: 'Bu oda daha yeni bir Resona istiyor. Önce Resona’yı güncelle.',
@@ -30,6 +30,7 @@ const ILETI: Record<string, string> = {
 const hata = (kod: keyof typeof ILETI): KullaniciHatasi => new KullaniciHatasi(kod, ILETI[kod]!);
 const sunucuHatasi = (h: OdaHatasi | null): KullaniciHatasi => hata(h && ['katilimKapali', 'yok', 'dolu', 'surum', 'kota', 'atildin', 'rol'].includes(h.kod) ? h.kod : 'ulasilamadi');
 const nedenHatasi = (n: OdaNedeni | null): KullaniciHatasi => hata(n === 'kapandi' ? 'yok' : n === 'atildin' ? 'atildin' : n === 'eskiSurum' ? 'surum' : 'ulasilamadi');
+const kesik = <T>(y: Promise<OdaYaniti<T>>): Promise<OdaYaniti<T>> => y.catch(e => { if (e instanceof Durduruldu) return { tamam: false, hata: null }; throw e; });
 const metniOku = <T>(f: () => T): T => { try { return f(); } catch (e) { if (e instanceof OdaMetniHatasi) throw hata(e.kod); throw e; } };
 
 export function yeriBosalan(once: Proje, sonra: Proje): number {
@@ -38,7 +39,7 @@ export function yeriBosalan(once: Proje, sonra: Proje): number {
 }
 
 export class Oda {
-  private readonly d: OdaDis; private readonly t: OdaOrtami; private c: Canli | null = null; private aday: Canli | null = null; private kurma: SunucuKodu | null = null;
+  private readonly d: OdaDis; private readonly t: OdaOrtami; private c: Canli | null = null; private aday: Canli | null = null; private kurma: SunucuKodu | null = null; private isMs = IS_MS;
   private readonly sirlar = new Map<string, OdaSirlari>(); private readonly davetler = new Map<Kimlik, Davet>(); private bagSirasi: Promise<unknown> = Promise.resolve(); private isSirasi: Promise<unknown> = Promise.resolve();
   constructor(d: OdaDis) {
     this.d = d;
@@ -76,7 +77,15 @@ export class Oda {
   uyandi(): void { this.c?.uyandi(); }
   async yolVer(): Promise<void> { await this.c?.yolVer(); }
   get odada(): boolean { return this.c !== null; }
-  geriAlindi(dusen: number): boolean { if (!dusen || !this.c || this.c.yonetmen) return false; void this.c.gidisiYenile().catch(() => console.error('Oyuncu paketi yeniden uygulanamadı.')); return true; }
+  geriSar(o: Oturum, ne: 'geriAl' | 'yinele'): void {
+    const once = o.proje;
+    o[ne]();
+    const { dusen } = o.depo;
+    if (paketBagi(o.proje)) { if (dusen && this.c?.o === o) this.c.sonGidisiKoy(); return; }
+    if (dusen) o.uyar('uyari', `${dusen} kayıt çizelgeye konamadı. Tekrarlar’da duruyor.`);
+    const sahipsiz = geriGelenSahipsizler(once, o.proje).length;
+    if (sahipsiz) o.uyar('uyari', `Geri gelen ${sahipsiz > 1 ? 'repliklerin' : 'repliğin'} ${sahipsiz} kaydı Sahipsiz kayıtlar’da. “Bağla” ile yerine koyabilirsin.`);
+  }
   async kapanis(sor: (ileti: string, ayrinti: string, dugmeler: string[]) => Promise<number>): Promise<boolean> {
     const { c } = this, n = c && !c.yonetmen && c.bagli ? c.gitmeyen() : 0;
     if (!c || !n) return false;
@@ -111,27 +120,27 @@ export class Oda {
 
   ac(ayar: OdaAcAyari): Promise<void> { return this.sirayla(() => this.ac_(ayar)); }
   private async ac_(ayar: OdaAcAyari): Promise<void> {
-    const o = this.acik(), p = o.proje, eski = this.kayitlari(o)[0];
+    const dur = AbortSignal.timeout(this.isMs), o = this.acik(), p = o.proje, eski = this.kayitlari(o)[0];
     o.yazilabilir();
     if (paketBagi(p) || (eski && (eski.rol !== 'yonetmen' || eski.bitti))) throw hata('baskaOda');
     if (!p.replikler.some(r => r.metin.trim())) throw hata('replikYok');
     const v = p.videolar.find(x => x.goster), m = v && p.medya.find(x => x.id === v.medya);
     if (ayar.video && m && m.boy > EN_COK_VIDEO) throw hata('buyuk');
     if (!this.c && eski && defterOku(odaKlasoru(this.d.kok, eski.oda)).ek.kuruldu) await this.projeAcildi(o);
-    if (!this.c) await this.kur(o, ayar, eski ?? null, ayar.video ? null : v?.medya ?? null);
+    if (!this.c) await this.kur(o, ayar, eski ?? null, ayar.video ? null : v?.medya ?? null, dur);
     const c = this.calisan(true);
     c.gidisiGonder();
-    for (const t0 = performance.now(); ;) {
+    for (;;) {
       const s = c.gidisBekliyor();
       if (s === null) break;
       if (s === 'gonderilemedi') throw hata('gonderilemedi');
       if (c.baglanti === 'bitti') throw nedenHatasi(c.neden);
-      if (this.c !== c || c.baglanti === 'koptu' || performance.now() - t0 > GIDIS_BEKLE) throw hata('ulasilamadi');
+      if (this.c !== c || c.baglanti === 'koptu' || dur.aborted) throw hata('ulasilamadi');
       await new Promise(b => setTimeout(b, 25));
     }
     if (ayar.video && v && c.defter.ek.video !== v.medya) c.videoKoy(v.medya);
   }
-  private async kur(o: Oturum, ayar: OdaAcAyari, eski: OdaKaydi | null, atlananVideo: Kimlik | null): Promise<void> {
+  private async kur(o: Oturum, ayar: OdaAcAyari, eski: OdaKaydi | null, atlananVideo: Kimlik | null, dur: AbortSignal): Promise<void> {
     const kod = ayar.sunucuKodu?.trim() ? metniOku(() => sunucuKoduOku(ayar.sunucuKodu!, this.d.yerel)) : await this.kurmaAl(), ad = odaAdi(ayar.ad);
     if (!kod) throw hata('kodBozuk');
     let sir = eski && eski.sunucu === kod.sunucu ? await this.sirAl(eski) : null, k = eski;
@@ -146,8 +155,8 @@ export class Oda {
     try {
       const kunye = c.defter.ek.kunye ?? kunyeKutula(c.a!, k.uye, k.ad);
       if (!c.defter.ek.kunye) await c.defter.yaz({ ek: { kunye } });
-      let y = await c.ag!.iste('POST', '', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilmaOzeti: ozetHex(sir.katilma!), kunye }, new AbortController().signal, `ResonaKur ${kod.kurma.toString('hex')}`);
-      if (!y.tamam && y.hata?.kod === 'farkli') y = await c.ag!.iste('GET', '?sonra=0', YANIT.gorunum, null, new AbortController().signal);
+      let y = await kesik(c.ag!.iste('POST', '', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilmaOzeti: ozetHex(sir.katilma!), kunye }, dur, `ResonaKur ${kod.kurma.toString('hex')}`));
+      if (!y.tamam && y.hata?.kod === 'farkli') y = await kesik(c.ag!.iste('GET', '?sonra=0', YANIT.gorunum, null, dur));
       if (!y.tamam) {
         await c.birak();
         if (y.hata && !y.hata.tekrar) { this.sirlar.delete(k.oda); await odaSil(klasor); }
@@ -182,7 +191,7 @@ export class Oda {
     });
   }
   async davetOku(metin: string | null): Promise<DavetBilgisi> {
-    const m = metin ?? await this.d.pano.oku().catch(() => ''), davet = metniOku(() => davetOku(m, this.d.yerel)), id = randomUUID();
+    const m = metin ?? (await this.d.pano.oku().catch(() => '')).slice(-EN_COK_PANO), davet = metniOku(() => davetOku(m, this.d.yerel)), id = randomUUID();
     this.davetler.set(id, davet);
     if (this.davetler.size > EN_COK_DAVET) this.davetler.delete(this.davetler.keys().next().value!);
     return { davet: id, sunucu: davet.sunucu };
@@ -190,25 +199,25 @@ export class Oda {
 
   katil(davet: Kimlik, ad: string): Promise<OdaKatilimi> { return this.sirayla(() => this.katil_(davet, odaAdi(ad))); }
   private async katil_(davetId: Kimlik, ad: string): Promise<OdaKatilimi> {
-    const d = this.davetler.get(davetId);
+    const d = this.davetler.get(davetId), dur = AbortSignal.timeout(this.isMs);
     if (!d) throw hata('davetBozuk');
     const { oda } = anahtarlariTuret(d.odaSirri), klasor = odaKlasoru(this.d.kok, oda), k = odaKaydiOku(klasor);
     if (k?.rol === 'yonetmen') throw hata('benim');
     const sir = k && k.bitti !== 'atildin' ? await this.sirAl(k) : null;
-    let c = await this.uyeOl(d, ad, k, sir);
-    if (c === 'atildin') c = await this.uyeOl(d, ad, k, null);
+    let c = await this.uyeOl(d, ad, k, sir, dur);
+    if (c === 'atildin') c = await this.uyeOl(d, ad, k, null, dur);
     if (c === 'atildin') throw hata('atildin');
     await sunucuKaydiYaz(this.d.kok, { ...sunucuKaydiOku(this.d.kok), ad });
-    const y = await c.gorunumAl();
+    const y = await kesik(c.gorunumAl(dur));
     if (!y.tamam) throw sunucuHatasi(y.hata);
-    const m = (await c.gidisGetir())?.manifest;
+    const m = (await c.gidisGetir(dur))?.manifest;
     if (m?.tur !== 'gidis') throw hata('paketYok');
     const sayi = new Map<Kimlik, number>();
     for (const r of m.replikler) if (!r.gerekmez) sayi.set(r.karakter, (sayi.get(r.karakter) ?? 0) + 1);
     const karakterler = m.karakterler.flatMap(x => { const replik = sayi.get(x.id); return replik ? [{ id: x.id, ad: x.ad, replik }] : []; }), var_ = new Set(karakterler.map(x => x.id));
     return { proje: m.proje.ad, karakterler, secili: c.k.karakterler.filter(x => var_.has(x)) };
   }
-  private async uyeOl(d: Davet, ad: string, eski: OdaKaydi | null, eskiSir: OdaSirlari | null): Promise<Canli | 'atildin'> {
+  private async uyeOl(d: Davet, ad: string, eski: OdaKaydi | null, eskiSir: OdaSirlari | null, dur: AbortSignal): Promise<Canli | 'atildin'> {
     const { oda } = anahtarlariTuret(d.odaSirri), klasor = odaKlasoru(this.d.kok, oda), suren = this.c?.k.oda === oda;
     if (this.aday) { const a = this.aday; this.aday = null; await a.birak(); }
     if (suren && (!eskiSir || this.c!.baglanti === 'bitti')) await this.projeKapaniyor();
@@ -221,7 +230,7 @@ export class Oda {
       await odaKaydiYaz(klasor, k);
     } else if (k.bitti) { k = { ...k, bitti: null }; await odaKaydiYaz(klasor, k); }
     const c = this.c?.k.oda === oda ? this.c : await Canli.ac(this.t, k, sir);
-    const y = await c.ag!.iste('POST', '/uye', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilma: d.katilma.toString('hex'), kunye: kunyeKutula(c.a!, k.uye, k.ad) }, new AbortController().signal, null);
+    const y = await kesik(c.ag!.iste('POST', '/uye', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilma: d.katilma.toString('hex'), kunye: kunyeKutula(c.a!, k.uye, k.ad) }, dur, null));
     if (!y.tamam) {
       const kurulmamis = !c.defter.ek.kuruldu;
       if (c !== this.c) await c.birak();
@@ -237,7 +246,7 @@ export class Oda {
   private async basla_(karakterler: Kimlik[]): Promise<void> {
     const c = this.aday ?? this.odasi(false), { oda } = c.k, klasor = c.klasor;
     if (!karakterler.length) throw hata('karakterYok');
-    const pk = await c.gidisGetir(), m = pk?.manifest.tur === 'gidis' ? gidisUyarla<GidisManifesti>({ ...pk.manifest, kisi: c.k.ad, video: null }, karakterler) : null;
+    const pk = await c.gidisGetir(AbortSignal.timeout(this.isMs)), m = pk?.manifest.tur === 'gidis' ? gidisUyarla<GidisManifesti>({ ...pk.manifest, kisi: c.k.ad, video: null }, karakterler) : null;
     if (!pk) throw hata('paketYok');
     if (!m) throw hata('karakterYok');
     await c.kaydet({ karakterler });
@@ -248,9 +257,9 @@ export class Oda {
     if (uygula) try { await paketiIsle(o, { ...pk, manifest: m }, yeni ? undefined : { canli: true, iptal: new AbortController().signal, uygunMu: () => this.d.oturum() === o && !this.d.kayitta() }); } catch (e) { if (yeni) await this.d.bosuKaldir(o); throw e; }
     if (this.c?.k.oda === oda) await this.c.kaydet({ proje: o.proje.id, klasor: o.klasor }); else await odaKaydiYaz(klasor, { ...odaKaydiOku(klasor)!, proje: o.proje.id, klasor: o.klasor });
     if (this.c?.k.oda !== oda || this.c.o !== o) await this.projeAcildi(o);
-    await (this.c as Canli | null)?.gidisIslendi();
+    await (this.c as Canli | null)?.gidisIslendi(pk);
   }
-  async karakterler(l: Kimlik[]): Promise<void> { const c = this.odasi(false); if (!l.length) throw hata('karakterYok'); await c.kaydet({ karakterler: l }); await c.gidisiYenile(); c.degisti(); }
+  async karakterler(l: Kimlik[]): Promise<void> { const c = this.odasi(false); if (!l.length) throw hata('karakterYok'); await c.karakterleriKoy(l); }
   async kendiliginden(acik: boolean): Promise<void> { const c = this.odasi(false); await c.kaydet({ kendiliginden: acik }); c.kendiligindenDegisti(); }
   async simdi(): Promise<void> { this.calisan().simdi(); }
   async videoGonder(): Promise<void> {

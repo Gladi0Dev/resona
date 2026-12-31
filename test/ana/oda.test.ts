@@ -8,6 +8,7 @@ import { sunucuKoduYaz, ustveriKutula, yeniOdaKimligi } from '../../src/cekirdek
 import { KullaniciHatasi } from '../../src/ana/ipc.ts';
 import { dosyaOzetle, yukle } from '../../src/ana/oda-aktarim.ts';
 import type { Canli } from '../../src/ana/oda-canli.ts';
+import { sonGidisOku } from '../../src/ana/oda-dosya.ts';
 import { donusYazisi, paketYaz } from '../../src/ana/paket.ts';
 import { gecici, temizle } from '../cekirdek/uretec.ts';
 import { bekle, duyulan, kadar, Kisi, KURMA, sunucuKodu } from './odaOrtak.ts';
@@ -94,11 +95,13 @@ test('OS19 yanlış paketler projeyi değiştirmez, bozuk bildirilir', async () 
   const l = [
     await kotuPaket(o, [a], m => { m.proje.id = randomUUID(); }, r),
     await kotuPaket(o, [a, b], () => {}, r),
-    await kotuPaket(o, [a], m => { (m as { gonderen: string }).gonderen = sahibi; }, r),
     await kotuPaket(o, [a], () => {}, o.replik(1).id),
   ];
   await kadar('hepsi bozuk', () => l.every(id => oda().dosyalar.get(id)?.hal === 'bozuk'));
   expect(y.p).toBe(once);
+  const onun = duyulan(y.p, y.replik(2).id), x = await kotuPaket(o, [a], m => { (m as { gonderen: string }).gonderen = sahibi; }, r);
+  await kadar('alındı', () => oda().dosyalar.get(x)?.hal === 'alindi');
+  expect(gelen(y, 0)).toBe(1); expect(duyulan(y.p, y.replik(2).id)).toEqual(onun); expect(duyulan(y.p, r)[0]!.oyuncu).not.toBe(sahibi); expect(duyulan(y.p, r)[0]!.etiket).toBe('Ayşe');
 });
 
 test('OS19 bozuk bildirilen kaydı oyuncu bir kez yeniler, ikincide gönderilemedi der', async () => {
@@ -275,13 +278,123 @@ test('başka yerde açılınca durur, elle sürer; susan bağ yeniden kurulur; d
   await kadar('geldi', () => gelen(y, 0) === 1); await kadar('sorun kalmadı', () => o.durum?.sorun === null);
 });
 
-test('geri almada düşen adım oyuncuda son paketten yerine gelir, yönetmende gelmez', async () => {
-  const [y, o] = await kur();
-  await y.metin(0, 'Yeni'); await kadar('metin', () => o.replik(0).metin === 'Yeni');
-  await o.metin(0, 'Elle');
-  expect(y.oda.geriAlindi(1)).toBe(false); expect(o.oda.geriAlindi(0)).toBe(false); expect(o.oda.geriAlindi(1)).toBe(true);
-  await kadar('yerine geldi', () => canli(o)['siradakiIs']() === null && canli(o)['isleme'] === null);
-  expect(['Yeni', 'Elle']).toContain(o.replik(0).metin);
+const uyarilar = (x: Kisi): string[] => x.olaylar.flatMap(e => e.t === 'uyari' ? [e.ileti] : []);
+const adla = (y: Kisi, ad: string): Promise<void> => { const c = y.p.karakterler.find(x => x.id === y.replik(0).karakter)!; return y.o!.islemUygula(I.islemOlustur(y.p, 'Ad', I.alanlar('karakterler', c, { ad }))!); };
+test('güncellemeden sonra oyuncunun Ctrl+Z ve Ctrl+Y’si yeni metinleri korur; kopukken ve yeniden açılınca da', async () => {
+  const [y, o] = await kur(), yeniMi = (): void => { expect(o.p.replikler.map(r => r.metin)).toEqual(['Yeni 1', 'Yeni 2', 'Yeni 3']); expect(o.p.karakterler.some(x => x.ad === 'Ayşegül')).toBe(true); };
+  await o.kaydet(o.replik(0).id); await kadar('geldi', () => gelen(y, 0) === 1);
+  for (let i = 0; i < 3; i++) await y.metin(i, `Yeni ${i + 1}`);
+  await adla(y, 'Ayşegül'); await y.oda.simdi();
+  await kadar('güncellendi', () => o.replik(2).metin === 'Yeni 3' && o.p.karakterler.some(x => x.ad === 'Ayşegül') && canli(o)['sonGidis']()?.hal === 'islendi');
+  expect(fs.readdirSync(path.join(canli(o).klasor, 'gelen'))).toEqual([]);
+  const dene = async (): Promise<void> => {
+    o.oda.geriSar(o.o!, 'geriAl'); expect(o.o!.depo.dusen).toBe(1); yeniMi(); expect(duyulan(o.p, o.replik(0).id)).toEqual([]);
+    expect(o.o!.depo.yineleAd).not.toBeNull(); o.oda.geriSar(o.o!, 'yinele'); yeniMi(); expect(duyulan(o.p, o.replik(0).id).length).toBe(1);
+  };
+  await o.kapat(); fs.cpSync(o.kok, path.join(k, 'yedek'), { recursive: true });
+  await o.projeAc(); await dene(); expect(uyarilar(o)).toEqual([]);
+  await o.kapat(); await s.dur(); fs.rmSync(o.kok, { recursive: true }); fs.cpSync(path.join(k, 'yedek'), o.kok, { recursive: true });
+  await o.projeAc(); await kadar('koptu', () => o.durum?.baglanti === 'koptu'); await dene();
+});
+
+test('saklanan son paket bozuksa sessizce geçilir, geleceğe ait zaman saklanır', async () => {
+  const [y, o] = await kur(), t = Date.now(), z = vi.spyOn(Date, 'now').mockReturnValue(t + 86_400_000);
+  await y.metin(0, 'Yarın'); await y.oda.simdi(); await kadar('paketlendi', () => (canli(y).defter.ek.yazildi ?? '') > new Date(t + 80_000_000).toISOString()); z.mockRestore();
+  await kadar('metin', () => o.replik(0).metin === 'Yarın' && canli(o)['sonGidis']()?.hal === 'islendi');
+  const { klasor } = canli(o), son = canli(o)['son']!; expect(Date.parse(son.manifest.ham!)).toBeGreaterThan(t + 80_000_000);
+  expect(await sonGidisOku(klasor)).toEqual(son);
+  await o.kapat(); fs.writeFileSync(path.join(klasor, 'songidis.json'), '{"dosya":"x"'); await o.projeAc();
+  expect(canli(o)['son']).toBeNull(); canli(o).sonGidisiKoy(); expect(o.replik(0).metin).toBe('Yarın');
+  const mehmet = o.p.karakterler.find(x => x.ad === 'Mehmet')!.id; await kadar('bağlı', () => o.durum?.baglanti === 'bagli');
+  await o.oda.karakterler([mehmet]); await kadar('yeniden inip uyarlandı', () => o.p.replikler.map(r => r.durum).join() === 'gereksiz,gereksiz,bos');
+});
+
+test('yönetmende düşen kayıt ve silinen repliğe gelen kayıt söylenir', async () => {
+  const [y, o] = await kur(), r = y.replik(0).id;
+  await y.o!.islemUygula(I.replikSil(y.p, [r])!); await o.kaydet(o.replik(0).id);
+  await kadar('sahipsiz geldi', () => y.p.alimlar.length === 1);
+  y.oda.geriSar(y.o!, 'geriAl');
+  expect(uyarilar(y)).toEqual(['Geri gelen repliğin 1 kaydı Sahipsiz kayıtlar’da. “Bağla” ile yerine koyabilirsin.']); expect(y.p.alimlar[0]!.replik).toBeNull();
+  const d = y.o!.depo; vi.spyOn(d, 'geriAl').mockImplementation(() => { d.dusen = 2; return true; });
+  y.oda.geriSar(y.o!, 'geriAl'); expect(uyarilar(y).at(-1)).toBe('2 kayıt çizelgeye konamadı. Tekrarlar’da duruyor.');
+});
+
+test('ayrılıp aynı projeye yeni davetle dönen oyuncunun kaydı da gelir', async () => {
+  const [y, o] = await kur(), uye = canli(o).k.uye;
+  await o.kaydet(o.replik(0).id); await kadar('ilk', () => gelen(y, 0) === 1 && donusler().join() === 'alindi');
+  await o.oda.ayril(); await y.oda.cikar(uye).catch(() => {}); await y.oda.davetKopyala(); await o.katil(y.pano, 'Ayşe', ['Ayşe']);
+  expect(canli(o).k.uye).not.toBe(uye); await o.kaydet(o.replik(1).id, 2);
+  await kadar('ikinci', () => gelen(y, 1) === 1 && donusler().every(h => h === 'alindi')); expect(gelen(y, 0)).toBe(1); expect(new Set(y.p.alimlar.map(x => x.oyuncu)).size).toBe(1);
+});
+
+test('odaAc ve odaKatil yanıtsız sunucuda süresi dolunca döner', async () => {
+  const [y] = await kur(), b = kisi('baska'), o = kisi('yeni'), sure = async (p: Promise<unknown>): Promise<string> => { const t = performance.now(), c = await kod(p); expect(performance.now() - t).toBeLessThan(3500); return c; };
+  await b.yeniProje('Başka'); await b.replikler([['Bir', 'A']]); b.oda['isMs'] = o.oda['isMs'] = 500;
+  const ayar = { ad: 'B', video: false, sunucuKodu: sunucuKodu(s.sunucu) };
+  s.boz({ ne: 'gecik', ms: 8000 }, { yontem: 'POST' }); expect(await sure(b.oda.ac(ayar))).toBe('ulasilamadi');
+  s.duzelt(); s.boz({ ne: 'hata', kod: 'ic' }, { yontem: 'PUT', kac: 1e9 }); expect(await sure(b.oda.ac(ayar))).toBe('ulasilamadi');
+  s.duzelt(); await b.oda.ac(ayar);
+  const d = (await o.oda.davetOku(y.pano)).davet;
+  s.boz({ ne: 'gecik', ms: 8000 }, { yontem: 'POST' }); expect(await sure(o.oda.katil(d, 'O'))).toBe('ulasilamadi');
+  s.duzelt(); s.boz({ ne: 'gecik', ms: 8000 }, { yontem: 'GET', yol: /sonra/ }); expect(await sure(o.oda.katil(d, 'O'))).toBe('ulasilamadi');
+  s.duzelt(); s.boz({ ne: 'gecik', ms: 8000 }, { yontem: 'GET', yol: /parca/ }); expect(await sure(o.oda.katil(d, 'O'))).toBe('ulasilamadi');
+  s.duzelt(); s.boz({ ne: 'kopar' }, { yontem: 'GET', yol: /parca/, kac: 1e9 }); o.oda['isMs'] = 60_000; expect(await sure(o.oda.katil(d, 'O'))).toBe('ulasilamadi');
+  s.duzelt(); await o.katil(y.pano, 'O', ['Ayşe']); expect(o.durum?.neden ?? null).toBeNull();
+});
+
+test('anahtarı açılamayan oda iki rolde de sunucusuz kaldırılır; gitmeyen sayısı durur, sonra yeni oda açılır ve katılınır', async () => {
+  const [y, o] = await kur(); canli(o).k = { ...canli(o).k, kendiliginden: false }; await o.oda.kendiliginden(false); await o.kaydet(o.replik(0).id);
+  for (const x of [y, o]) { x.kasa = false; x.oda['sirlar'].clear(); x.oda['kurma'] = null; const { coz } = x.oda['d'].kasa; x.oda['d'].kasa.coz = async () => null; await x.kapat(); await x.projeAc(); x.kasa = true; x.oda['d'].kasa.coz = coz; await kadar('anahtar yok', () => x.durum?.neden === 'anahtarYok'); }
+  expect(o.durum?.giden).toEqual({ sayi: 1, oran: null }); expect(o.durum?.kisiler.find(x => x.ben)).toMatchObject({ toplam: 2, tamam: 1 });
+  const n = s.istekler.length;
+  for (const x of [y, o]) { await x.oda.ayril(); expect([x.durum, x.olaylar.at(-1), x.oda.odada]).toEqual([null, { t: 'oda', oda: null }, false]); }
+  expect(s.istekler.length).toBe(n);
+  await y.oda.ac({ ad: 'Y', video: false, sunucuKodu: sunucuKodu(s.sunucu) }); await y.oda.davetKopyala(); await o.katil(y.pano, 'Ayşe', ['Ayşe']);
+  await kadar('kayıt geldi', () => gelen(y, 0) === 1);
+});
+
+test('uzun panoda sondaki davet okunur', async () => {
+  const [y, o] = await kur(), davet = y.pano, dolgu = 'uzun yazı '.repeat(2000);
+  for (const pano of [dolgu + davet, davet + dolgu, `${dolgu}${davet.replace('RESONA1', 'reso\u00adna-\r\n1')}${dolgu}`, 'x'.repeat(9_000_000) + davet]) { o.pano = pano; expect((await o.oda.davetOku(null)).sunucu).toBe(s.sunucu); }
+  o.pano = davet + 'x'.repeat(4_100_000); expect(await kod(o.oda.davetOku(null))).toBe('davetYok');
+});
+
+test('derin ya da bozuk ileti ve açılamayan üye durumu bağı ve süreci düşürmez', async () => {
+  const hatalar: unknown[] = [], f = (e: unknown): void => { hatalar.push(e); }; process.on('uncaughtException', f);
+  const [y, o] = await kur(), uye = canli(y).k.uye, { uye: ben, rol, sira, kunye, sonGorulme } = [...oda().uyeler.values()].find(u => u.uye === canli(o).k.uye)!, n = s.istekler.filter(x => x.yol.endsWith('/bag')).length;
+  for (const m of [`{"t":"uye","uye":${'['.repeat(20_000)}${']'.repeat(20_000)}}`, '{"t":', '5', '{"t":"uye","uye":{}}', '[]', JSON.stringify({ t: 'uye', uye: { uye: ben, rol, sira, kunye, durum: 'AAAA', bagli: true, sonGorulme } })]) s.soketGonder(uye, m);
+  await kadar('durum açılamadı', () => canli(y)['uyeler'].some(u => u.uye === ben && u.durum === null)); await bekle(200); process.off('uncaughtException', f);
+  expect(hatalar).toEqual([]); expect(y.durum?.kisiler.length).toBe(2); expect(y.durum?.baglanti).toBe('bagli'); expect(s.istekler.filter(x => x.yol.endsWith('/bag')).length).toBe(n);
+  await o.kaydet(o.replik(0).id); await kadar('geldi', () => gelen(y, 0) === 1);
+});
+
+test('kendi satırı projeden dolar, karakter değişirken toplam sıfır görünmez, başlayınca proje hazırdır', async () => {
+  const [, o] = await kur(), mehmet = o.p.karakterler.find(x => x.ad === 'Mehmet')!.id, benim = (x: typeof o.durum) => x?.kisiler.find(z => z.ben), gorulen: (number | undefined)[] = [];
+  canli(o)['uyeler'] = canli(o)['uyeler'].map(u => ({ ...u, durum: null })); expect(benim(canli(o).durum())).toMatchObject({ toplam: 2, tamam: 0 });
+  o.caliyor = true; const z = setInterval(() => gorulen.push(benim(canli(o).durum())?.toplam), 1);
+  await o.oda.karakterler([mehmet]); await bekle(600);
+  expect(benim(o.durum)).toMatchObject({ karakterler: [mehmet], toplam: 1 }); expect(o.replik(2).durum).toBe('gereksiz');
+  o.caliyor = false; await kadar('uyarlandı', () => o.replik(2).durum === 'bos'); await bekle(100); clearInterval(z);
+  expect(gorulen).toContain(1); expect(gorulen).not.toContain(0);
+});
+
+test('giden oranı yalnız yüklerken dolu; kapalıyken bekleyen sayılır; bitince de sayı durur', async () => {
+  const [y, o] = await kur(), sayi = (): unknown => canli(o).durum()!.giden;
+  await o.kaydet(o.replik(0).id); await kadar('gitti', () => gelen(y, 0) === 1 && donusler().join() === 'alindi' && canli(o)['siradakiGiden']() === null);
+  await o.oda.kendiliginden(false); await o.kaydet(o.replik(1).id, 2); await bekle(900);
+  expect(sayi()).toEqual({ sayi: 1, oran: null });
+  s.boz({ ne: 'gecik', ms: 600 }, { yontem: 'PUT', yol: /parca/ }); s.boz({ ne: 'hata', kod: 'kota' }, { yontem: 'POST', yol: /bitir/ });
+  await o.oda.simdi(); await kadar('yüklüyor', () => canli(o).durum()!.giden.oran !== null);
+  await kadar('kota', () => o.durum?.sorun === 'kota'); expect(sayi()).toEqual({ sayi: 1, oran: null });
+  await canli(o).bitir('eskiSurum'); expect(sayi()).toEqual({ sayi: 1, oran: null });
+});
+
+test('gelen video satırı bağlantı kopukken de görünür, bitince kalkar', async () => {
+  const [, o] = await kur(), c = canli(o), g = [...c.defter.gelen.values()][0]!;
+  await s.dur(); await kadar('koptu', () => o.durum?.baglanti === 'koptu');
+  for (const hal of ['duyuldu', 'iniyor', 'indi'] as const) { await c.defter.yaz({ gelen: [{ ...g, dosya: 'ab'.repeat(16), tur: 'video', hal, sira: 99 }] }); expect(c.durum()!.video).toEqual({ yon: 'gelen', oran: 0 }); }
+  await c.defter.yaz({ gelen: [{ ...g, dosya: 'ab'.repeat(16), tur: 'video', hal: 'islendi', sira: 99 }] }); expect(c.durum()!.video).toBeNull();
+  await c.defter.yaz({ gelen: [{ ...g, dosya: 'ab'.repeat(16), tur: 'video', hal: 'indi', sira: 99 }] }); await c.bitir('kapandi'); expect(c.durum()!.video).toBeNull();
 });
 
 test('büyük projede oda durumu hızlı hesaplanır', async () => {

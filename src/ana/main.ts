@@ -7,7 +7,7 @@ import { alimDinleme, yalnizIsaret } from '../cekirdek/islemler.ts';
 import type { Kimlik, Medya, Proje } from '../ortak/proje.ts';
 import { PAKET_UZANTISI, type GidisManifesti, type PaketOnizleme, type PaketSonucu, type PaketTuru } from '../ortak/paket.ts';
 import { DepoHatasi } from '../cekirdek/depo.ts';
-import { dahaYenisiAcilmis, paketBagi, paketDosyaAdi } from '../cekirdek/paket.ts';
+import { dahaYenisiAcilmis, paketDosyaAdi } from '../cekirdek/paket.ts';
 import { sesxYaz } from '../cekirdek/sesx.ts';
 import { dosyaAdi, projeDosyasiMi } from '../cekirdek/yol.ts';
 import { istenenDosya, projeYeri, tekDosyaIletisi } from './acilan.ts';
@@ -193,10 +193,6 @@ async function odayaBasla(karakterler: Kimlik[]): Promise<void> {
   try { await oda!.basla(karakterler); } finally { paketAliniyor = false; }
 }
 function odaEngeli(o: Oturum, kendi: number): boolean { return oturum !== o || kayit.suruyor || kayit.prova !== null || aktarimda || paketAliniyor || guzel.calisiyor || hazirlaniyor || kapaniyor || cikan !== null || o.depo.salt !== null || o.eklemeSayisi > kendi; }
-function geriAldi(o: Oturum): void {
-  const n = o.depo.dusen;
-  if (n && !oda?.geriAlindi(n) && !paketBagi(o.proje)) o.uyar('uyari', `${n} kayıt çizelgeye konamadı. Tekrarlar’da duruyor.`);
-}
 function acmaEngeli(ad: string): string | null {
   return kayit.suruyor ? `Kayıt sürüyor. Önce kaydı durdur, sonra “${ad}” projesini aç.` : oturum?.ekleniyor ? `Dosya ekleniyor. Bitince “${ad}” projesini aç.` : guzel.calisiyor ? `Ses işleniyor. Bitince “${ad}” projesini aç.` : null;
 }
@@ -480,8 +476,8 @@ function ipcKur(): void {
   k('projeKapat', [], sessiz(() => projeyiKapat()));
   k('kapanisHazir', [], sessiz(() => kapanisHazir?.()));
   k('uygula', [islem], async i => { await (yalnizIsaret(i) ? acik() : kayitsiz()).islemUygula(i); return tamam; });
-  k('geriAl', [], sessiz(() => { const o = kayitsiz(); o.geriAl(); geriAldi(o); }));
-  k('yinele', [], sessiz(() => { const o = kayitsiz(); o.yinele(); geriAldi(o); }));
+  k('geriAl', [], sessiz(() => oda!.geriSar(kayitsiz(), 'geriAl')));
+  k('yinele', [], sessiz(() => oda!.geriSar(kayitsiz(), 'yinele')));
   k('noktaKoy', [dizge(200, 1)], async ad => ({ tamam: true, deger: acik().nokta(ad) }));
   k('noktalar', [], () => acik().noktalar());
   k('noktayaDon', [dizge(200, 1)], async id => { const o = kayitsiz(), once = o.proje; o.noktayaDon(id); const n = oda?.odada ? yeriBosalan(once, o.proje) : 0; if (n) o.uyar('uyari', `${n} kayıt bu noktadan sonra gelmişti. Tekrarlar’da duruyor.`); return tamam; });

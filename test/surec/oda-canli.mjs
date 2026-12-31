@@ -115,7 +115,8 @@ try {
     const v = await ac(`oyuncu${i}`); acilan.push(v);
     const { davet } = await v.cagir('odaDavetOku', null), kt = await v.cagir('odaKatil', davet, `Oyuncu ${i}`), once = s.istekler.length;
     if (!i) denet('katılma projeyi açmaz, karakterleri verir', (await v.durum())?.proje == null && kt.proje === 'Bölüm 1' && kt.karakterler.map(x => [x.ad, x.replik]).join() === 'Ayşe,8' && !kt.secili.length, JSON.stringify([kt.proje, kt.karakterler.map(x => [x.ad, x.replik]), kt.secili]));
-    await v.cagir('odaBasla', kt.karakterler.map(x => x.id));
+    const hazirdi = await v.js(`(async () => { __o = __o.filter(o => o.t !== 'durum'); const y = await resona.odaBasla(${JSON.stringify(kt.karakterler.map(x => x.id))}); return y.tamam && __o.filter(o => o.t === 'durum').at(-1)?.durum.proje?.replikler.length; })()`);
+    if (!i) denet('odaBasla yanıtından önce projenin durumu gelir', hazirdi === 8, String(hazirdi));
     const q = await kadarF('proje', async () => (await v.durum())?.proje); await v.hazir();
     const parcalar = () => s.istekler.slice(once).filter(x => x.yontem === 'GET' && x.yol.includes(`${videoNo}/parca`) && x.durum === 200).length, hepsi = Math.ceil(boyVideo / (8 * 2 ** 20 - 16));
     await kadarF('video indi', async () => parcalar() >= hepsi, 60_000);
