@@ -1,0 +1,25 @@
+{
+  "name": "resona-sunucu",
+  "version": "0.6.0",
+  "description": "Resona canlı stüdyo sunucusu",
+  "license": "GPL-3.0-only",
+  "author": "Gladi0Dev",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "tip": "tsc -p . && tsc -p test",
+    "sina": "vitest run",
+    "yerel": "node betik/yerel.mjs",
+    "kod": "node betik/kod.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

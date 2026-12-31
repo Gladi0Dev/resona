@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": [".", "../betik", "../vitest.config.ts"],
+  "exclude": ["giris.ts"]
+}
