@@ -57,6 +57,7 @@ let pencere: BrowserWindow | null = null, oturum: Oturum | null = null, kapaniyo
 const wc = (): WebContents | null => pencere && !pencere.isDestroyed() ? pencere.webContents : null;
 let sayfaVar = false;
 const yay = (o: KopruOlay): void => { const w = wc(); if (sayfaVar && w && !w.isDestroyed()) w.send('resona:olay', o); if (o.t === 'durum') oda?.degisti(); else if (o.t === 'kayit') setImmediate(() => oda?.kayitDegisti()); };
+const OLAY_MS = 1000, olaylarUlassin = async (): Promise<void> => { const w = wc(); if (sayfaVar && w && !w.isDestroyed()) await yetis(w.executeJavaScript('0').catch(() => {}), OLAY_MS); };
 let oda: Oda | null = null;
 
 interface Ayar { ses: SesTercihi; projeler: string[] }
@@ -579,7 +580,7 @@ function ipcKur(): void {
   k('odaDavetKopyala', [], sessiz(() => oda!.davetKopyala()));
   k('odaDavetOku', [davetMetni], async m => ({ tamam: true, deger: await oda!.davetOku(m) }));
   k('odaKatil', [kimlik, odaAdi], async (d, ad) => ({ tamam: true, deger: await oda!.katil(d, ad) }));
-  k('odaBasla', [kimlikListesi], async l => { await odayaBasla(l); return tamam; });
+  k('odaBasla', [kimlikListesi], async l => { await odayaBasla(l); await olaylarUlassin(); return tamam; });
   k('odaKarakterler', [kimlikListesi], async l => { await oda!.karakterler(l); return tamam; });
   k('odaKendiliginden', [mantik], async a => { await oda!.kendiliginden(a); return tamam; });
   k('odaSimdi', [], sessiz(() => oda!.simdi()));
