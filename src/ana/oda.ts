@@ -146,7 +146,8 @@ export class Oda {
     try {
       const kunye = c.defter.ek.kunye ?? kunyeKutula(c.a!, k.uye, k.ad);
       if (!c.defter.ek.kunye) await c.defter.yaz({ ek: { kunye } });
-      const y = await c.ag!.iste('POST', '', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilmaOzeti: ozetHex(sir.katilma!), kunye }, new AbortController().signal, `ResonaKur ${kod.kurma.toString('hex')}`);
+      let y = await c.ag!.iste('POST', '', YANIT.gorunum, { uye: k.uye, anahtarOzeti: ozetHex(sir.anahtar), katilmaOzeti: ozetHex(sir.katilma!), kunye }, new AbortController().signal, `ResonaKur ${kod.kurma.toString('hex')}`);
+      if (!y.tamam && y.hata?.kod === 'farkli') y = await c.ag!.iste('GET', '?sonra=0', YANIT.gorunum, null, new AbortController().signal);
       if (!y.tamam) {
         await c.birak();
         if (y.hata && !y.hata.tekrar) { this.sirlar.delete(k.oda); await odaSil(klasor); }

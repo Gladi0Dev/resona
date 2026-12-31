@@ -292,3 +292,12 @@ test('büyük projede oda durumu hızlı hesaplanır', async () => {
   const ms = (performance.now() - t) / 20; g.mockRestore();
   expect(ms).toBeLessThan(40);
 });
+
+test('defteri silinen yönetmen aynı odaya döner, bekleyen kayıt gelir', async () => {
+  const [y, o] = await kur(), { klasor } = canli(y);
+  await y.kapat(); await o.kaydet(o.replik(0).id);
+  await kadar('sunucuda', () => donusler().length === 1);
+  fs.rmSync(path.join(klasor, 'defter.jsonl')); await y.projeAc(); expect(y.oda.odada).toBe(false);
+  await y.oda.ac({ ad: 'Yönetmen', video: false, sunucuKodu: null });
+  await kadar('geldi', () => gelen(y, 0) === 1); expect(s.odalar.size).toBe(1);
+});
