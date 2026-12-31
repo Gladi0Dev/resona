@@ -89,6 +89,11 @@ try {
   { const s = (await u.durum()).surum, r = await al(u, on); denet('ikinci açış hiçbir şeyi değiştirmez', (await u.durum()).surum === s && JSON.stringify(await proje(u)) === JSON.stringify(p), r.ileti); }
   await u.cagir('geriAl'); await bekle(100); { const g = await proje(u); denet('tek geri almayla çizelge eski hâline döner, tekrarlar kalır', duz(g.klipler) === duz(once.klipler) && duz(g.replikler) === duz(once.replikler) && duz(g.izler) === duz(once.izler) && g.alimlar.length === 5); }
   await u.cagir('yinele'); await bekle(100); denet('yinele aynı sonucu verir', JSON.stringify((await proje(u)).klipler) === JSON.stringify(p.klipler));
+  { const sesDosyalari = () => fs.readdirSync(path.join(klasoru(u, 'Bölüm 1'), 'medya', 'kayit')).sort().join(), d0 = sesDosyalari(); await u.cagir('geriAl'); await bekle(100); const bos = await proje(u);
+    on = await goster(u, d1); denet('geri alınan paket yeniden açılınca konacak kayıtlar söylenir', on.donus.ayni === 5 && on.donus.kullanilacak === 0 && on.donus.yenidenKonacak === 3, JSON.stringify(on.donus));
+    const r = await al(u, on), z = await proje(u); denet('kayıtlar yerine konur, ses yinelenmez', benim.every(b => JSON.stringify(yerler(z, b.id)) === JSON.stringify(yerler(op, b.id))) && z.alimlar.length === 5 && z.medya.length === p.medya.length && sesDosyalari() === d0, [r.ileti, ...r.notlar].join(' '));
+    on = await goster(u, d1); denet('yerine konduktan sonra konacak bir şey kalmaz', on.donus.ayni === 5 && !on.donus.yenidenKonacak); { const n = (await u.durum()).surum; await al(u, on); denet('yerine konmuş paket yeniden açılınca hiçbir şey değişmez', (await u.durum()).surum === n && duz(await proje(u)) === duz(z)); }
+    await u.cagir('geriAl'); await bekle(100); denet('yerine koyma tek adımda geri alınır', duz(await proje(u)) === duz(bos)); await u.cagir('yinele'); await bekle(100); }
 
   p = await proje(u); await u.cagir('uygula', I.yenidenIste(p, benim[0].id, 'daha kızgın')); await bekle(80); p = await proje(u);
   await u.cagir('uygula', I.replikDegistir(p, benim[1].id, { metin: 'Yeni söz' })); await bekle(80);
