@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { DonusAyari, GidisAyari } from '../ortak/paket.ts';
 import type { AyirAyari, GuzelAyar, Islem, Karsilastirma, KopruApi, KopruOlay, SesKipi } from '../ortak/sozlesme.ts';
 
 const c = (kanal: string, ...a: unknown[]): Promise<never> => ipcRenderer.invoke(`resona:${kanal}`, ...a) as Promise<never>;
@@ -50,6 +51,10 @@ const api: KopruApi = {
   izleriAyir: (ayar: AyirAyari) => c('izleriAyir', ayar),
   ayirYeri: (sec: boolean) => c('ayirYeri', sec),
   ayirAc: () => c('ayirAc'),
+  gidisPaketi: (ayar: GidisAyari) => c('gidisPaketi', ayar),
+  donusPaketi: (ayar: DonusAyari) => c('donusPaketi', ayar),
+  paketAl: (kimlik: string) => c('paketAl', kimlik),
+  paketBirak: (kimlik: string) => c('paketBirak', kimlik),
   aktarVazgec: () => c('aktarVazgec'),
   efektler: () => c('efektler'),
   guzellestir: (klipler: string[], ayar: GuzelAyar) => c('guzellestir', klipler, ayar),

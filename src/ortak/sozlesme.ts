@@ -1,3 +1,4 @@
+import type { DonusAyari, GidisAyari, PaketOnizleme, PaketSonucu } from './paket.ts';
 import type { Kesir, Kimlik, KOrnek, Medya, Ornek, Proje } from './proje.ts';
 
 export const URUN_ADI = 'Resona';
@@ -145,6 +146,7 @@ export type KopruOlay =
   | ({ t: 'aktar'; oran: number; bitti: boolean; dosya?: number } & AktarSonu)
   | ({ t: 'efektler' } & EfektListesi)
   | { t: 'guzel'; is: Kimlik; klipler: Kimlik[]; oran: number; bitti: boolean; vazgecildi?: true; ileti?: string; notlar?: string[] }
+  | { t: 'paket'; onizleme: PaketOnizleme }
   | { t: 'projeIstendi' } | { t: 'kapaniyor' }
   | { t: 'uyari'; duzey: 'bilgi' | 'uyari' | 'hata'; ileti: string; konu?: 'giris' | 'cikis' | 'aygit' | 'kayit' | 'altyazi'; oneri?: 'kayitlariTasi' };
 
@@ -180,6 +182,8 @@ export interface KopruApi {
   videoAktar(youtube?: boolean): Promise<Sonuc>;
   sesxAktar(): Promise<Sonuc>;
   izleriAyir(ayar: AyirAyari): Promise<Sonuc>; ayirYeri(sec: boolean): Promise<Sonuc<string>>; ayirAc(): Promise<Sonuc>;
+  gidisPaketi(ayar: GidisAyari): Promise<Sonuc>; donusPaketi(ayar: DonusAyari): Promise<Sonuc>;
+  paketAl(kimlik: Kimlik): Promise<Sonuc<PaketSonucu>>; paketBirak(kimlik: Kimlik): Promise<Sonuc>;
   aktarVazgec(): Promise<Sonuc>;
   efektler(): Promise<EfektListesi>;
   guzellestir(klipler: Kimlik[], ayar: GuzelAyar): Promise<Sonuc<Kimlik>>; guzelVazgec(is: Kimlik): Promise<Sonuc>;

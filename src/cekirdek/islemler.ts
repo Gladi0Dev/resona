@@ -1,4 +1,5 @@
 import type { Alim, Altyazi, Db, Fade, Isaret, Iz, Json, Kimlik, Klip, Medya, Ornek, Proje, Replik, SesBelgesi, Varlik, Video } from '../ortak/proje.ts';
+import { YENIDEN_ISTEGI } from '../ortak/paket.ts';
 import type { Degisiklik, Islem } from '../ortak/sozlesme.ts';
 import { RENKLER } from './bosProje.ts';
 import { bosIz, islemOku, istegeBagli, SemaHatasi, SINIR, type Tablo } from './sema.ts';
@@ -260,6 +261,18 @@ export function replikKisi(p: Proje, id: Kimlik, ad: string): Islem | null {
   if (!var_ && eski && !p.replikler.some(x => x.id !== id && x.karakter === eski.id)) return kur(p, 'Kişiyi yaz', [...alanlar('replikler', r, ilkKisi), ...alanlar('karakterler', eski, { ad }), ...p.izler.filter(z => z.karakter === eski.id && z.ad === eski.ad).flatMap(z => alanlar('izler', z, { ad }))]);
   const k = karakterci(p);
   return kur(p, 'Kişiyi yaz', [...(var_ ? [] : (k.al(ad), k.ekler)), ...alanlar('replikler', r, { karakter: var_?.id ?? k.al(ad), ...ilkKisi })]);
+}
+const istekId = (r: Replik): Kimlik | null => { const i = r.ekler?.[YENIDEN_ISTEGI]; return typeof i === 'string' ? i : null; };
+export function yenidenIste(p: Proje, id: Kimlik, neden: string): Islem | null {
+  const r = bul(p.replikler, id);
+  if (!r || metinsizMi(r)) return null;
+  const yeni = r.durum === 'yeniden' && istekId(r) !== null ? {} : { ekler: { ...r.ekler, [YENIDEN_ISTEGI]: yeniKimlik() } };
+  return kur(p, 'Yeniden iste', alanlar('replikler', r, { durum: 'yeniden', yenidenNedeni: neden.trim().slice(0, 500), ...yeni }));
+}
+export function yenidenVazgec(p: Proje, id: Kimlik): Islem | null {
+  const r = bul(p.replikler, id);
+  if (r?.durum !== 'yeniden') return null;
+  return kur(p, 'Yeniden istemekten vazgeç', alanlar('replikler', r, { durum: replikKlipleri(p, id).length ? 'kaydedildi' : 'bos', yenidenNedeni: '' }));
 }
 const replikYeri = (l: readonly { giris: Ornek }[], giris: Ornek): number => { let a = 0, b = l.length; while (a < b) { const o = (a + b) >> 1; if (l[o]!.giris <= giris) a = o + 1; else b = o; } return a; };
 const BELIRSIZ = 'Konuşan';

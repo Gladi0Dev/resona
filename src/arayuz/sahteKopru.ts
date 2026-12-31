@@ -146,6 +146,8 @@ export function sahteKopru(): KopruApi {
     provaBasla: async (replik, k, sn, iz) => { calis(k - Math.max(0.5, sn) * ORAN); for (let n = sn; n >= 0; n--) setTimeout(() => { if (calan) yay({ t: 'kayit', durum: n ? 'geriSayim' : 'kayitta', prova: true, replik, iz, kare: 0, kalanSn: n }); }, 200 + (sn - n) * 1000); return tamam; },
     wavAktar: async (_bit, youtube) => yazar({ dosyaAdi: `${proje?.ad}.wav`, lufs: youtube ? -14 : sahte.lufs, tepeDb: sahte.tepeDb }), videoAktar: async youtube => yazar({ dosyaAdi: `${proje?.ad}.mp4`, lufs: youtube ? -14 : sahte.lufs, tepeDb: sahte.tepeDb }),
     sesxAktar: async () => yazar({ dosyaAdi: `${proje?.ad}.sesx`, klasorVar: true }),
+    gidisPaketi: async a => yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} için.resonapaket`, klasorVar: true }), donusPaketi: async a => yazar({ dosyaAdi: `${proje?.ad} - ${a.kisi} kayıtları.resonapaket`, klasorVar: true }),
+    paketAl: async () => ({ tamam: true, deger: { ileti: 'Paket eklendi.', notlar: [] } }), paketBirak: async () => tamam,
     izleriAyir: async a => yazar({ klasorAdi: `${proje?.ad} - izler`, toplam: a.izler.length }), aktarVazgec: async () => { aktarDur = true; return tamam; },
     efektler: async () => ({ liste: EFEKTLER, hata: null }), karsilastir: async k => { sahte.karsi = k; return tamam; }, guzelVazgec: async is => { if (guzelIs?.id === is) guzelIs.dur = true; return tamam; },
     guzellestir: async (klipler, ayar) => {
