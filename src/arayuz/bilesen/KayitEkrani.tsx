@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { metinsizMi, ozgunDegistir, ozgunSes, replikSil } from '../../cekirdek/islemler.ts';
-import type { Proje, Replik } from '../../ortak/proje.ts';
+import type { Kimlik, Proje, Replik } from '../../ortak/proje.ts';
 import { boyKoy, canli, dosyaEkleniyor, duzenlemeAc, duzenlemeBirak, islemUygula, kayitta, konumSimdi, projesi, replikSec, secimiKaldir, taslagiYaz, taslakKoy, tepeAdimi, tercihKoy, useArayuz, type Taslak } from '../durum.ts';
 import { kis, type Gorunum } from '../mantik/gorunum.ts';
+import { yenidenIstenir } from '../mantik/paket.ts';
 import { karakteri, komsu, replikAdi, sirali } from '../mantik/replik.ts';
 import { turet } from '../mantik/renk.ts';
 import { AkanImlec, BOY_VARSAYILAN, boySinirla, CanliDalga, canliSutunlar } from '../mantik/serit.ts';
@@ -15,6 +16,7 @@ import { GirisPaneli } from './GirisPaneli.tsx';
 import { Ayrac, degisken, Simge, Surgu, tuvalHazirla, useBoy, useHerKare } from './ortak.tsx';
 import { ReplikListesi } from './ReplikListesi.tsx';
 import { VideoAlani } from './VideoAlani.tsx';
+import { YenidenDugmesi, YenidenNedeni, YenidenNotu } from './YenidenIste.tsx';
 
 export function VideoCubugu({ p }: { p: Proje }) {
   const altyazi = useArayuz(s => s.altyazi), kapali = useArayuz(s => kayitta(s)), oz = useMemo(() => ozgunSes(p), [p]), video = p.videolar.some(v => v.goster);
@@ -77,22 +79,24 @@ function MetinDuzenle({ p, t }: { p: Proje; t: Taslak }) {
 }
 
 function ReplikMetni({ p, boy }: { p: Proje; boy: number | undefined }) {
-  const id = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kayit = useArayuz(s => s.kayit), olu = useArayuz(s => s.girisOlu), salt = useArayuz(s => !!s.durum?.salt), kapali = kayit.durum !== 'yok', taslak = useArayuz(s => s.duzenlenen), ekleniyor = useArayuz(dosyaEkleniyor);
+  const id = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kayit = useArayuz(s => s.kayit), olu = useArayuz(s => s.girisOlu), salt = useArayuz(s => !!s.durum?.salt), kapali = kayit.durum !== 'yok', taslak = useArayuz(s => s.duzenlenen), ekleniyor = useArayuz(dosyaEkleniyor), [notlu, notluKoy] = useState<Kimlik | null>(null);
   const l = sirali(p).filter(r => !karakter || r.karakter === karakter), r = p.replikler.find(x => x.id === (kapali ? kayit.replik : id)) ?? null;
   const sinif = `metinK ${boy === undefined ? '' : 'boylu'}`, bicim = degisken({ '--renk': '#7F8A8E', ...(boy === undefined ? {} : { '--boy': `${boy}px` }) });
   if (!r) return <div className={`${sinif} bos`} style={bicim}>
     {kapali ? <><ReplikSeridi p={p} r={null} renk="#7F8A8E" /><div className="metinO"><b>{kayit.durum === 'geriSayim' ? 'Hazır ol' : 'Kayıt sürüyor'}</b>{olu ? <p className="oluY">Mikrofondan hiç ses gelmiyor. Durdur, mikrofona bak.</p> : <p>Durdurana kadar sürer. İz: {kayit.izAdi}</p>}</div></>
       : <div className="metinO"><p><b>{ekleniyor ? 'Dosya ekleniyor. Bitince kaydedebilirsin.' : 'Kayıt’a bas, imlecin olduğu yerden başlar.'}</b></p><p>{p.replikler.length ? 'Bir repliği kaydetmek için soldan seç.' : 'Metin görmek istersen SRT ekle.'}</p></div>}
   </div>;
-  const k = karakteri(p, r), renk = k?.renk ?? '#7F8A8E', once = komsu(l, r.id, -1), sonra = komsu(l, r.id, 1), yazisiz = metinsizMi(r);
+  const k = karakteri(p, r), renk = k?.renk ?? '#7F8A8E', once = komsu(l, r.id, -1), sonra = komsu(l, r.id, 1), yazisiz = metinsizMi(r), istenir = !kapali && !salt && yenidenIstenir(p, r), notAcik = istenir && notlu === r.id;
   if (taslak?.replik === r.id && !kapali) return <div className={sinif} style={bicim}><MetinDuzenle key={JSON.stringify([r.id, taslak.ilk])} p={p} t={taslak} /></div>;
   return <div className={sinif} style={{ ...bicim, ...degisken({ '--renk': renk }) }}>
     <ReplikSeridi p={p} r={r} renk={renk} />
     <div className="metinB" onClick={e => { if (e.target === e.currentTarget) secimiKaldir(); }}>
       <button className="dg yonD" disabled={kapali || !once} title="Önceki replik (yukarı ok)" aria-label="Önceki replik" onClick={() => once && replikSec(once)}><Simge ad="geri" /></button>
-      <div className="metin"><div className="metinU">{kapali && olu ? <span className="k s2 kirp oluY">Mikrofondan hiç ses gelmiyor. Durdur, mikrofona bak.</span> : <span className="k s2 kirp"><i />{replikAdi(p, r)}{yazisiz && k && ` · ${k.ad}`} · {kisaZaman(r.giris / p.oran, 1)}</span>}
+      <div className="metin">{notAcik ? <YenidenNotu key={r.id} r={r} kapat={() => notluKoy(null)} /> : <div className="metinU">{kapali && olu ? <span className="k s2 kirp oluY">Mikrofondan hiç ses gelmiyor. Durdur, mikrofona bak.</span> : <span className="k s2 kirp"><i />{replikAdi(p, r)}{yazisiz && k && ` · ${k.ad}`} · {kisaZaman(r.giris / p.oran, 1)}</span>}
+        {istenir && <YenidenDugmesi r={r} ac={() => notluKoy(r.id)} />}
         {!kapali && !salt && <><button className="dg kare duz kc" aria-label="Metni ve kişiyi düzenle" title="Metni ve kişiyi düzenle" onClick={() => duzenlemeAc(r)}><Simge ad="kalem" /></button>
-          <button className="dg kare duz kc" aria-label="Repliği sil" title="Repliği listeden sil. Kayıtların silinmez, “Sahipsiz kayıtlar”da durur." onClick={() => void islemUygula(replikSil(p, [r.id]))}><Simge ad="cop" /></button></>}</div>
+          <button className="dg kare duz kc" aria-label="Repliği sil" title="Repliği listeden sil. Kayıtların silinmez, “Sahipsiz kayıtlar”da durur." onClick={() => void islemUygula(replikSil(p, [r.id]))}><Simge ad="cop" /></button></>}</div>}
+        {!notAcik && <YenidenNedeni r={r} />}
         {yazisiz ? <div className="metinA yazisiz"><p className="s2">Bu kaydın metni yok.</p></div> : <SiganMetin metin={r.metin} />}
         {sonra && <span className="k s3 kirp">Sonraki: {metinsizMi(sonra) ? replikAdi(p, sonra) : <>{karakteri(p, sonra) && `${karakteri(p, sonra)!.ad}: `}{sonra.metin}</>}</span>}</div>
       <button className="dg yonD ileri" disabled={kapali || !sonra} title="Sonraki replik (aşağı ok)" onClick={() => sonra && replikSec(sonra)}><span>Sonraki replik</span><Simge ad="ileri" /></button>

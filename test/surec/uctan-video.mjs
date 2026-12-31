@@ -61,7 +61,7 @@ try {
   const s5 = await al(y('kilitli.mp4')); kilit.kill(); await bekle(200);
   denet('hedef başka programda açıksa: ileti, eski dosya durur, kalıntı yok', !s5.iyi && fs.readFileSync(y('kilitli.mp4'), 'utf8') === 'eski' && !kalinti().length, s5.yazi);
 
-  await u.tikla('dialog .yan [value="wav"]'); denet('yalnız ses seçilince WAV seçenekleri gelir', await u.js('document.querySelectorAll("dialog .secenek").length === 2 && /WAV al/.test(document.querySelector("dialog footer").textContent)'));
+  await u.tikla('dialog .yan [value="wav"]'); denet('yalnız ses seçilince WAV seçenekleri gelir', await u.js('document.querySelectorAll("dialog .secenek:not(.ekip)").length === 2 && /WAV al/.test(document.querySelector("dialog footer").textContent)'));
   await u.tikla('dialog [aria-label="Kapat"]');
 
   await u.cagir('projeKapat'); await u.cagir('yeniProje', 'Geri okuma', null); await u.projede(q => q.ad === 'Geri okuma', 'yeni proje');
