@@ -52,7 +52,7 @@ function OdaListesi({ o, p }: { o: OdaDurumu; p: Proje }) {
         {o.videoDegisti && <button className="dg" onClick={() => void cagir(kopru().odaVideoGonder())}>Yeni videoyu gönder</button>}</div>}
       {!o.yonetmen && <>{!o.kendiliginden && <div className="odaI"><button className="dg" disabled={!kalan} onClick={simdi}>Kayıtlarımı gönder{kalan > 0 && ` (${kalan})`}</button></div>}
         <div className="odaA"><Anahtar ad="Kayıtlarım kendiliğinden gitsin" acik={o.kendiliginden} koy={v => void cagir(kopru().odaKendiliginden(v))} /></div></>}
-      <ul aria-label="Odadakiler">{o.kisiler.map(k => <Kisi key={k.uye} k={k} bagliyim={bagliyim} cikarilir={o.yonetmen && !k.yonetmen && !k.ben && !suruyor} />)}</ul>
+      <ul aria-label="Odadakiler">{[...o.kisiler.filter(k => !k.ben), ...o.kisiler.filter(k => k.ben)].map(k => <Kisi key={k.uye} k={k} bagliyim={bagliyim} cikarilir={o.yonetmen && !k.yonetmen && !k.ben && !suruyor} />)}</ul>
     </>}</div>
     {!bitti && <footer>{o.yonetmen ? <><DavetDugmesi /><button className="dg kck duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'kapat' })}>Odayı kapat…</button></>
       : <><button className="dg kck" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'karakterler' })}>Karakterlerim…</button><button className="dg kck duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'ayril' })}>Odadan ayrıl…</button></>}</footer>}
