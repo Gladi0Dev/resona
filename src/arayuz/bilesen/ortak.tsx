@@ -18,6 +18,8 @@ const SIMGE: Record<string, string | [string, typeof D]> = {
   kalem: 'm3 13 .7-3L10.5 3.2l2.3 2.3L6 12.3zM9 4.7 11.3 7', imlecten: 'M3 2.5v11M3 3.5h5.5L7 5.7l1.5 2.3H3M11.5 9.2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   dongu: 'M3.7 5.5h6.8A2.5 2.5 0 0 1 13 8M12.3 10.5H5.5A2.5 2.5 0 0 1 3 8M6 3.2 3.7 5.5 6 7.8M10 8.2l2.3 2.3L10 12.8',
   bayrak: 'M4 2.5v11.5M4 3h8.5L10.3 6l2.2 3H4',
+  kisiler: 'M6 3a2.2 2.2 0 1 0 0 4.4A2.2 2.2 0 0 0 6 3zM2 13a4 4 0 0 1 8 0M10.6 3.3a2.1 2.1 0 0 1 0 3.9M11.8 9.4a3.9 3.9 0 0 1 2.4 3.6', cikis: 'M9.5 3H3.5v10h6M7 8h7M11.5 5.5 14 8l-2.5 2.5', katil: 'M6.5 3h6v10h-6M2 8h7.5M7 5.5 9.5 8 7 10.5', kopyala: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
+  uc: ['M3.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM8 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM12.5 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z', D],
   bos: 'M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z', yeniden: 'M12.5 8A4.5 4.5 0 1 1 11 4.6M11.3 2v3H8.4',
 };
 export function Simge({ ad }: { ad: string }) {
@@ -153,7 +155,7 @@ export function Panel({ ad, sayi, ozet, sinif = '', dikey = false, boy, children
 }
 
 export interface MenuOgesi { ad: string; tus?: string; simge?: string; isaret?: boolean; kapali?: boolean; yap: () => void }
-export function Menu({ ad, ogeler, sag }: { ad: string; ogeler: (MenuOgesi | '-')[]; sag?: boolean }) {
+export function Menu({ ad, ogeler, sag, simge }: { ad: string; ogeler: (MenuOgesi | '-')[]; sag?: boolean; simge?: string }) {
   const [acik, koy] = useState(false), kok = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!acik) return;
@@ -173,7 +175,7 @@ export function Menu({ ad, ogeler, sag }: { ad: string; ogeler: (MenuOgesi | '-'
     l[(l.indexOf(document.activeElement as HTMLButtonElement) + y + l.length) % l.length]?.focus();
   };
   return <div className="menuK" ref={kok} onKeyDown={tus}>
-    <button className="mn" aria-haspopup="menu" aria-expanded={acik} onClick={() => koy(!acik)}>{ad}</button>
+    <button className={simge ? 'dg kare duz' : 'mn'} aria-haspopup="menu" aria-expanded={acik} {...(simge ? { 'aria-label': ad, title: ad } : {})} onClick={() => koy(!acik)}>{simge ? <Simge ad={simge} /> : ad}</button>
     {acik && <div className={sag ? 'menu sag' : 'menu'} role="menu" aria-label={ad}>{ogeler.map((o, i) => o === '-' ? <hr key={i} /> :
       <button key={i} role="menuitem" disabled={o.kapali} onClick={() => { koy(false); o.yap(); }}>
         <span>{o.isaret ? <Simge ad="tik" /> : o.simge ? <Simge ad={o.simge} /> : null}</span><span>{o.ad}</span><span className="tus">{o.tus}</span></button>)}</div>}

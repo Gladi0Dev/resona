@@ -1,25 +1,27 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
+import type { OdaReplikHali } from '../../ortak/oda.ts';
 import type { Replik } from '../../ortak/proje.ts';
 import { metinsizMi } from '../../cekirdek/islemler.ts';
 import { dosyaEkle, dosyaEkleniyor, karakterSec, kayitta, projesi, replikSec, secimiKaldir, useArayuz } from '../durum.ts';
+import { odaIsareti } from '../mantik/oda.ts';
 import { ilerleme, replikAdi, siradakiEksik, sirali, suzulen, tamamMi } from '../mantik/replik.ts';
 import { kisaZaman } from '../mantik/yazim.ts';
 import { degisken, Panel, Simge } from './ortak.tsx';
 
 const durumu = (r: Replik): [string, string] => r.durum === 'yeniden' ? ['yeniden', r.yenidenNedeni ? `Yeniden isteniyor: ${r.yenidenNedeni}` : 'Yeniden kaydedilecek'] : tamamMi(r) ? ['tik', 'Kaydedildi'] : r.durum === 'gereksiz' ? ['eksi', 'Gerekmiyor'] : ['bos', 'Kaydedilmedi'];
 
-const Satir = memo(function Satir({ r, ad, kayitAdi, renk, oran, secili, kapali }: { r: Replik; ad: string; kayitAdi: string | null; renk: string; oran: number; secili: boolean; kapali: boolean }) {
-  const [simge, durum] = durumu(r);
+const Satir = memo(function Satir({ r, hal, ad, kayitAdi, renk, oran, secili, kapali }: { r: Replik; hal: OdaReplikHali | undefined; ad: string; kayitAdi: string | null; renk: string; oran: number; secili: boolean; kapali: boolean }) {
+  const [simge, durum] = durumu(r), isaret = odaIsareti(hal, simge), yazi = isaret?.[1] ?? durum;
   return <button className={`replik ${secili ? 'secili' : ''} ${simge}`} aria-current={secili} disabled={kapali && !secili} data-no={r.no} onClick={() => replikSec(r)}>
     <span className="s2">{r.no}</span><span className="serKar" style={degisken({ '--renk': renk })} />
     {kayitAdi ? <span className="rY"><span className="rM">{kayitAdi} · {kisaZaman(r.giris / oran)}</span>{ad && <span className="k s2">{ad}</span>}</span>
       : <span className="rY"><span className="k s2">{ad}{ad && ' · '}{kisaZaman(r.giris / oran, 1)}</span><span className="rM">{r.metin}</span></span>}
-    <span className="rD" role="img" aria-label={durum} title={durum}><Simge ad={simge} /></span>
+    <span className={isaret ? `rD ${hal}` : 'rD'} role="img" aria-label={yazi} title={yazi}><Simge ad={isaret?.[0] ?? simge} /></span>
   </button>;
 });
 
 export function ReplikListesi() {
-  const p = useArayuz(projesi)!, secili = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kapali = useArayuz(s => kayitta(s)), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(dosyaEkleniyor);
+  const p = useArayuz(projesi)!, secili = useArayuz(s => s.replik), karakter = useArayuz(s => s.karakter), kapali = useArayuz(s => kayitta(s)), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(dosyaEkleniyor), haller = useArayuz(s => s.oda?.replikler);
   const liste = useRef<HTMLDivElement>(null);
   const hepsi = useMemo(() => sirali(p), [p]);
   const l = useMemo(() => suzulen(hepsi, karakter), [hepsi, karakter]);
@@ -39,7 +41,7 @@ export function ReplikListesi() {
       </div>
       {p.karakterler.length > 1 && <div className="cubuk"><select aria-label="Karakter" value={karakter ?? ''} disabled={kapali} onChange={e => karakterSec(e.target.value || null)}>
         <option value="">Karakter: hepsi</option>{p.karakterler.map(k => <option key={k.id} value={k.id}>{k.ad}</option>)}</select></div>}
-      <div className="liste" ref={liste} onClick={e => { if (e.target === e.currentTarget) secimiKaldir(); }}>{l.map(r => <Satir key={r.id} r={r} ad={kar.get(r.karakter)?.ad ?? ''} kayitAdi={metinsizMi(r) ? replikAdi(p, r) : null} renk={kar.get(r.karakter)?.renk ?? '#7F8A8E'} oran={p.oran} secili={r.id === secili} kapali={kapali} />)}</div>
+      <div className="liste" ref={liste} onClick={e => { if (e.target === e.currentTarget) secimiKaldir(); }}>{l.map(r => <Satir key={r.id} r={r} hal={haller?.[r.id]} ad={kar.get(r.karakter)?.ad ?? ''} kayitAdi={metinsizMi(r) ? replikAdi(p, r) : null} renk={kar.get(r.karakter)?.renk ?? '#7F8A8E'} oran={p.oran} secili={r.id === secili} kapali={kapali} />)}</div>
     </>}
   </Panel>;
 }

@@ -3,6 +3,7 @@ import type { VideoBilgisi } from '../../ortak/sozlesme.ts';
 import { cagir, canli, dosyaEkle, kayitta, konumSimdi, projesi, simdiMs, useArayuz, videoEkleniyor } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { anlikKonum, Esleyici, hamKonum, kareOrtasi, videoSaniyesi } from '../mantik/esleme.ts';
+import { videoYaz } from '../mantik/oda.ts';
 import { altyazisi, etkinVideo } from '../mantik/replik.ts';
 import { Simge, useHerKare } from './ortak.tsx';
 
@@ -10,7 +11,7 @@ const esleyici = new Esleyici();
 
 export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
   const p = useArayuz(projesi), v = p ? etkinVideo(p) : null, id = v?.id ?? null;
-  const altyazi = useArayuz(s => s.altyazi), sayim = useArayuz(s => s.kayit.durum === 'geriSayim' ? s.kayit.kalanSn : s.prova?.kalanSn ?? 0), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(videoEkleniyor);
+  const altyazi = useArayuz(s => s.altyazi), sayim = useArayuz(s => s.kayit.durum === 'geriSayim' ? s.kayit.kalanSn : s.prova?.kalanSn ?? 0), mesgul = useArayuz(s => s.mesgul), ekleniyor = useArayuz(videoEkleniyor), gelen = useArayuz(s => s.oda?.video?.yon === 'gelen' ? videoYaz(s.oda.video) : null);
   const el = useRef<HTMLVideoElement>(null), [bilgi, bilgiKoy] = useState<VideoBilgisi | null>(null), [bozuk, bozukKoy] = useState<false | 'yok' | 'cozum'>(false), [deneme, denemeKoy] = useState(0), [disinda, disindaKoy] = useState(false);
   const altY = useRef<HTMLDivElement>(null), istenen = useRef(-1), oncekiSn = useRef(-1);
   const gorunen = useRef(NaN), donukBas = useRef(0), yer = useRef({ v, oran: p?.oran ?? 48000 });
@@ -82,7 +83,8 @@ export function VideoAlani({ kucuk = false }: { kucuk?: boolean }) {
     {bozuk === 'cozum' && <div className="videoBos"><b>Videonun bu bölümü açılamıyor</b><span>Dosya burada bozuk ya da eksik. Baştaki sağlam bölüme gidip yeniden gösterebilirsin. Kayıt ve ses çalışmaya devam eder.</span><button className="dg" onClick={() => denemeKoy(deneme + 1)}>Yeniden göster</button></div>}
     {bozuk === 'yok' && <div className="videoBos"><b>Bu video gösterilemiyor</b><span>Dosya yerinde değil ya da programın açamadığı bir türde. Kayıt ve ses çalışmaya devam eder.</span></div>}
     {!v && ekleniyor && <div className="videoBos">{!kucuk && <span className="buyukIk"><Simge ad="video" /></span>}<b>Video ekleniyor…</b>{!kucuk && <span className="acikla">Uzun videoda biraz sürer.</span>}</div>}
-    {!v && !ekleniyor && <div className="videoBos">{!kucuk && <><span className="buyukIk"><Simge ad="video" /></span><b>Daha video yok</b><span className="acikla">Videosuz da kaydedebilirsin. MP4 dosyasını buraya bırak ya da seç.</span></>}<button className={kucuk ? 'dg' : 'dg asil'} disabled={!!mesgul || kayitta()} onClick={() => void dosyaEkle('video')}>Video ekle</button></div>}
+    {!v && !ekleniyor && gelen !== null && <div className="videoBos">{!kucuk && <span className="buyukIk"><Simge ad="video" /></span>}<b>{gelen}</b><span>Beklemeden kaydedebilirsin.</span></div>}
+    {!v && !ekleniyor && gelen === null && <div className="videoBos">{!kucuk && <><span className="buyukIk"><Simge ad="video" /></span><b>Daha video yok</b><span className="acikla">Videosuz da kaydedebilirsin. MP4 dosyasını buraya bırak ya da seç.</span></>}<button className={kucuk ? 'dg' : 'dg asil'} disabled={!!mesgul || kayitta()} onClick={() => void dosyaEkle('video')}>Video ekle</button></div>}
     {v && <div className="altyazi" ref={altY} aria-hidden="true" />}
     {sayim > 0 && <div className="geriSayim" role="timer" aria-live="assertive"><b key={Math.ceil(sayim)}>{Math.ceil(sayim)}</b><span>Hazır ol</span></div>}
   </div>;

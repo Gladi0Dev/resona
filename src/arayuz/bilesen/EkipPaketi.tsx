@@ -13,7 +13,7 @@ export const EKIP_IPUCU = {
 const AD_EN_COK = 80;
 
 interface Paketci { hazir: boolean; al: () => Promise<void> | undefined; kisi: string; kisiKoy: (v: string) => void }
-export interface GidisDurumu extends Paketci { secili: ReadonlySet<Kimlik>; isaretle: (id: Kimlik) => void; hepsi: () => void; video: boolean; videoKoy: (v: boolean) => void }
+export interface GidisDurumu extends Paketci { secili: ReadonlySet<Kimlik>; seciliKoy: (l: ReadonlySet<Kimlik>) => void; video: boolean; videoKoy: (v: boolean) => void }
 export interface DonusDurumu extends Paketci { hepsi: boolean; hepsiKoy: (v: boolean) => void; ozet: ReturnType<typeof donusOzeti> }
 
 export function useGidis(p: Proje): GidisDurumu {
@@ -22,8 +22,7 @@ export function useGidis(p: Proje): GidisDurumu {
   const degis = <T,>(koy: (v: T) => void) => (v: T): void => { koy(v); aktarSonucuSil(); };
   return {
     kisi, kisiKoy: degis(kisiKoy), secili, video, videoKoy: degis(videoKoy), hazir,
-    isaretle: id => { const y = new Set(secili); if (!y.delete(id)) y.add(id); degis(elleKoy)(y); },
-    hepsi: () => degis(elleKoy)(new Set(secili.size === l.length ? [] : l)),
+    seciliKoy: degis(elleKoy),
     al: () => hazir ? gidisAl({ kisi: kisi.trim(), karakterler: [...secili], video: video && etkinVideo(p) !== null }) : undefined,
   };
 }
@@ -37,15 +36,20 @@ function Kisi({ ad, ipucu, s, kapali, children }: { ad: string; ipucu: string; s
   return <div className="kisiS"><label className="satirS"><span>{ad}</span><input type="text" value={s.kisi} maxLength={AD_EN_COK} placeholder={ipucu} disabled={kapali} spellCheck={false} onChange={e => s.kisiKoy(e.target.value)} onKeyDown={tus} /></label>{children}</div>;
 }
 
+export function KarakterKutusu({ baslik, l, secili, koy, kapali, odak }: { baslik?: string; l: readonly { id: Kimlik; ad: string; renk?: string; replik: number }[]; secili: ReadonlySet<Kimlik>; koy: (l: ReadonlySet<Kimlik>) => void; kapali: boolean; odak?: boolean }) {
+  const n = secili.size, tek = l.length === 1, isaretle = (id: Kimlik): void => { const y = new Set(secili); if (!y.delete(id)) y.add(id); koy(y); };
+  return <fieldset className={tek ? 'izSec karakterS tek' : 'izSec karakterS'} disabled={kapali}>{baslik && <legend>{baslik}</legend>}
+    {!tek && <label className="hepsiS"><input type="checkbox" checked={n === l.length} data-odak={odak} ref={e => { if (e) e.indeterminate = n > 0 && n < l.length; }} onChange={() => koy(new Set(n === l.length ? [] : l.map(k => k.id)))} /><b>Hepsi</b><span>{n} / {l.length}</span></label>}
+    <ul>{l.map(k => <li key={k.id}><label><input type="checkbox" checked={secili.has(k.id)} disabled={tek} onChange={() => isaretle(k.id)} />{k.renk && <i style={degisken({ '--renk': k.renk })} />}<b className="kirp" title={k.ad}>{k.ad}</b><span>{k.replik} replik</span></label></li>)}</ul>
+  </fieldset>;
+}
+
 export function GidisSecimi({ p, s, kapali }: { p: Proje; s: GidisDurumu; kapali: boolean }) {
   const l = okunacaklar(p), o = gidisOzeti(p, s.secili), n = s.secili.size, video = etkinVideo(p) !== null;
   if (!l.length) return <ul className="denetim"><li className="uyari"><Simge ad="uyar" /><span>Gönderilecek replik yok. Önce altyazı (SRT) ekle.</span></li></ul>;
   return <>
     <Kisi ad="Kime?" ipucu="Oyuncunun adı" s={s} kapali={kapali}>{video && <Anahtar ad="Videoyu da koy" acik={s.video} kapali={kapali} ipucu="Oyuncu görüntüye bakarak okur" koy={s.videoKoy} />}</Kisi>
-    <fieldset className="izSec karakterS" disabled={kapali}><legend>Hangi karakterleri okuyacak?</legend>
-      {l.length > 1 && <label className="hepsiS"><input type="checkbox" checked={n === l.length} ref={e => { if (e) e.indeterminate = n > 0 && n < l.length; }} onChange={s.hepsi} /><b>Hepsi</b><span>{n} / {l.length}</span></label>}
-      <ul>{l.map(({ karakter: k, replik }) => <li key={k.id}><label><input type="checkbox" checked={s.secili.has(k.id)} disabled={l.length === 1} onChange={() => s.isaretle(k.id)} /><i style={degisken({ '--renk': k.renk })} /><b className="kirp" title={k.ad}>{k.ad}</b><span>{replik} replik</span></label></li>)}</ul>
-    </fieldset>
+    <KarakterKutusu baslik="Hangi karakterleri okuyacak?" l={l.map(({ karakter: { id, ad, renk }, replik }) => ({ id, ad, renk, replik }))} secili={s.secili} koy={s.seciliKoy} kapali={kapali} />
     <p className="s2">{o.replik} replik gidecek{n ? `, ${o.onun === o.replik ? 'hepsi' : `${o.onun} tanesi`} onun` : ''}. {o.yeniden > 0 && `${o.yeniden} replik yeniden isteniyor. `}{n > 0 && n < l.length && 'Ötekileri soluk görür. '}{video && (s.video ? `Video ${boyYaz(videoBoyu(p))}.` : 'Video gitmez, oyuncu görüntüyü görmez.')}</p>
   </>;
 }

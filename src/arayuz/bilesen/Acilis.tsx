@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { donusecekVideo, donusturIletisi, projeDosyasiMi } from '../../cekirdek/yol.ts';
 import { KAYNAK_ADRESI, UCRETSIZ_METNI } from '../../ortak/sozlesme.ts';
-import { dosyaUyarisiSil, paketleriBirak, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
+import { dosyaUyarisiSil, odaPenceresiAc, paketleriBirak, projeAc, projeBirak, uyar, useArayuz, yeniDublaj } from '../durum.ts';
 import { kesinPaketMi, paketMi } from '../mantik/paket.ts';
 import { dosyadanAd, kisaYol, tarihYaz, varsayilanAd } from '../mantik/yazim.ts';
 import { degisken, Simge } from './ortak.tsx';
@@ -12,12 +12,12 @@ const birakilanKlasor = (e: DragEvent): File | undefined => { const i = [...e.da
 export function Acilis({ ustu }: { ustu: boolean }) {
   const son = useArayuz(s => s.son), mesgul = useArayuz(s => s.mesgul);
   const [ad, adKoy] = useState(() => varsayilanAd()), yazildi = useRef(false);
-  const kurtarilan = son?.filter(p => p.kurtarilan > 0) ?? [];
+  const kurtarilan = son?.filter(p => p.kurtarilan > 0) ?? [], gitmeyenler = son?.filter(p => (p.gitmeyen ?? 0) > 0) ?? [];
   const yerler = useMemo(() => new Map((son ?? []).flatMap(p => { const l = son!.filter(x => x.ad === p.ad).map(x => x.yol); return l.length > 1 ? [[p.kimlik, kisaYol(p.yol, l)] as const] : []; })), [son]);
   const adi = (): string => ad.trim() || varsayilanAd();
   const birak = (e: DragEvent): void => {
     const l = [...e.dataTransfer?.files ?? []], proje = l.find(f => projeDosyasiMi(f.name)), d = l.find(f => VIDEO.test(f.name)), oteki = l.find(f => donusecekVideo(f.name)), paketler = l.filter(f => paketMi(f.name)), klasor = birakilanKlasor(e);
-    if (!l.length || mesgul || useArayuz.getState().hakkindaAcik) return;
+    if (!l.length || mesgul || useArayuz.getState().hakkindaAcik || useArayuz.getState().odaPencere) return;
     dosyaUyarisiSil();
     if (proje) void projeBirak(proje);
     else if (paketler.length && (!d || paketler.some(f => kesinPaketMi(f.name)))) void paketleriBirak(paketler);
@@ -35,6 +35,11 @@ export function Acilis({ ustu }: { ustu: boolean }) {
       {kurtarilan.map(p => <div className="acKart acKurtar" key={p.kimlik} role="status">
         <Simge ad="gecmis" />
         <div><b>Yarım kalan kayıt kurtarıldı: {p.ad}</b><span>{p.kurtarilan === 1 ? 'Bir kayıt' : `${p.kurtarilan} kayıt`} duruyor. Projeyi açınca tekrarların arasında görürsün.</span></div>
+        <button className="dg asil" disabled={!!mesgul} onClick={() => void projeAc(p.kimlik)}>Projeyi aç</button>
+      </div>)}
+      {gitmeyenler.map(p => <div className="acKart acKurtar acGiden" key={p.kimlik} role="status">
+        <Simge ad="disa" />
+        <div><b>{p.gitmeyen} kaydın daha gitmedi: {p.ad}</b><span>Projeyi açınca kendiliğinden gider.</span></div>
         <button className="dg asil" disabled={!!mesgul} onClick={() => void projeAc(p.kimlik)}>Projeyi aç</button>
       </div>)}
       <form className={ustu ? 'acKart acYeni ustu' : 'acKart acYeni'} onSubmit={gonder}>
@@ -58,7 +63,8 @@ export function Acilis({ ustu }: { ustu: boolean }) {
             </button>)}
           </div>
         </section>
-        <button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Gelen ekip paketini de buradan açarsın.</small></span></button>
+        <div className="acIki"><button className="dg acAc" disabled={!!mesgul} onClick={() => void projeAc(null)}><Simge ad="dosyalar" /><span>Proje aç<small>Gelen ekip paketini de buradan açarsın.</small></span></button>
+          <button className="dg acAc acKatil" disabled={!!mesgul} onClick={() => odaPenceresiAc({ tur: 'katil' })}><Simge ad="kisiler" /><span>Odaya katıl<small>Davetin varsa</small></span></button></div>
       </div>
     </div>
     <p className="acAlt">{UCRETSIZ_METNI} {KAYNAK_ADRESI} <button className="bagD" onClick={() => useArayuz.setState({ hakkindaAcik: true })}>Hakkında</button></p>
