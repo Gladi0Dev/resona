@@ -121,6 +121,10 @@ describe('izleri ayır', () => {
     expect(adlar).toHaveLength(5);
     for (const [i, a] of adlar.entries()) { const { f, b } = await wavOku(path.join(klasor, a)); expect(b.kare).toBe(son(p)); expect(f.some(x => x !== 0)).toBe(i < 4); }
   });
+  test('özgün ses izi önerilmez, istenince yazılır', () => {
+    const p = kurgu(), q = { ...p, izler: p.izler.map((z, i) => i ? z : { ...z, rol: 'kilavuz' as const }) };
+    expect(izDurumlari(p).map(x => x.sec)).toEqual([true, true, true, true]); expect(izDurumlari(q).map(x => [x.sustu, x.sec])).toEqual([[false, false], [false, true], [false, true], [false, true]]);
+  });
   test('25 iz 25 dosya', async () => {
     let p = bos('Çok', O);
     for (let i = 0; i < 25; i++) p = ses(p, i % 2 ? 'Aynı ad' : `İz/${i}`, 2000 + i, 1, i * 300);

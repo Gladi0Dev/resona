@@ -120,6 +120,15 @@ test('bölme: parçalar bitişik, kat sırası aynı, fade içinde bölünmez; s
   const t = uygula(s, I.klipSil(s, [k.id])), u = uygula(t, I.klipSil(t, [t.klipler[0]!.id]));
   expect(t.replikler[0]!.durum).toBe('kaydedildi'); expect(u.replikler[0]).toMatchObject({ id: rep, durum: 'bos', comp: [] }); expect(u.alimlar).toHaveLength(1);
 });
+test('yumuşatma kesince, kırpınca, taşıyınca, yeni ize çıkınca doğru kalır; ikisi hiçbir zaman klibi aşmaz', () => {
+  const { p, k } = hazir(), ilk = (x: Proje): Klip => x.klipler[0]!, boy = (x: Klip): [number, number] => [x.girisFade?.uzunluk ?? 0, x.cikisFade?.uzunluk ?? 0];
+  const g = uygula(p, I.klipFade(p, k.id, 'giris', 20_000)), f = uygula(g, I.klipFade(g, k.id, 'cikis', 30_000)); expect(boy(ilk(f))).toEqual([20_000, 30_000]);
+  expect(boy(ilk(uygula(f, I.klipFade(f, k.id, 'giris', 1e9))))).toEqual([66_000, 30_000]); expect(boy(ilk(uygula(f, I.klipFade(f, k.id, 'cikis', 1e9))))).toEqual([20_000, 76_000]);
+  expect(I.klipFade(f, k.id, 'giris', 20_000)).toBeNull(); expect(boy(ilk(uygula(f, I.klipFade(f, k.id, 'giris', -50))))).toEqual([0, 30_000]);
+  const b = uygula(f, I.klipBol(f, [k.id], k.bas + 40_000)); expect(b.klipler.map(boy)).toEqual([[20_000, 0], [0, 30_000]]); expect(I.klipBol(f, [k.id], k.bas + 19_999)).toBeNull(); expect(I.klipBol(f, [k.id], k.bas + 66_001)).toBeNull();
+  for (const [kenar, konum, bek] of [['bas', k.bas + 60_000, [6000, 30_000]], ['son', k.bas + 40_000, [20_000, 20_000]], ['bas', k.bas + 80_000, [0, 16_000]], ['son', k.bas + 5000, [5000, 0]]] as const) { const x = ilk(uygula(f, I.klipKirp(f, k.id, kenar, konum))); expect(boy(x)).toEqual(bek); expect(boy(x)[0] + boy(x)[1]).toBeLessThanOrEqual(x.uzunluk); }
+  for (const i of [I.klipTasi(f, [k.id], 5000), I.klipTasiYeniIze(f, [k.id], 0)]) { const x = ilk(uygula(f, i)); expect(x.girisFade).toEqual(ilk(f).girisFade); expect(x.cikisFade).toEqual(ilk(f).cikisFade); }
+});
 test('üst üste bırakılan klip üstte durur; grup iz farkını korur', () => {
   let { p } = hazir();
   const a = p.klipler[0]!.id, m = sesMedyasi(96000);

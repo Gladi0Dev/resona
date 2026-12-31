@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { enYuksekKazanc, isaretSil, izSil, klipBol, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
+import type { Klip } from '../../ortak/proje.ts';
+import { enYuksekKazanc, isaretSil, izSil, klipBol, klipFade, klipKazanc, klipSil } from '../../cekirdek/islemler.ts';
 import { aktarAc, boyKoy, geriAl, islemUygula, kayitta, konumSimdi, proje, projesi, useArayuz, uyar } from '../durum.ts';
 import { kis } from '../mantik/gorunum.ts';
 import { klipAlimi, replikAdi } from '../mantik/replik.ts';
@@ -7,6 +8,7 @@ import { bolmeEngeli } from '../mantik/secim.ts';
 import { surguden, surguye } from '../mantik/seviye.ts';
 import { paylastir } from '../mantik/yerlesim.ts';
 import { dbYaz, sayiYaz } from '../mantik/yazim.ts';
+import { FADE_ADI, sureKutusu, sureOku, type FadeKenari } from '../mantik/yumusak.ts';
 import { AlimPaneli } from './AlimPaneli.tsx';
 import { Cizelge, hepsiniGoster, yakinlastirDugme } from './Cizelge.tsx';
 import { IsaretOzellikleri } from './Isaretler.tsx';
@@ -32,6 +34,16 @@ export const imlectenBol = (): void => {
   if (engel) uyar('bilgi', engel); else void islemUygula(klipBol(p, [...s], konum));
 };
 
+function FadeAlani({ k, kenar, oran, kapali }: { k: Klip; kenar: FadeKenari; oran: number; kapali: boolean }) {
+  const yazan = sureKutusu((kenar === 'giris' ? k.girisFade : k.cikisFade)?.uzunluk ?? 0, oran);
+  const bitir = (e: HTMLInputElement): void => {
+    const sn = e.value === yazan ? null : sureOku(e.value), p = proje(), i = p && sn !== null ? klipFade(p, k.id, kenar, sn * oran) : null;
+    if (i) void islemUygula(i); else e.value = yazan;
+  };
+  return <label className="alan fadeA"><span>{FADE_ADI[kenar]}</span><input key={`${k.id}${yazan}`} type="text" inputMode="decimal" defaultValue={yazan} maxLength={12} disabled={kapali || k.kilit === 'tam'} aria-label={`${FADE_ADI[kenar]}, saniye`} title={kenar === 'giris' ? 'Sesin başta kaç saniyede açılacağı. 0 yazınca kalkar' : 'Sesin sonda kaç saniyede kısılacağı. 0 yazınca kalkar'}
+    onFocus={e => e.target.select()} onBlur={e => bitir(e.target)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = yazan; e.currentTarget.blur(); } }} /><span className="s2 k">sn</span></label>;
+}
+
 function Ozellikler({ boy }: { boy: number | undefined }) {
   const p = useArayuz(projesi)!, secili = useArayuz(s => s.secili), kapali = useArayuz(s => kayitta(s) || !!s.durum?.salt), l = p.klipler.filter(k => secili.has(k.id)), k = l[0], isaretNo = useArayuz(s => s.seciliIsaret), isaret = p.isaretler.find(x => x.id === isaretNo);
   if (isaret) return <Panel ad="ozellikler" ozet={isaret.ad} sinif="ozellik" boy={boy}><IsaretOzellikleri key={isaret.id} i={isaret} oran={p.oran} kapali={kapali} /></Panel>;
@@ -43,6 +55,7 @@ function Ozellikler({ boy }: { boy: number | undefined }) {
       {l.length === 1 && replik?.metin && <p className="s2">{replik.metin}</p>}
       <div className="alan"><span>Ses düzeyi</span><Surgu kapali={kapali} etiket="Klibin ses düzeyi" deger={surguye(duzey)} sifir={75} yaz={x => dbYaz(surguden(x))} bitince={x => void islemUygula(klipKazanc(p, l.map(q => q.id), surguden(x)))} /></div>
       {l.some(q => q.kazanc !== duzey) && <p className="s2">Düzeyleri farklı, en yükseği yazıyor. Kaydırınca aralarındaki fark korunur.</p>}
+      {l.length === 1 && <div className="fadeler">{(['giris', 'cikis'] as const).map(x => <FadeAlani key={x} k={k} kenar={x} oran={p.oran} kapali={kapali} />)}</div>}
       <div className="dugmeler"><button className="dg" disabled={kapali} title="Seçili klibi imlecin olduğu yerden ikiye böler" onClick={imlectenBol}><Simge ad="bol" />İmleçten böl</button><button className="dg" disabled={kapali} title="Seçili klibi çizelgeden kaldırır (Delete)" onClick={secileniSil}><Simge ad="cop" />Sil</button></div>
     </div>
     <div className="bolum"><span className="iyi"><Simge ad="kilit" />Ham ses korunuyor</span><p className="s2 koru">Kesmek, kısmak ve silmek kaydı değiştirmez.</p></div>

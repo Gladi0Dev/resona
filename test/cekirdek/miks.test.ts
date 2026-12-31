@@ -90,3 +90,10 @@ test('ana çıkış sınırlayıcısı: açılır, kapanır, geri alınır; çal
   expect(I.uygula(a, i, 'geri')).toEqual(p);
   expect(miksEksikleri({ ...p, izler: p.izler.map(z => ({ ...z, efektler: [{ ...anaSinirlayici(a)!, konum: 'faderSonra' }] })) })).toHaveLength(1);
 });
+test('sağ sol: tek kanallı kaynak eşit güçle dağılır, stereo kaynakta yalnız karşı taraf kısılır', () => {
+  const tepe = (p: Proje, f: (n: number, c: number) => number): [number, number] => { const v = cal(p, 0, 960, (_k, n, c) => f(n, c)); let l = 0, r = 0; for (let i = 0; i < v.length; i += 2) { l = Math.max(l, Math.abs(v[i]!)); r = Math.max(r, Math.abs(v[i + 1]!)); } return [l, r]; };
+  const kur = (kanal: number, pan: number): Proje => { const p = bosProje('x', 48000), m = sesMedyasi(48000, 48000, kanal), q = uygula(p, I.sesEkle(p, m, I.belgeKur(m), 'Ses', 'diger', 0)), z = q.izler.at(-1)!.id; return pan ? uygula(q, I.izDegistir(q, z, { pan }, '')) : q; };
+  const sinus = (n: number): number => 0.8 * Math.sin(2 * Math.PI * 1000 * n / 48000), iki = (n: number, c: number): number => sinus(n) * (c ? 0.5 : 1), y = Math.SQRT1_2;
+  for (const [pan, l, r] of [[-1, 1, 0], [0, y, y], [1, 0, 1], [0.45, Math.cos(1.45 * Math.PI / 4), Math.sin(1.45 * Math.PI / 4)]] as const) { const [a, b] = tepe(kur(1, pan), sinus); expect(a).toBeCloseTo(0.8 * l, 5); expect(b).toBeCloseTo(0.8 * r, 5); expect(a * a + b * b).toBeCloseTo(0.64, 5); }
+  for (const pan of [-1, -0.4, 0, 0.45, 1]) { const [a, b] = tepe(kur(2, pan), iki), aci = (pan + 1) * Math.PI / 4, o = pan > 0 ? 1 / Math.tan(aci) : pan < 0 ? Math.tan(aci) : 1; expect(a).toBeCloseTo(0.8 * (pan > 0 ? o : 1), 5); expect(b).toBeCloseTo(0.4 * (pan < 0 ? o : 1), 5); }
+});

@@ -7,6 +7,7 @@ import { canliSutunlar, type CanliDalga } from '../mantik/serit.ts';
 import { cizimSirasi } from '../mantik/secim.ts';
 import { dbSayi, kisaZaman } from '../mantik/yazim.ts';
 import type { IzYerleri } from '../mantik/yerlesim.ts';
+import { TUTAMAC, tutamaclar } from '../mantik/yumusak.ts';
 import { belgeBoyu, tepeKati, tepeOku } from './tepeler.ts';
 
 export const CETVEL = 28, KLIP_BASLIK = 20;
@@ -16,9 +17,9 @@ export const ROZET_GENIS = 110;
 
 export interface CanliKlip { ust: number; boy: number; ad: string; ilk: number; son: number; dalga: CanliDalga }
 export interface AlimKatlari { ust: number; kat: number; renk: string; l: { klip: Klip | null; kul: boolean }[] }
-export interface CizimGirdisi { p: Proje; g: Gorunum; en: number; boy: number; yer: IzYerleri; kayit: CanliKlip | null; kayitIz: Kimlik | null; dikey: number; tavan: number; seciliIsaret: Kimlik | null; secili: ReadonlySet<Kimlik>; cizgi: number | null; rozetler?: ReadonlyMap<Kimlik, unknown>; katlar?: AlimKatlari | null }
+export interface CizimGirdisi { p: Proje; g: Gorunum; en: number; boy: number; yer: IzYerleri; kayit: CanliKlip | null; kayitIz: Kimlik | null; dikey: number; tavan: number; seciliIsaret: Kimlik | null; secili: ReadonlySet<Kimlik>; tutamacli: ReadonlySet<Kimlik>; cizgi: number | null; rozetler?: ReadonlyMap<Kimlik, unknown>; katlar?: AlimKatlari | null }
 
-export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, kayit, kayitIz, dikey, tavan, seciliIsaret, secili, cizgi, rozetler, katlar }: CizimGirdisi): void {
+export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, kayit, kayitIz, dikey, tavan, seciliIsaret, secili, tutamacli, cizgi, rozetler, katlar }: CizimGirdisi): void {
   const { buyuk, kucuk, basamak } = cetvelAdimi(g.sik, p.oran), bas = g.bas / p.oran, son = (g.bas + en * g.sik) / p.oran;
   const kac = Math.round(buyuk / kucuk);
   for (let i = Math.ceil(bas / kucuk); i * kucuk <= son; i++) {
@@ -36,7 +37,7 @@ export function cizelgeCiz(x: CanvasRenderingContext2D, { p, g, en, boy, yer, ka
     for (const k of cizimSirasi(p.klipler.filter(q => q.iz === z.id))) {
       const a = pikselde(g, k.bas), b = pikselde(g, k.bas + k.uzunluk);
       if (b < 0 || a > en) continue;
-      klipCiz(x, p, k, a, b, y + 2, izBoy - 5, g, en, k.renk ?? z.renk, secili.has(k.id), soluk || k.sustur, rozetler?.has(k.id) ? (b - a >= ROZET_GENIS ? 64 : 26) : 0);
+      klipCiz(x, p, k, a, b, y + 2, izBoy - 5, g, en, k.renk ?? z.renk, secili.has(k.id), soluk || k.sustur, rozetler?.has(k.id) ? (b - a >= ROZET_GENIS ? 64 : 26) : 0, KLIP_BASLIK, tutamacli.has(k.id));
     }
   });
   katlar?.l.forEach(({ klip: k, kul }, i) => {
@@ -122,7 +123,7 @@ function canliCiz(x: CanvasRenderingContext2D, k: CanliKlip, g: Gorunum, en: num
 }
 
 const sonuc: [number, number] = [0, 0];
-function klipCiz(x: CanvasRenderingContext2D, p: Proje, k: Proje['klipler'][number], a: number, b: number, y: number, h: number, g: Gorunum, en: number, renk: string, secili: boolean, soluk: boolean, rozet: number, baslik = KLIP_BASLIK): void {
+function klipCiz(x: CanvasRenderingContext2D, p: Proje, k: Proje['klipler'][number], a: number, b: number, y: number, h: number, g: Gorunum, en: number, renk: string, secili: boolean, soluk: boolean, rozet: number, baslik = KLIP_BASLIK, tutamacli = false): void {
   const r = turet(renk), sol = Math.max(-4, a), sag = Math.min(en + 4, b), w = Math.max(2, sag - sol);
   x.save();
   x.beginPath(); x.roundRect(sol, y, w, h, 2); x.clip();
@@ -151,6 +152,13 @@ function klipCiz(x: CanvasRenderingContext2D, p: Proje, k: Proje['klipler'][numb
     x.fillText(sigan(x, metin || (replik ? replikAdi(p, replik) : k.ad), w - 12 - rozet), Math.max(sol, 0) + 6, y + KLIP_BASLIK / 2 + 0.5);
   }
   x.restore();
+  const t = tutamacli ? tutamaclar(k, a, b, dy, dh, g.sik) : null;
+  if (t) for (const [q, yon] of [[t.giris, 1], [t.cikis, -1]] as const) {
+    x.fillStyle = '#17181A'; x.beginPath(); x.roundRect(q - 1, t.y - 1, TUTAMAC + 2, TUTAMAC + 2, 4); x.fill();
+    x.fillStyle = '#E8E8E4'; x.beginPath(); x.roundRect(q, t.y, TUTAMAC, TUTAMAC, 3); x.fill();
+    const dis = yon > 0 ? q + 2.5 : q + TUTAMAC - 2.5, ic = yon > 0 ? q + TUTAMAC - 2.5 : q + 2.5;
+    x.fillStyle = '#17181A'; x.beginPath(); x.moveTo(dis, t.y + TUTAMAC - 3); x.lineTo(ic, t.y + 3); x.lineTo(ic, t.y + TUTAMAC - 3); x.fill();
+  }
   if (secili) {
     x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.roundRect(sol, y, w, h, 2); x.stroke();
     if (b - a > 24) { x.fillStyle = '#fff'; for (const q of [a, b]) x.fillRect(q - 2, y + h / 2 - 9, 4, 18); }
