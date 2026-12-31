@@ -60,10 +60,10 @@ function OdaListesi({ o, p }: { o: OdaDurumu; p: Proje }) {
 }
 
 export function OdaDugmesi() {
-  const o = useArayuz(s => s.oda), p = useArayuz(projesi), acik = useArayuz(s => s.odaAcik), dugme = useRef<HTMLButtonElement>(null);
+  const o = useArayuz(s => s.oda), p = useArayuz(projesi), acik = useArayuz(s => s.odaAcik), sayiyor = useArayuz(s => s.kayit.durum === 'geriSayim'), dugme = useRef<HTMLButtonElement>(null);
   if (!o || !p) return null;
   const { yazi, kisa = yazi, renk } = odaDugmesi(o), kapat = (): void => { tercihKoy({ odaAcik: false }); dugme.current?.focus(); };
-  const tus = (e: KeyboardEvent): void => { silTusu(e); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kapat(); } };
+  const tus = (e: KeyboardEvent): void => { silTusu(e); if (e.key === 'Escape' && !sayiyor) { e.preventDefault(); e.stopPropagation(); kapat(); } };
   return <div className="odaK">
     <button className="odaD" ref={dugme} aria-haspopup="dialog" aria-expanded={acik} title={yazi} onClick={acik ? kapat : odayiGoster}><span className={`nokta ${renk}`} /><span className="kirp">{kisa}</span></button>
     <span className="yalnizSes" role="status">{baglantiSozu(o)}</span>

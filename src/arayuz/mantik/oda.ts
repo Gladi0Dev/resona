@@ -21,7 +21,7 @@ export function odaDugmesi(o: OdaDurumu): { yazi: string; kisa?: string; renk: O
   if (o.sorun) return { yazi: 'Odada sorun var', renk: 'uyari' };
   if (o.baglanti === 'koptu') return { yazi: `Bağlantı yok${kalan ? ` · ${kalan}` : ''}`, renk: 'uyari' };
   if (o.baglanti === 'baglaniyor') return { yazi: 'Bağlanılıyor…', renk: 'yok' };
-  if (o.degisiklik > 0) return { yazi: `${o.degisiklik} değişiklik bekliyor`, kisa: `${o.degisiklik} değişiklik`, renk: 'is' };
+  if (o.degisiklik > 0) return { yazi: `${o.degisiklik} değişiklik bekliyor`, kisa: `${o.degisiklik} gönderilmedi`, renk: 'is' };
   if (kalan) return o.kendiliginden || o.giden.oran !== null ? { yazi: `${kalan} kayıt gidiyor`, renk: 'iyi' } : { yazi: `${kalan} kayıt gönderilmedi`, kisa: `${kalan} gönderilmedi`, renk: 'is' };
   if (o.gelen.sayi > 0) return { yazi: `${o.gelen.sayi} kayıt geliyor`, renk: 'iyi' };
   if (o.video) return { yazi: videoYaz(o.video), kisa: `Video ${yuzdeYaz(o.video.oran)}`, renk: 'iyi' };

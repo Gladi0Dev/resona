@@ -6,7 +6,8 @@
 .odaD .kirp{flex:1}
 .odaD:hover,.odaD[aria-expanded=true]{background:var(--uzeri)}
 
-.odaL{position:fixed;z-index:50;right:anchor(--odaD right);top:calc(anchor(--odaD bottom) + 6px);bottom:calc(anchor(--uyarilar top) + 8px);align-self:start;width:350px;max-height:stretch;background:var(--panel);border:1px solid var(--cizgi);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.5);display:flex;flex-direction:column}.odaL:focus{outline:none}
+.odaL{position:fixed;z-index:50;right:anchor(--odaD right);top:calc(anchor(--odaD bottom) + 6px);bottom:min(max(anchor(--uyarilar top),anchor(--odaAlt top,0px)) + 8px,100% - 220px);align-self:start;width:350px;max-height:stretch;background:var(--panel);border:1px solid var(--cizgi);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.5);display:flex;flex-direction:column}.odaL:focus{outline:none}
+.kayitE .metinK,.guzelF{anchor-name:--odaAlt}
 .odaL>header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 5px 0 16px;border-bottom:1px solid var(--cizgi)}.odaL>header b{font-weight:600}
 .odaL .liste{flex:0 1 auto;min-height:0}
 .odaL ul{list-style:none;margin:0;padding:4px 0}
@@ -23,6 +24,7 @@
 .odaA{padding:8px 16px}.odaI+.odaA{padding-top:0}
 .odaL>footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px;border-top:1px solid var(--cizgi)}
 .odaL .dg:not(.vurgulu,.duz){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kenar) 45%,transparent)}
+.odaL .dg.duz:disabled{box-shadow:none}
 .davetD{min-width:132px}.davetD.asil{min-width:210px}
 
 .odaP{width:480px}.odaP .ic{gap:16px}
