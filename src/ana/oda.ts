@@ -77,13 +77,14 @@ export class Oda {
   async yolVer(): Promise<void> { await this.c?.yolVer(); }
   get odada(): boolean { return this.c !== null; }
   geriAlindi(dusen: number): boolean { if (!dusen || !this.c || this.c.yonetmen) return false; void this.c.gidisiYenile().catch(() => console.error('Oyuncu paketi yeniden uygulanamadı.')); return true; }
-  async kapanis(sor: (ileti: string, ayrinti: string, dugmeler: string[]) => Promise<number>): Promise<void> {
+  async kapanis(sor: (ileti: string, ayrinti: string, dugmeler: string[]) => Promise<number>): Promise<boolean> {
     const { c } = this, n = c && !c.yonetmen && c.bagli ? c.gitmeyen() : 0;
-    if (!c || !n) return;
+    if (!c || !n) return false;
     const s = await sor(`${n} kaydın daha gitmedi.`, 'Şimdi kapatırsan projeyi bir sonraki açışında gider. Hiçbir şey kaybolmaz.', ['Gönder, sonra kapat', 'Şimdi kapat', 'Geri dön']);
     if (s === 2) throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.');
-    if (s === 0) await c.gonderipBekle();
+    return s === 0;
   }
+  async gonderipBekle(): Promise<void> { await this.c?.gonderipBekle(); }
   gitmeyenler(): { klasor: string; sayi: number }[] {
     return odaKayitlari(this.d.kok).flatMap(k => {
       if (k.rol !== 'oyuncu' || k.bitti || !k.klasor) return [];
@@ -203,7 +204,7 @@ export class Oda {
     if (m?.tur !== 'gidis') throw hata('paketYok');
     const sayi = new Map<Kimlik, number>();
     for (const r of m.replikler) if (!r.gerekmez) sayi.set(r.karakter, (sayi.get(r.karakter) ?? 0) + 1);
-    const karakterler = m.karakterler.map(x => ({ id: x.id, ad: x.ad, replik: sayi.get(x.id) ?? 0 })), var_ = new Set(karakterler.map(x => x.id));
+    const karakterler = m.karakterler.flatMap(x => { const replik = sayi.get(x.id); return replik ? [{ id: x.id, ad: x.ad, replik }] : []; }), var_ = new Set(karakterler.map(x => x.id));
     return { proje: m.proje.ad, karakterler, secili: c.k.karakterler.filter(x => var_.has(x)) };
   }
   private async uyeOl(d: Davet, ad: string, eski: OdaKaydi | null, eskiSir: OdaSirlari | null): Promise<Canli | 'atildin'> {

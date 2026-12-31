@@ -222,7 +222,7 @@ async function projeyiKapat(bosuSil = false): Promise<void> {
   asama = 'dışa aktarma';
   await aktarimiSor();
   asama = 'oda';
-  await oda?.kapanis((ileti, ayrinti, dugmeler) => soru(ileti, ayrinti, dugmeler, 0, 1, 2));
+  const gonder = await oda?.kapanis((ileti, ayrinti, dugmeler) => soru(ileti, ayrinti, dugmeler, 0, 1, 2));
   await oda?.yolVer();
   const o = oturum;
   if (!o) return;
@@ -233,6 +233,8 @@ async function projeyiKapat(bosuSil = false): Promise<void> {
     await ses.kapat(); sesKapandi = true;
     if (!await yetis(kayit.dur(), KAYIT_TOPARLA_MS)) console.error('Kayıt toparlanamadı. Proje yeniden açılınca denenir.');
   }
+  asama = 'odaya gönderme';
+  if (gonder) await oda?.gonderipBekle();
   asama = 'ses işleme';
   ses.dur();
   const guzelBitti = await yetis(guzel.vazgec(null), GUZEL_BITER_MS);

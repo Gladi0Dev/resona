@@ -178,11 +178,11 @@ test('bağlantısızken beş kayıt, kapat, aç, bağlan: beşi de bir kez gelir
 
 test('kapanış: sorar, geri dön kapatmaz, gönder bekler', async () => {
   const [y, o] = await kur(), sor = (n: number) => async (ileti: string, ayrinti: string, dugmeler: string[]): Promise<number> => { o.sorular.push(ileti, ayrinti, ...dugmeler); return n; };
-  await o.oda.kapanis(sor(2)); expect(o.sorular).toEqual([]);
+  expect(await o.oda.kapanis(sor(2))).toBe(false); expect(o.sorular).toEqual([]);
   await o.kaydet(o.replik(0).id);
   expect(await kod(o.oda.kapanis(sor(2)))).toBe('vazgecildi');
   expect(o.sorular).toEqual(['1 kaydın daha gitmedi.', 'Şimdi kapatırsan projeyi bir sonraki açışında gider. Hiçbir şey kaybolmaz.', 'Gönder, sonra kapat', 'Şimdi kapat', 'Geri dön']);
-  await o.oda.kapanis(sor(0)); await o.kapat();
+  expect(await o.oda.kapanis(sor(0))).toBe(true); await o.oda.gonderipBekle(); await o.kapat();
   await kadar('geldi', () => gelen(y, 0) === 1);
 });
 
@@ -273,4 +273,22 @@ test('başka yerde açılınca durur, elle sürer; susan bağ yeniden kurulur; d
   await o.kaydet(o.replik(0).id);
   await kadar('kota', () => o.durum?.sorun === 'kota'); expect(o.durum?.replikler[o.replik(0).id]).toBe('bekliyor');
   await kadar('geldi', () => gelen(y, 0) === 1); await kadar('sorun kalmadı', () => o.durum?.sorun === null);
+});
+
+test('geri almada düşen adım oyuncuda son paketten yerine gelir, yönetmende gelmez', async () => {
+  const [y, o] = await kur();
+  await y.metin(0, 'Yeni'); await kadar('metin', () => o.replik(0).metin === 'Yeni');
+  await o.metin(0, 'Elle');
+  expect(y.oda.geriAlindi(1)).toBe(false); expect(o.oda.geriAlindi(0)).toBe(false); expect(o.oda.geriAlindi(1)).toBe(true);
+  await kadar('yerine geldi', () => canli(o)['siradakiIs']() === null && canli(o)['isleme'] === null);
+  expect(['Yeni', 'Elle']).toContain(o.replik(0).metin);
+});
+
+test('büyük projede oda durumu hızlı hesaplanır', async () => {
+  const [y] = await kur(), p = y.p, r = p.replikler[0]!;
+  const buyuk = { ...p, replikler: Array.from({ length: 5000 }, (_, i) => ({ ...r, id: randomUUID(), no: i + 1 })) };
+  const g = vi.spyOn(y.o!, 'proje', 'get').mockReturnValue(buyuk), t = performance.now();
+  for (let i = 0; i < 20; i++) canli(y).durum();
+  const ms = (performance.now() - t) / 20; g.mockRestore();
+  expect(ms).toBeLessThan(40);
 });
