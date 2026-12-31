@@ -109,7 +109,7 @@ async function hizli(s, kapi, kod, film, srt) {
   denet('davet metni panoda', davet.startsWith('“Bölüm 3” dublajına davetlisin.\n1. Resona’yı aç, “Odaya katıl”a bas.\n2. Bu iletinin tamamını yapıştır.\nRESONA1 '));
   const [a, c0] = await Promise.all([yeni('Ayşe'), yeni('Can')]); let c = c0;
   await katil(a, 'Ayşe', film); await katil(c, 'Can', film);
-  await y.kadar('document.querySelector(".odaD")?.textContent === "Oda: 3 / 3 bağlı"'); await liste(y, true); await resim('herkes-bagli', y); denet('yönetmen herkesi görür', /Oda · 3 \/ 3 bağlı.*Selin.*Ayşe.*0 \/ 8.*Can.*0 \/ 8/.test(await yazi(y, '.odaL')), await yazi(y, '.odaL'));
+  await y.kadar('document.querySelector(".odaD")?.textContent === "Oda 3 / 3"'); await liste(y, true); await resim('herkes-bagli', y); denet('yönetmen herkesi görür', /Oda · 3 \/ 3 bağlı.*Selin.*Ayşe.*0 \/ 8.*Can.*0 \/ 8/.test(await yazi(y, '.odaL')), await yazi(y, '.odaL'));
   const p0 = await y.p(), A = kisinin(p0, 'Ayşe'), C = kisinin(p0, 'Can');
 
   const birlikte = await birlikteKaydet([[a, A[0]], [c, C[0]]], 1500, async () => { await kadar('yönetmen kayıtları görür', async () => ((await yazi(y, '.odaL')).match(/Kayıt yapıyor/g) ?? []).length === 2, 5000).then(() => denet('yönetmen iki oyuncunun da kaydettiğini görür', true), e => denet('yönetmen iki oyuncunun da kaydettiğini görür', false, e.message)); await resim('ayni-anda-kayit', y, a, c); });
@@ -154,10 +154,10 @@ async function hizli(s, kapi, kod, film, srt) {
 
   console.log('OS29');
   await liste(a, true); await a.tikla(/^Odadan ayrıl…$/); await pencere(a, 'Odadan ayrılınsın mı?'); await resim('ayril', a); await a.tikla(/^Ayrıl$/); await kapandi(a); await kadar('oda kalktı', async () => await oda(a) === null);
-  await y.kadar('document.querySelector(".odaD").textContent === "Oda: 2 / 2 bağlı"', 15_000); denet('ayrılan oyuncuda proje ve kayıtlar durur', (await a.p()).alimlar.length === 3 && !(await a.js('!!document.querySelector(".odaD")')));
+  await y.kadar('document.querySelector(".odaD").textContent === "Oda 2 / 2"', 15_000); denet('ayrılan oyuncuda proje ve kayıtlar durur', (await a.p()).alimlar.length === 3 && !(await a.js('!!document.querySelector(".odaD")')));
   await menu(a, /^Projeyi kapat$/); await a.kadar('!!document.querySelector(".acilis")'); await a.tikla('.acKatil'); await pencere(a, 'Odaya katıl'); await a.tikla(/^Katıl$/); await pencere(a, 'Hangi karakterleri okuyorsun?', 60_000);
   { const i = await a.js(`[...document.querySelectorAll('.odaP .karakterS li')].findIndex(e => e.querySelector('b').textContent === 'Ayşe')`); if (!await a.js(`document.querySelectorAll('.odaP .karakterS li input')[${i}].checked`)) await a.tikla(`.odaP .karakterS li:nth-child(${i + 1}) label`); }
-  await a.tikla(/^Başla$/); await kapandi(a, '.odaP', 60_000); await kadar('yeniden bağlandı', async () => (await oda(a))?.baglanti === 'bagli'); await y.kadar('document.querySelector(".odaD").textContent === "Oda: 3 / 3 bağlı"', 15_000);
+  await a.tikla(/^Başla$/); await kapandi(a, '.odaP', 60_000); await kadar('yeniden bağlandı', async () => (await oda(a))?.baglanti === 'bagli'); await y.kadar('document.querySelector(".odaD").textContent === "Oda 3 / 3"', 15_000);
   denet('ayrılan aynı davetle döner, kayıtları ikilenmez', (await a.p()).alimlar.length === 3 && fs.readdirSync(path.join(a.k, 'projeler')).length === 1); await bekle(3000 + 30_000 * HIZ); denet('dönünce yönetmende tekrar sayısı değişmez', (await y.p()).alimlar.length === 10, `${(await y.p()).alimlar.length}`);
   await liste(y, true); await y.tikla('[aria-label="Can: seçenekler"]'); await resim('cikar-menu', y); await y.tikla(/^Odadan çıkar…$/); await pencere(y, 'Can odadan çıkarılsın mı?'); await resim('cikar-soru', y); await y.tikla(/^Çıkar$/); await kapandi(y);
   await c.kadar('document.querySelector(".odaD")?.textContent === "Odadan çıkarıldın"', 15_000); denet('çıkarılan oyuncu bunu görür', true);

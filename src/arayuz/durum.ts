@@ -65,7 +65,7 @@ interface ArayuzDurumu {
 
 const VARSAYILAN_PANEL: Record<PanelAdi, PanelHali> = { replikler: 'acik', giris: 'acik', alimlar: 'acik', ozellikler: 'acik' };
 const ANAHTAR = 'resona.gorunum', IZ_BOY_VARSAYILAN = 88;
-type Tercih = 'altyazi' | 'geriSayim' | 'bip' | 'suruklerkenSes' | 'paneller' | 'izBoy' | 'boylar' | 'izBoylari';
+type Tercih = 'altyazi' | 'geriSayim' | 'bip' | 'suruklerkenSes' | 'paneller' | 'izBoy' | 'boylar' | 'izBoylari' | 'odaAcik';
 const sayilar = (v: unknown, anahtar: (a: string) => boolean): Record<string, number> => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([a, x]) => anahtar(a) && typeof x === 'number' && x > 0 && x < 10000).slice(-500)) as Record<string, number>;
 function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
   try {
@@ -75,7 +75,7 @@ function tercihOku(): Partial<Pick<ArayuzDurumu, Tercih>> {
       const h = (v.paneller as Record<string, unknown>)[a];
       if (h === 'acik' || h === 'ince' || h === 'gizli') pn[a] = h;
     }
-    return { paneller: pn, boylar: sayilar(v.boylar, a => BOY_ADLARI.includes(a as BoyAdi)), izBoylari: sayilar(v.izBoylari, a => a.length === 36), ...Object.fromEntries((['altyazi', 'bip', 'suruklerkenSes'] as const).filter(a => typeof v[a] === 'boolean').map(a => [a, v[a] as boolean])), ...([0, 3, 5].includes(v.geriSayim as number) ? { geriSayim: v.geriSayim as number } : {}), ...(typeof v.izBoy === 'number' ? { izBoy: kis(v.izBoy, IZ_BOY[0], IZ_BOY[1]) } : {}) };
+    return { paneller: pn, boylar: sayilar(v.boylar, a => BOY_ADLARI.includes(a as BoyAdi)), izBoylari: sayilar(v.izBoylari, a => a.length === 36), ...Object.fromEntries((['altyazi', 'bip', 'suruklerkenSes', 'odaAcik'] as const).filter(a => typeof v[a] === 'boolean').map(a => [a, v[a] as boolean])), ...([0, 3, 5].includes(v.geriSayim as number) ? { geriSayim: v.geriSayim as number } : {}), ...(typeof v.izBoy === 'number' ? { izBoy: kis(v.izBoy, IZ_BOY[0], IZ_BOY[1]) } : {}) };
   } catch { return {}; }
 }
 
@@ -91,8 +91,8 @@ const { getState: al, setState: koy } = useArayuz;
 
 export function tercihKoy(t: Partial<Pick<ArayuzDurumu, Tercih>>): void {
   koy(t);
-  const { altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari } = al();
-  try { localStorage.setItem(ANAHTAR, JSON.stringify({ altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari })); } catch { }
+  const { altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari, odaAcik } = al();
+  try { localStorage.setItem(ANAHTAR, JSON.stringify({ altyazi, geriSayim, bip, suruklerkenSes, paneller, izBoy, boylar, izBoylari, odaAcik })); } catch { }
 }
 const SUZGEC = 'resona.suzgec', EN_COK_SUZGEC = 200;
 function suzgecOku(): Record<Kimlik, Kimlik> {
@@ -206,7 +206,7 @@ function paketGeldi(o: PaketOnizleme): void {
   if (s.paketAliniyor || kayitta(s)) { paketiBirak(o.kimlik); return s.paketAliniyor ? uyar('bilgi', 'Bir paket ekleniyor. Bitince ötekini yeniden aç.') : uyar('uyari', 'Kayıt sürüyor. Önce kaydı durdur, sonra paketi yeniden aç.', undefined, 'dosya'); }
   if (s.paket && s.paket.kimlik !== o.kimlik) paketiBirak(s.paket.kimlik);
   surukIptal(); dur();
-  koy({ ...PAKET_YOK, paket: o, noktaAcik: false, hakkindaAcik: false, odaAcik: false, odaPencere: null, ...(s.aktar.calisiyor ? {} : { aktarAcik: false }) });
+  koy({ ...PAKET_YOK, paket: o, noktaAcik: false, hakkindaAcik: false, odaPencere: null, ...(s.aktar.calisiyor ? {} : { aktarAcik: false }) });
 }
 export function paketKapat(): void {
   const { paket, paketAliniyor } = al();
@@ -227,17 +227,22 @@ export async function paketiAl(): Promise<void> {
   uyar(y.deger.notlar.length ? 'uyari' : 'bilgi', [y.deger.ileti, ...y.deger.notlar].join(' '));
   void siradakiPaket();
 }
-export const odaPenceresiAc = (odaPencere: OdaPenceresi): void => { if (kayitta()) return; void taslagiYaz(); koy({ odaPencere, odaAcik: false }); };
+export const odaPenceresiAc = (odaPencere: OdaPenceresi): void => { if (kayitta()) return; void taslagiYaz(); koy({ odaPencere }); };
 export const odaPenceresiKapat = (): void => koy({ odaPencere: null });
 const YAZILAMADI: Sonuc<never> = { tamam: false, kod: 'yazi', ileti: 'Yazdığın metin kaydedilemedi. Vazgeç, metni kaydet, sonra yeniden dene.' };
 export const odaIsi = <T>(is: () => Promise<Sonuc<T>>): Promise<Sonuc<T>> => is().catch((h: unknown) => { console.error(h); return { tamam: false as const, kod: 'ic', ileti: 'Program bu işi yapamadı. Kayıtların duruyor. Bir daha dene; olmazsa programı kapatıp aç.' }; });
-export const odayiAc = async (ayar: OdaAcAyari): Promise<Sonuc> => (await yaziyiBekle()) ? odaIsi(() => kopru().odaAc(ayar)) : YAZILAMADI;
+export async function odayiAc(ayar: OdaAcAyari): Promise<Sonuc> {
+  if (!(await yaziyiBekle())) return YAZILAMADI;
+  const y = await odaIsi(() => kopru().odaAc(ayar));
+  if (y.tamam) tercihKoy({ odaAcik: true });
+  return y;
+}
 export async function odayaBasla(karakterler: Kimlik[]): Promise<Sonuc> {
   if (!(await yaziyiBekle())) return YAZILAMADI;
   surukIptal(); dur();
   if (!proje()) koy({ uyarilar: [] });
   const y = await mesgulken('Proje açılıyor', () => odaIsi(() => kopru().odaBasla(karakterler)));
-  if (y.tamam) okunanlariGoster(karakterler);
+  if (y.tamam) { tercihKoy({ odaAcik: false }); okunanlariGoster(karakterler); }
   return y;
 }
 function okunanlariGoster(karakterler: readonly Kimlik[]): void {
@@ -645,7 +650,7 @@ export function olayIsle(o: KopruOlay): void {
       return;
     }
     case 'paket': return paketGeldi(o.onizleme);
-    case 'oda': return koy(s => o.oda ? { oda: odaTazele(s.oda, o.oda) } : { oda: null, odaAcik: false, ...(s.odaPencere && s.odaPencere.tur !== 'ac' && s.odaPencere.tur !== 'katil' ? { odaPencere: null } : {}) });
+    case 'oda': return koy(s => o.oda ? { oda: odaTazele(s.oda, o.oda) } : { oda: null, ...(s.odaPencere && s.odaPencere.tur !== 'ac' && s.odaPencere.tur !== 'katil' ? { odaPencere: null } : {}) });
     case 'projeIstendi': return void istenenProjeyiAc();
     case 'kapaniyor': return void yaziyiBitir().then(() => kopru().kapanisHazir()).catch(h => console.error(h));
     case 'uyari':
@@ -669,7 +674,7 @@ const metinliVar = (l: readonly Replik[]): boolean => l.some(r => !metinsizMi(r)
 function durumIsle(d: Durum): void {
   const s = al(), yeni = d.proje, ayni = s.durum?.proje?.id === yeni?.id;
   const ek: Partial<ArayuzDurumu> = { durum: d };
-  if (!ayni) Object.assign(ek, { metniDegisen: null, odaAcik: false, odaPencere: s.odaPencere?.tur === 'katil' ? s.odaPencere : null, ...(yeni ? {} : { oda: null }) }); else if (yeni && degisenMetin(s, yeni)) ek.metniDegisen = s.replik;
+  if (!ayni) Object.assign(ek, { metniDegisen: null, odaPencere: s.odaPencere?.tur === 'katil' ? s.odaPencere : null, ...(yeni ? {} : { oda: null }) }); else if (yeni && degisenMetin(s, yeni)) ek.metniDegisen = s.replik;
   if (bekleyen === 0 || temizle || !ayni) { ek.onizleme = null; temizle = false; }
   if (!yeni) {
     Object.assign(ek, { replik: null, secili: new Set(), imlec: 0, caliyor: false, dinlenen: null, prova: null, hiz: 1, dongu: { acik: false, cizilen: null }, aktarAcik: false, noktaAcik: false, ekran: 'kayit', karakter: null, kayit: KAYIT_YOK, ...IZSIZ, uyarilar: [] });

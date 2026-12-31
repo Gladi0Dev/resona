@@ -21,6 +21,7 @@ describe('oda yazıları', () => {
   });
   it('seslendirilen söz yalnız bağlantıyla değişir', () => { const bagli = [{}, { degisiklik: 3 }, { giden: { sayi: 2, oran: 0.5 } }, { video: { yon: 'gelen' as const, oran: 0.3 } }, { sorun: 'kota' as const }].map(e => baglantiSozu(oda(e))); expect(new Set(bagli).size).toBe(1); expect(baglantiSozu(oda({ baglanti: 'koptu', giden: { sayi: 4, oran: null } }))).toBe('Bağlantı yok'); });
   it('başlık', () => { expect(odaBasligi(oda())).toBe('Oda · 2 / 3 bağlı'); expect(odaBasligi(oda({ baglanti: 'koptu' }))).toBe('Oda · Bağlantı yok'); });
+  it('düğmenin kısa yazısı', () => { const kisa = (e: Partial<OdaDurumu>): string | undefined => odaDugmesi(oda(e)).kisa; expect([kisa({}), kisa({ degisiklik: 14 }), kisa({ kendiliginden: false, giden: { sayi: 3, oran: null } }), kisa({ video: { yon: 'gelen', oran: 0.38 } }), kisa({ baglanti: 'koptu' })]).toEqual(['Oda 2 / 3', '14 gönderilmedi', '3 gönderilmedi', 'Video %38', undefined]); });
   it('görülme saatinin eki okunuşa uyar', () => {
     const an = new Date(2026, 11, 31, 23, 59), g = (s: number, d: number, gun = 31): string | null => gorulmeYaz(new Date(2026, 11, gun, s, d).toISOString(), an);
     expect([g(18, 40), g(18, 41), g(9, 30), g(12, 5), g(12, 50), g(20, 0), g(13, 0), g(18, 26), g(18, 40, 30)]).toEqual(['Bugün 18.40’ta bağlıydı', 'Bugün 18.41’de bağlıydı', 'Bugün 09.30’da bağlıydı', 'Bugün 12.05’te bağlıydı', 'Bugün 12.50’de bağlıydı', 'Bugün 20.00’de bağlıydı', 'Bugün 13.00’te bağlıydı', 'Bugün 18.26’da bağlıydı', '30.12 18.40’ta bağlıydı']); expect(gorulmeYaz('bozuk')).toBeNull();
@@ -80,8 +81,19 @@ describe('oda olayları', () => {
     metin(1, 'başkası'); expect(al().metniDegisen).toBeNull(); metin(0, 'yeni'); expect(al().metniDegisen).toBe(p.replikler[0]!.id); expect(al().uyarilar).toEqual([]);
     D.replikSec(p.replikler[1]!); expect(al().metniDegisen).toBeNull(); D.olayIsle({ t: 'oda', oda: oda({ yonetmen: true }) }); metin(1, 'yine'); expect(al().metniDegisen).toBeNull();
   });
+  it('oda açılınca ya da katılınca liste bir kez açılır, sonra kullanıcınındır', async () => {
+    for (const [ac, acik] of [[() => D.odayaBasla([]), false], [() => D.odayiAc({ ad: 'S', video: false, sunucuKodu: null }), true]] as const) { D.tercihKoy({ odaAcik: !acik }); await ac(); expect(al().odaAcik).toBe(acik); }
+    D.tercihKoy({ odaAcik: false }); D.olayIsle({ t: 'oda', oda: oda() }); D.olayIsle({ t: 'oda', oda: oda({ baglanti: 'koptu' }) }); expect(al().odaAcik).toBe(false);
+    D.tercihKoy({ odaAcik: true }); D.odaPenceresiAc({ tur: 'ayril' }); D.olayIsle({ t: 'oda', oda: null }); bildir(null); expect(al().odaAcik).toBe(true);
+  });
+  it('listenin hâli hatırlanır, eski panel ayarı zarar vermez', async () => {
+    const depo: Record<string, string> = { 'resona.gorunum': JSON.stringify({ paneller: { giris: 'ince', oda: 'acik' }, boylar: { sag: 300, oda: 260 } }) }; vi.stubGlobal('localStorage', { getItem: (a: string) => depo[a] ?? null, setItem: (a: string, v: string) => { depo[a] = v; } });
+    const yukle = async () => { vi.resetModules(); return import('../../src/arayuz/durum.ts'); }, Y = await yukle(), s = Y.useArayuz.getState();
+    expect(s.odaAcik).toBe(false); expect(s.paneller).toEqual({ replikler: 'acik', giris: 'ince', alimlar: 'acik', ozellikler: 'acik' }); expect(s.boylar).toEqual({ sag: 300 });
+    Y.tercihKoy({ odaAcik: true }); expect(depo['resona.gorunum']).not.toMatch(/"oda"/); expect((await yukle()).useArayuz.getState().odaAcik).toBe(true); vi.resetModules();
+  });
   it('oda bitince liste ve odaya bağlı soru kapanır, katılma penceresi kalır', () => {
-    D.olayIsle({ t: 'oda', oda: oda() }); D.odaPenceresiAc({ tur: 'ayril' }); D.olayIsle({ t: 'oda', oda: null }); expect(al()).toMatchObject({ oda: null, odaAcik: false, odaPencere: null });
+    D.olayIsle({ t: 'oda', oda: oda() }); D.odaPenceresiAc({ tur: 'ayril' }); D.olayIsle({ t: 'oda', oda: null }); expect(al()).toMatchObject({ oda: null, odaPencere: null });
     D.odaPenceresiAc({ tur: 'katil' }); D.olayIsle({ t: 'oda', oda: null }); expect(al().odaPencere).toEqual({ tur: 'katil' }); bildir(null); expect(al()).toMatchObject({ oda: null, odaPencere: { tur: 'katil' } });
   });
   it('bağlantı değişmesi uyarı üretmez', () => { for (const baglanti of ['baglaniyor', 'bagli', 'koptu', 'bagli', 'bitti'] as const) D.olayIsle({ t: 'oda', oda: oda({ baglanti }) }); expect(al().uyarilar).toEqual([]); });
@@ -93,5 +105,5 @@ describe('oda olayları', () => {
     await D.odaKarakterleri([ayse, can]); expect(al()).toMatchObject({ karakter: null, replik: p.replikler[1]!.id });
     D.karakterSec(ayse); await D.odayaBasla([can]); expect(al().karakter).toBe(can); await D.odayaBasla(['yok']); expect(al().karakter).toBe(can);
   });
-  it('OS26: odasız projede oda çağrısı yapılmaz', () => { geldi(0); metin(0, 'x'); expect(al()).toMatchObject({ oda: null, odaAcik: false, odaPencere: null, metniDegisen: null }); expect(cagrilar.filter(a => a.startsWith('oda'))).toEqual([]); });
+  it('OS26: odasız projede oda çağrısı yapılmaz', () => { geldi(0); metin(0, 'x'); expect(al()).toMatchObject({ oda: null, odaPencere: null, metniDegisen: null }); expect(cagrilar.filter(a => a.startsWith('oda'))).toEqual([]); });
 });

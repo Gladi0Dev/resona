@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { paketBagi } from '../../cekirdek/paket.ts';
 import { ODA_SINIR, type DavetBilgisi, type OdaDurumu, type OdaKatilimi, type OdaKisisi, type OdaKurulumu } from '../../ortak/oda.ts';
 import type { Kimlik, Proje } from '../../ortak/proje.ts';
 import type { Sonuc } from '../../ortak/sozlesme.ts';
-import { aktarAc, cagir, kayitta, odaIsi, odaKarakterleri, odaPenceresiAc, odaPenceresiKapat, odayaBasla, odayiAc, projesi, useArayuz, type OdaPenceresi } from '../durum.ts';
+import { aktarAc, cagir, kayitta, odaIsi, odaKarakterleri, odaPenceresiAc, odaPenceresiKapat, odayaBasla, odayiAc, projesi, tercihKoy, useArayuz, type OdaPenceresi } from '../durum.ts';
 import { kopru } from '../kopru.ts';
 import { baglantiSozu, davetKirp, gelmeyen, gitmeyen, kisiHali, odaBasligi, odaDugmesi, odaNotlari, type OdaIsi } from '../mantik/oda.ts';
 import { okunacaklar } from '../mantik/paket.ts';
@@ -12,7 +12,7 @@ import { silTusu } from './Isaretler.tsx';
 import { Anahtar, Menu, Simge } from './ortak.tsx';
 import '../stil/oda.css';
 
-const { setState: koy } = useArayuz;
+export const odayiGoster = (): void => { tercihKoy({ odaAcik: true }); requestAnimationFrame(() => document.querySelector<HTMLElement>('.odaL')?.focus()); };
 const odagiDondur = (): void => { if (!document.activeElement || document.activeElement === document.body) (document.querySelector<HTMLElement>('.odaD') ?? document.querySelector<HTMLElement>('.baslik .mn') ?? document.querySelector<HTMLElement>('.acKatil'))?.focus(); };
 
 const KOPYA_MS = 2500;
@@ -26,15 +26,14 @@ function DavetDugmesi({ asil, bitti }: { asil?: boolean; bitti?: (y: Sonuc) => v
     halKoy(y.tamam ? 'oldu' : '');
     if (bitti) bitti(y); else await cagir(Promise.resolve(y));
   };
-  return <button className={asil ? 'dg asil davetD' : 'dg davetD'} data-odak={asil} aria-live="polite" onClick={() => void kopyala()}><Simge ad={hal === 'oldu' ? 'tik' : 'kopyala'} />{hal === 'oldu' ? 'Kopyalandı' : 'Daveti kopyala'}</button>;
+  return <button className={asil ? 'dg asil davetD' : 'dg kck davetD'} data-odak={asil} aria-live="polite" onClick={() => void kopyala()}><Simge ad={hal === 'oldu' ? 'tik' : 'kopyala'} />{hal === 'oldu' ? 'Kopyalandı' : 'Daveti kopyala'}</button>;
 }
 
 function Kisi({ k, bagliyim, cikarilir }: { k: OdaKisisi; bagliyim: boolean; cikarilir: boolean }) {
   const bagli = bagliyim && k.bagli;
   return <li>
     <span className={!bagli ? 'nokta' : k.kayitta ? 'nokta kayitta' : 'nokta iyi'} />
-    <span className="kisiY"><b className="kirp" title={k.ad}>{k.ad}</b><small className="kirp">{kisiHali(k, bagliyim)}</small></span>
-    {!k.yonetmen && k.toplam > 0 && <span className="kisiN">{k.tamam} / {k.toplam}</span>}
+    <span className="kisiY"><span className="kisiU"><b className="kirp" title={k.ad}>{k.ad}</b>{!k.yonetmen && k.toplam > 0 && <span className="kisiN">{k.tamam} / {k.toplam}</span>}</span><small className="kirp">{kisiHali(k, bagliyim)}</small></span>
     {cikarilir && <Menu ad={`${k.ad}: seçenekler`} simge="uc" sag ogeler={[{ ad: 'Odadan çıkar…', simge: 'cikis', yap: () => odaPenceresiAc({ tur: 'cikar', uye: k.uye, ad: k.ad }) }]} />}
   </li>;
 }
@@ -43,41 +42,32 @@ const IS_ADI: Record<OdaIsi, string> = { dene: 'Şimdi dene', gonder: 'Kayıtlar
 function OdaListesi({ o, p }: { o: OdaDurumu; p: Proje }) {
   const suruyor = useArayuz(s => kayitta(s)), bitti = o.baglanti === 'bitti', bagliyim = o.baglanti === 'bagli', kalan = gitmeyen(o);
   const simdi = (): void => void cagir(kopru().odaSimdi());
-  const yap: Record<OdaIsi, () => void> = { dene: simdi, gonder: () => { koy({ odaAcik: false }); aktarAc('donus'); }, kaldir: () => void cagir(kopru().odaAyril()).then(() => requestAnimationFrame(odagiDondur)) };
-  return <>
-    <header><b>{odaBasligi(o)}</b></header>
+  const yap: Record<OdaIsi, () => void> = { dene: simdi, gonder: () => aktarAc('donus'), kaldir: () => void cagir(kopru().odaAyril()).then(() => requestAnimationFrame(odagiDondur)) };
+  return <><div className="liste">
     {odaNotlari(o).map(n => <div className={n.uyari ? 'odaN uyari' : 'odaN'} key={n.yazi}><Simge ad={n.uyari ? 'uyar' : 'bilgi'} /><div><p>{n.yazi}</p>
       {n.isler.length > 0 && <div className="dugmeler">{n.isler.filter(i => i !== 'gonder' || paketBagi(p)).map(i => <button key={i} className="dg kck" disabled={suruyor && i === 'gonder'} onClick={yap[i]}>{IS_ADI[i]}</button>)}</div>}</div></div>)}
     {!bitti && <>
       {o.yonetmen && (o.degisiklik > 0 || o.videoDegisti) && <div className="odaI">
         {o.degisiklik > 0 && <button className="dg vurgulu" onClick={simdi}>Oyunculara gönder ({o.degisiklik} replik)</button>}
         {o.videoDegisti && <button className="dg" onClick={() => void cagir(kopru().odaVideoGonder())}>Yeni videoyu gönder</button>}</div>}
-      <ul aria-label="Odadakiler">{o.kisiler.map(k => <Kisi key={k.uye} k={k} bagliyim={bagliyim} cikarilir={o.yonetmen && !k.yonetmen && !k.ben && !suruyor} />)}</ul>
-      {o.yonetmen ? <footer><DavetDugmesi /><button className="dg duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'kapat' })}>Odayı kapat…</button></footer>
-        : <>{!o.kendiliginden && <div className="odaI"><button className="dg" disabled={!kalan} onClick={simdi}>Kayıtlarımı gönder{kalan > 0 && ` (${kalan})`}</button></div>}
-          <div className="odaA"><Anahtar ad="Kayıtlarım kendiliğinden gitsin" acik={o.kendiliginden} koy={v => void cagir(kopru().odaKendiliginden(v))} /></div>
-          <footer><button className="dg" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'karakterler' })}>Karakterlerim…</button><button className="dg duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'ayril' })}>Odadan ayrıl…</button></footer></>}
-    </>}
+      {!o.yonetmen && <>{!o.kendiliginden && <div className="odaI"><button className="dg" disabled={!kalan} onClick={simdi}>Kayıtlarımı gönder{kalan > 0 && ` (${kalan})`}</button></div>}
+        <div className="odaA"><Anahtar ad="Kayıtlarım kendiliğinden gitsin" acik={o.kendiliginden} koy={v => void cagir(kopru().odaKendiliginden(v))} /></div></>}
+      <ul className={o.yonetmen ? 'cikarir' : undefined} aria-label="Odadakiler">{[...o.kisiler.filter(k => !k.ben), ...o.kisiler.filter(k => k.ben)].map(k => <Kisi key={k.uye} k={k} bagliyim={bagliyim} cikarilir={o.yonetmen && !k.yonetmen && !k.ben && !suruyor} />)}</ul>
+    </>}</div>
+    {!bitti && <footer>{o.yonetmen ? <><DavetDugmesi /><button className="dg kck duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'kapat' })}>Odayı kapat…</button></>
+      : <><button className="dg kck" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'karakterler' })}>Karakterlerim…</button><button className="dg kck duz" disabled={suruyor} onClick={() => odaPenceresiAc({ tur: 'ayril' })}>Odadan ayrıl…</button></>}</footer>}
   </>;
 }
 
 export function OdaDugmesi() {
-  const o = useArayuz(s => s.oda), p = useArayuz(projesi), acik = useArayuz(s => s.odaAcik), suruyor = useArayuz(s => kayitta(s)), kok = useRef<HTMLDivElement>(null), liste = useRef<HTMLElement>(null);
-  useEffect(() => { if (suruyor) koy({ odaAcik: false }); }, [suruyor]);
-  useEffect(() => {
-    if (!acik) return;
-    liste.current?.focus();
-    const disari = (e: PointerEvent): void => { if (!kok.current?.contains(e.target as Node)) koy({ odaAcik: false }); };
-    const esc = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || kok.current?.querySelector('.menu')) return; e.preventDefault(); e.stopPropagation(); koy({ odaAcik: false }); kok.current?.querySelector<HTMLElement>('.odaD')?.focus(); };
-    addEventListener('pointerdown', disari, true); addEventListener('keydown', esc, true);
-    return () => { removeEventListener('pointerdown', disari, true); removeEventListener('keydown', esc, true); };
-  }, [acik]);
+  const o = useArayuz(s => s.oda), p = useArayuz(projesi), acik = useArayuz(s => s.odaAcik), sayiyor = useArayuz(s => s.kayit.durum === 'geriSayim'), dugme = useRef<HTMLButtonElement>(null);
   if (!o || !p) return null;
-  const { yazi, renk } = odaDugmesi(o);
-  return <div className="odaK" ref={kok}>
-    <button className="odaD" aria-haspopup="dialog" aria-expanded={acik} title={yazi} onClick={() => koy({ odaAcik: !acik })}><span className={`nokta ${renk}`} /><span className="kirp">{yazi}</span></button>
+  const { yazi, kisa = yazi, renk } = odaDugmesi(o), kapat = (): void => { tercihKoy({ odaAcik: false }); dugme.current?.focus(); };
+  const tus = (e: KeyboardEvent): void => { silTusu(e); if (e.key === 'Escape' && !sayiyor) { e.preventDefault(); e.stopPropagation(); kapat(); } };
+  return <div className="odaK">
+    <button className="odaD" ref={dugme} aria-haspopup="dialog" aria-expanded={acik} title={yazi} onClick={acik ? kapat : odayiGoster}><span className={`nokta ${renk}`} /><span className="kirp">{kisa}</span></button>
     <span className="yalnizSes" role="status">{baglantiSozu(o)}</span>
-    {acik && <section className="isaretL odaL" ref={liste} role="dialog" aria-label="Oda" tabIndex={-1} onKeyDown={e => silTusu(e)}><OdaListesi o={o} p={p} /></section>}
+    {acik && <section className="odaL" role="dialog" aria-label="Oda" tabIndex={-1} onKeyDown={tus}><header><b className="kirp">{odaBasligi(o)}</b><button className="dg kare duz" aria-label="Oda listesini kapat" title="Kapat" onClick={kapat}><Simge ad="kapat" /></button></header><OdaListesi o={o} p={p} /></section>}
   </div>;
 }
 
