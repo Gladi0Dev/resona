@@ -75,8 +75,15 @@ test('yeni ize çıkan kayıt karakterinin adını alır; ad doluysa numaralanı
   const [a, b, c] = p.klipler.map(k => k.id) as [string, string, string], cik = (q: Proje, ...ids: string[]): Proje => uygula(q, I.klipTasiYeniIze(q, ids, 0));
   expect(p.izler.map(z => z.ad)).toEqual(['Özgün ses', 'Ayşe', 'Ali']);
   const s = cik(p, a); expect(s.izler.at(-1)!.ad).toBe('Ayşe 2'); expect(cik(s, c).izler.at(-1)!.ad).toBe('Ayşe 3'); expect(cik(s, b).izler.at(-1)!.ad).toBe('Ali 2');
-  const adsiz = { ...p, izler: p.izler.map(z => ({ ...z, ad: z.ad === 'Ali' ? 'Kötü adam' : z.ad })) }; expect(cik(adsiz, b).izler.at(-1)!.ad).toBe('Ali');
+  const adsiz = { ...p, izler: p.izler.map(z => ({ ...z, ad: z.ad === 'Ali' ? 'Kötü adam' : z.ad })) }; expect(cik(adsiz, b).izler.at(-1)).toMatchObject({ ad: 'Ali', karakter: null });
   const ayni = uygula(p, I.klipTasi(p, [b], 0, p.izler[1]!.id)); expect(cik(ayni, a, b).izler.at(-1)!.ad).toBe('İz 4');
+});
+test('g4: kişinin izi yokken yeni ize çıkan kayıt kişiye bağlanır, sonraki kaydı aynı ize gider', () => {
+  let p = srt(bosProje('x', 48000), satir(1, 1, 2, 'bir'), satir(2, 5, 6, 'iki')); const [r1, r2] = p.replikler.map(r => r.id) as [string, string], k = p.karakterler.find(x => x.ad === 'Ayşe')!;
+  p = uygula(p, I.izEkle(p, 'Muzik')); const muzik = p.izler.at(-1)!.id, m = sesMedyasi(SN), b = I.belgeKur(m);
+  p = uygula(p, I.alimYerlestir(p, { medya: m, belge: b, alim: I.alimKur(m, b), replik: r1, konum: SN, iz: muzik })); p = uygula(p, I.klipTasiYeniIze(p, [p.klipler[0]!.id], 0));
+  expect(p.izler.at(-1)).toMatchObject({ ad: 'Ayşe', karakter: k.id, renk: k.renk });
+  const n = p.izler.length; p = kaydet(p, r2, 5, 1); expect(p.izler).toHaveLength(n); expect(new Set(p.klipler.map(x => x.iz))).toEqual(new Set([p.izler.at(-1)!.id]));
 });
 test('B01, B34: öteki tekrara geçip dönünce kırpma, bölme, yer ve düzey aynen gelir; yeniden kaydetmek de saklar', () => {
   let p = srt(bosProje('x', 48000), satir(1, 2, 4, 'bir')); const r = p.replikler[0]!.id;

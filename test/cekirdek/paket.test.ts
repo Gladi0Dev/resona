@@ -319,3 +319,132 @@ test('10.000 replik ve 2.000 tekrar hızlı birleşir', () => {
   expect(s.kullanilan).toBe(2000);
   console.log(`2000 tekrar: ${Math.round(performance.now() - t)} ms`);
 }, 120_000);
+const bulR = (p: Proje, id: Kimlik): Replik => p.replikler.find(r => r.id === id)!;
+const uzak = (p: Proje, id: Kimlik): number[] => I.replikKlipleri(p, id).map(k => k.bas - bulR(p, id).giris).sort((a, b) => a - b);
+const klipOf = (p: Proje, id: Kimlik): Kimlik => I.replikKlipleri(p, id)[0]!.id;
+const guncelle = (y: Proje, o: Proje): Proje => { const g = gidis(y, 'Ayşe'), z = ac(g, o), s = gidisIslemi(z, g); expect(s.islem).toBeNull(); expect([s.yeni, s.degisen, s.yeniden, s.kalkan]).toEqual([0, 0, 0, 0]); return z; };
+function birlesik(...kaylar: number[]): { y: Proje; o: Proje; q: Replik } {
+  let y = yonetmen(6), o = ac(gidis(y, 'Ayşe'));
+  const q = metinliler(y, 'Ayşe')[0]!;
+  for (const k of kaylar) o = kaydet(o, q.id, k);
+  y = birlestir(y, donus(o, 'Ayşe', true)).p;
+  return { y, o, q };
+}
+test('b1: düzeltilen istek notu oyuncuya gider, metin de değişse not ezilmez, bitmiş iş yeniden açılmaz', () => {
+  let { y, o, q } = birlesik(100);
+  y = yap(y, I.yenidenIste(y, q.id, 'daha kızgın')); o = guncelle(y, o);
+  y = yap(y, I.yenidenIste(y, q.id, 'çok daha sakin'));
+  expect(gidisIslemi(o, gidis(y, 'Ayşe'))).toMatchObject({ degisen: 0, yeniden: 1 });
+  o = guncelle(y, o); expect(bulR(o, q.id)).toMatchObject({ durum: 'yeniden', yenidenNedeni: 'çok daha sakin' });
+  const biten = kaydet(o, q.id, 700), y2 = yap(y, I.yenidenIste(y, q.id, 'başka not'));
+  expect(gidisIslemi(biten, gidis(y2, 'Ayşe')).yeniden).toBe(0); expect(bulR(guncelle(y2, biten), q.id).durum).toBe('kaydedildi');
+  y = yap(y, I.replikDegistir(y, q.id, { metin: 'yepyeni söz' })); o = guncelle(y, o);
+  expect(bulR(o, q.id)).toMatchObject({ metin: 'yepyeni söz', durum: 'yeniden', yenidenNedeni: 'çok daha sakin' });
+  y = yap(y, I.yenidenVazgec(y, q.id)); o = guncelle(y, o);
+  expect(bulR(o, q.id)).toMatchObject({ durum: 'yeniden', yenidenNedeni: METIN_DEGISTI });
+  o = guncelle(y, kaydet(o, q.id, 800)); expect(bulR(o, q.id).durum).toBe('kaydedildi');
+});
+test('b1: vazgeçilen istek geri alınıp yeniden gönderilince oyuncuya yine gelir', () => {
+  let { y, o, q } = birlesik(100);
+  y = yap(y, I.yenidenIste(y, q.id, METIN_DEGISTI)); const acik = y; o = guncelle(y, o);
+  y = yap(y, I.yenidenVazgec(y, q.id)); o = guncelle(y, o); expect(bulR(o, q.id).durum).toBe('kaydedildi');
+  o = guncelle(acik, o); expect(bulR(o, q.id).durum).toBe('yeniden');
+});
+test('b2: isteği görmeden ya da karşılamadan gönderilen paket isteği kapatmaz, eldeki kaydı yerinden etmez', () => {
+  const kos = (hazirla: (o: Proje, y: Proje, q: Replik) => { m: DonusManifesti; y: Proje }): void => {
+    const y0 = yonetmen(6), q = metinliler(y0, 'Ayşe')[0]!, { m, y } = hazirla(ac(gidis(y0, 'Ayşe')), y0, q), once = yerler(y, q.id);
+    expect(donusSayilari(y, m)).toMatchObject({ kullanilacak: 0, tekrara: 1 });
+    const s = birlestir(y, m); expect(s.s).toMatchObject({ kullanilan: 0, tekrar: 1, yerlesen: 0 });
+    expect(bulR(s.p, q.id)).toMatchObject({ durum: 'yeniden', yenidenNedeni: 'daha kızgın' }); expect(yerler(s.p, q.id)).toEqual(once); expect(birlestir(s.p, m).s.islem).toBeNull();
+  };
+  const iste = (y: Proje, id: Kimlik): Proje => yap(y, I.yenidenIste(y, id, 'daha kızgın'));
+  kos((o, y, q) => { o = kaydet(o, q.id, 100); const m = donus(o, 'Ayşe'); o = kaydet(o, q.id, 900); return { m, y: iste(birlestir(y, donus(o, 'Ayşe')).p, q.id) }; });
+  kos((o, y, q) => { o = kaydet(o, q.id, 100); y = iste(birlestir(y, donus(o, 'Ayşe')).p, q.id); return { m: donus(kaydet(o, q.id, 700), 'Ayşe'), y }; });
+  kos((o, y, q) => { o = kaydet(o, q.id, 100); y = iste(birlestir(y, donus(o, 'Ayşe')).p, q.id); return { m: donus(guncelle(y, kaydet(o, q.id, 700)), 'Ayşe'), y }; });
+});
+test('b3: replik oynadıktan sonra dönen kayıt, oyuncunun klibi hangi yere göre duruyorsa oradan ölçülür', () => {
+  const kos = (hazirla: (o: Proje, id: Kimlik) => Proje, sonra: (o: Proje, id: Kimlik) => Proje = o => o): number[] => {
+    let { y, o, q } = birlesik(0);
+    o = hazirla(o, q.id); y = yap(y, I.replikDegistir(y, q.id, { giris: q.giris + 24_000, cikis: q.cikis + 24_000 })); y = yap(y, I.klipSil(y, y.klipler.map(k => k.id)));
+    o = sonra(guncelle(y, o), q.id);
+    const m = { ...donus(o, 'Ayşe') }; return uzak(birlestir({ ...y, alimlar: [], belgeler: [], medya: [] }, m).p, q.id);
+  };
+  const tasi = (n: number) => (o: Proje, id: Kimlik): Proje => yap(o, I.klipTasi(o, [klipOf(o, id)], n));
+  expect(kos(o => o)).toEqual([0]);
+  expect(kos(tasi(480))).toEqual([480]);
+  expect(kos((o, id) => { o = yap(o, I.klipBol(o, [klipOf(o, id)], bulR(o, id).giris + 20_000)); return yap(o, I.klipTasi(o, [I.replikKlipleri(o, id)[1]!.id], 480)); })).toEqual([0, 20_480]);
+  expect(kos(o => ({ ...o, klipler: o.klipler.map(k => ({ ...k, kilit: 'tam' as const })) }))).toEqual([0]);
+  expect(kos(o => o, tasi(24_300))).toEqual([300]);
+});
+test('b4: istenince oyuncunun seçtiği eski tekrar yönetmende de yerine konur, ses yinelenmez', () => {
+  let { y, o, q } = birlesik(100, 900);
+  expect(uzak(y, q.id)).toEqual([900]);
+  y = yap(y, I.yenidenIste(y, q.id, 'öteki daha iyiydi')); o = guncelle(y, o); o = yap(o, I.alimSec(o, q.id, o.alimlar[0]!.id));
+  const m = donus(o, 'Ayşe'); expect(donusSayilari(y, m)).toMatchObject({ kayit: 1, ayni: 1, kullanilacak: 0, yenidenKonacak: 1 });
+  const s = birlestir(y, m); expect(s.s).toMatchObject({ yerlesen: 1, kullanilan: 0, ayni: 1 });
+  expect(uzak(s.p, q.id)).toEqual([100]); expect(bulR(s.p, q.id).durum).toBe('kaydedildi');
+  expect([s.p.alimlar.length, s.p.medya.length, s.p.belgeler.length]).toEqual([y.alimlar.length, y.medya.length, y.belgeler.length]);
+  expect(birlestir(s.p, m).s.islem).toBeNull(); expect(donusSayilari(s.p, m).yenidenKonacak).toBeUndefined();
+  expect(I.uygula(s.p, s.s.islem!, 'geri')).toEqual(y); saglam(s.p);
+  const kilitli = yap(y, I.replikDegistir(y, q.id, { kilitli: true })); expect(birlestir(kilitli, m).s.islem).toBeNull();
+  const g = gidis(s.p, 'Ayşe'); expect(g.replikler.find(r => r.id === q.id)!.yeniden).toBeNull();
+});
+test('b5: paketten gelen klip aynı izdeki sonraki repliğin başını örtmez, kısaldığı söylenir', () => {
+  for (const istekli of [false, true]) {
+    const p0 = bosProje('x', 48000), y0 = yap(p0, I.replikEkle(p0, { giris: 48_000, cikis: 105_600, metin: 'bir' })); let y = yap(y0, I.replikKisi(y0, y0.replikler[0]!.id, 'Ayşe')); y = yap(y, I.replikEkle(y, { giris: 144_000, cikis: 201_600, metin: 'iki', karakter: kisi(y, 'Ayşe') }));
+    const [a, b] = y.replikler as [Replik, Replik]; let o = kaydet(kaydet(ac(gidis(y, 'Ayşe')), a.id, 0, 0, 91_200), b.id);
+    y = birlestir(y, donus(o, 'Ayşe')).p; y = yap(y, I.replikDegistir(y, b.id, { giris: 115_200, cikis: 172_800 })); y = yap(y, I.klipTasi(y, [klipOf(y, b.id)], -28_800));
+    if (istekli) { y = yap(y, I.yenidenIste(y, a.id, 'x')); o = guncelle(y, o); }
+    const s = birlestir(y, donus(kaydet(o, a.id, 0, 0, 91_200), 'Ayşe')), k = I.replikKlipleri(s.p, a.id)[0]!;
+    expect(s.s).toMatchObject({ kullanilan: 1, kisalan: 1 }); expect([k.bas, k.bas + k.uzunluk, k.icerikBas]).toEqual([48_000, 115_200, 0]);
+    expect(I.ortulenler(s.p, k)).toEqual([]); expect(I.ortulenler(s.p, I.replikKlipleri(s.p, b.id)[0]!)).toEqual([]); saglam(s.p);
+  }
+});
+test('b6, o3: elle seçilen tekrar iste ve vazgeçten sonra da yeni pakette yerinde kalır', () => {
+  let { y, o, q } = birlesik(100, 900);
+  y = yap(y, I.alimSec(y, q.id, y.alimlar[0]!.id)); y = yap(y, I.yenidenIste(y, q.id, 'x')); y = yap(y, I.yenidenIste(y, q.id, 'y')); y = yap(y, I.yenidenVazgec(y, q.id));
+  const s = birlestir(y, donus(kaydet(o, q.id, 1700), 'Ayşe'));
+  expect(s.s).toMatchObject({ kullanilan: 0, tekrar: 1 }); expect(uzak(s.p, q.id)).toEqual([100]); expect(bulR(s.p, q.id).durum).toBe('secildi');
+});
+test('b7: serbest kayda sonradan yazılan söz oyuncudan yeniden istenmez, söz sonra değişirse istenir', () => {
+  let y = yonetmen(6), o = kaydet(ac(gidis(y, 'Ayşe')), null, 1234);
+  y = birlestir(y, donus(o, 'Ayşe')).p;
+  const s = y.replikler.find(r => !r.metin)!; y = yap(y, I.replikDegistir(y, s.id, { metin: 'of be' }));
+  expect(gidisIslemi(o, gidis(y, 'Ayşe'))).toMatchObject({ degisen: 1, yeniden: 0 });
+  o = guncelle(y, o); expect(bulR(o, s.id)).toMatchObject({ metin: 'of be', durum: 'kaydedildi' });
+  expect(donus(o, 'Ayşe').alimlar[0]).toMatchObject({ metin: 'of be', eskiMetin: false });
+  y = yap(y, I.replikDegistir(y, s.id, { metin: 'of ya' })); o = guncelle(y, o); expect(bulR(o, s.id)).toMatchObject({ durum: 'yeniden', yenidenNedeni: METIN_DEGISTI });
+});
+test('b8, o1: geri alınan birleştirme aynı paketle tek adımda yerine konur, silinen klip yeni pakette geri gelmez', () => {
+  let y = yonetmen(9), o = ac(gidis(y, 'Ayşe'));
+  const l = metinliler(o, 'Ayşe'); for (const q of l) o = kaydet(o, q.id, 300);
+  o = kaydet(o, null, 700_000);
+  const m = donus(o, 'Ayşe'), s = birlestir(y, m), geri = I.uygula(s.p, s.s.islem!, 'geri');
+  expect(donusSayilari(s.p, m).yenidenKonacak).toBeUndefined();
+  expect(geri.klipler).toEqual([]); expect(donusSayilari(geri, m)).toMatchObject({ kayit: 4, ayni: 4, kullanilacak: 0, yenidenKonacak: 4, yeniReplik: 1 });
+  const t = birlestir(geri, m); expect(t.s).toMatchObject({ yerlesen: 4, kullanilan: 0, tekrar: 0, yeniReplik: 1 }); expect(t.s.islem!.kalici).toBeUndefined();
+  expect(yerler(t.p)).toEqual(yerler(s.p)); expect([t.p.alimlar.length, t.p.medya.length]).toEqual([4, 4]); expect(t.p.replikler.map(r => [r.id, r.durum])).toEqual(s.p.replikler.map(r => [r.id, r.durum])); saglam(t.p);
+  expect(birlestir(t.p, m).s.islem).toBeNull(); expect(I.uygula(t.p, t.s.islem!, 'geri')).toEqual(geri);
+  const nokta = yap(s.p, I.farkIslemi(s.p, y, 'nokta')); expect(yerler(birlestir(nokta, m).p)).toEqual(yerler(s.p));
+  y = yap(s.p, I.klipSil(s.p, [klipOf(s.p, l[0]!.id)])); o = kaydet(o, l[1]!.id, 900);
+  const m2 = donus(o, 'Ayşe'); expect(donusSayilari(y, m2)).toMatchObject({ ayni: 3, kullanilacak: 1 }); expect(donusSayilari(y, m2).yenidenKonacak).toBeUndefined();
+  const u = birlestir(y, m2); expect(u.s).toMatchObject({ yerlesen: 0, kullanilan: 1 }); expect(yerler(u.p, l[0]!.id)).toEqual([]); expect(yerler(u.p, l[1]!.id)).toEqual(yerler(o, l[1]!.id));
+});
+test('v1: numarası ve sürümü en büyük olan paket yeni kaydı, elle eklemeyi ve düzeltmeyi engellemez', () => {
+  const y = yonetmen(3), EN = 1e9, dolu = <T extends GidisManifesti | DonusManifesti>(m: T): T => gecir({ ...m, replikler: m.replikler.map(r => ({ ...r, no: EN, surum: EN })) });
+  const dene = (p: Proje): void => { const r = p.replikler[0]!; saglam(yap(p, I.replikEkle(p, { giris: 5, cikis: 900, metin: 'elle' }))); saglam(kaydet(p, null)); saglam(yap(p, I.replikDegistir(p, r.id, { metin: 'düzeltme' }))); saglam(yap(p, I.srtEkle(p, [{ no: 1, basMs: 50_000, sonMs: 51_000, metin: 'altyazı', konusan: null }]))); };
+  const o = ac(dolu(gidis(y, 'Ayşe'))); dene(o);
+  const g = gidis(y, 'Ayşe'); saglam(ac(dolu({ ...g, replikler: g.replikler.map(r => ({ ...r, metin: `${r.metin} x` })) }), o));
+  dene(birlestir(y, dolu(donus(kaydet(ac(gidis(y, 'Ayşe')), null), 'Ayşe'))).p);
+});
+test('v2: 3.000 replik, 9.000 tekrar, 2 klip karesel sürmez; dolu projede önizleme ve üstüne koyma da', () => {
+  const N = 3000, k = { id: yeni(), ad: 'Ayşe', renk: '#4C8DFF', tarif: '', oyuncu: null }, p0 = bosProje('büyük', 48000), y: Proje = { ...p0, karakterler: [...p0.karakterler, k], replikler: Array.from({ length: N }, (_, i) => ({ ...I.bosReplik(i + 1, k.id, i * 100_000, i * 100_000 + 90_000, `s${i}`) })) };
+  const d = donus(kaydet(ac(gidis(y, 'Ayşe')), y.replikler[0]!.id), 'Ayşe'), a = d.alimlar[0]!, parca = [0, 1].map(j => ({ ...a.klipler[0]!, bas: j * 20_000, icerikBas: j * 20_000, uzunluk: 15_000 }));
+  const paket = (ek: string): DonusManifesti => gecir({ ...d, id: yeni(), yazildi: simdi(), replikler: gidis(y, 'Ayşe').replikler, alimlar: Array.from({ length: 3 * N }, (_, i) => ({ ...a, id: yeni(), replik: y.replikler[i % N]!.id, kullanilan: i >= 2 * N, klipler: parca, dosya: { ...a.dosya, yol: `k/${i}.wav`, sha256: ozet(`${ek}${i}`) } })) });
+  const olc = <T>(f: () => T): [T, number] => { const t = performance.now(), s = f(); return [s, performance.now() - t]; }, m = paket('a'), m2 = paket('b'), s1 = sesler(m), s2 = sesler(m2);
+  const [s, t1] = olc(() => donusIslemi(y, m, s1)), z = I.uygula(y, s.islem!, 'ileri'), [n, t2] = olc(() => donusSayilari(z, m)), [u, t3] = olc(() => donusIslemi(z, m2, s2));
+  expect(s).toMatchObject({ kullanilan: N, tekrar: 2 * N }); expect(n.ayni).toBe(3 * N); expect(u).toMatchObject({ kullanilan: N, tekrar: 2 * N });
+  expect(z.klipler.length).toBe(2 * N); expect(z.klipler.slice(0, 2).map(x => [x.bas, x.uzunluk, x.kat])).toEqual([[0, 15_000, 0], [20_000, 15_000, 0]]);
+  console.log(`9000 tekrar: ${Math.round(t1)}, önizleme ${Math.round(t2)}, üstüne ${Math.round(t3)} ms`);
+  expect(t1).toBeLessThan(5000); expect(t2).toBeLessThan(1500); expect(t3).toBeLessThan(12_000);
+}, 120_000);
