@@ -27,6 +27,7 @@ const YOKLA_MS = 200, YASAK_MS = 1500, BIRAK_MS = 3000, GIDIS_MS = 120_000, HATA
 const titre = (ms: number): number => ms * (0.8 + Math.random() * 0.4);
 const yerHatasi = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOSPC' || (e instanceof KullaniciHatasi && e.kod === 'yerYok');
 const kodu = (e: unknown): string => e instanceof KullaniciHatasi ? e.kod : (e as NodeJS.ErrnoException)?.code ?? (e as Error)?.name ?? 'bilinmiyor';
+export async function odaPaketiAc(yol: string): Promise<AcikPaket> { const pk = await paketAc(yol), { manifest: m } = pk; return { ...pk, manifest: { ...m, ham: m.ham ?? m.yazildi } }; }
 const uuidYap = (d: DosyaKimligi): Kimlik => `${d.slice(0, 8)}-${d.slice(8, 12)}-${d.slice(12, 16)}-${d.slice(16, 20)}-${d.slice(20)}`;
 const kaldir = (y: string): Promise<void> => fs.promises.rm(y, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }).catch(() => {});
 
@@ -294,7 +295,8 @@ export class Canli {
     this.yukleyici.uyan(); this.yayla();
   }
   private async donusPaketi(alim: Kimlik, hedef: string): Promise<boolean> {
-    const y = donusYazisi(this.o!, { kisi: this.k.ad, hepsi: false, yalniz: new Set([alim]) });
+    const y = donusYazisi(this.o!, { kisi: this.k.ad, hepsi: false, yalniz: new Set([alim]) }), yazildi = sonrakiZaman(this.defter.ek.yazildi, Date.now());
+    y.manifest.yazildi = yazildi; await this.defter.yaz({ ek: { yazildi } });
     if ((await paketYaz(hedef, y, this.iptal.signal, () => {})).degisen === 0) return true;
     await dosyaSil(hedef);
     return false;
@@ -462,7 +464,7 @@ export class Canli {
   private ilkNokta(o: Oturum): void { if (!this.noktaKondu) { this.noktaKondu = true; o.otoNokta(ILK_NOKTA); } }
   private async uygula(o: Oturum, g: Gelen, s: NonNullable<Parameters<typeof paketiIsle>[2]>): Promise<number> {
     if (g.tur === 'video') return this.videoUygula(o, g, s);
-    const pk = await paketAc(gelenYolu(this.klasor, g.dosya)), m = pk.manifest, bozuk = (): KullaniciHatasi => new KullaniciHatasi('paketBozuk', 'Paket bozuk.');
+    const pk = await odaPaketiAc(gelenYolu(this.klasor, g.dosya)), m = pk.manifest, bozuk = (): KullaniciHatasi => new KullaniciHatasi('paketBozuk', 'Paket bozuk.');
     let manifest: AcikPaket['manifest'], ek: Parameters<Defter['yaz']>[0]['ek'];
     if (g.tur === 'donus') {
       const uyeler = this.uyeler.length ? this.uyeler : [], ad = adlariDagit(this.defter.ek.uyeler).get(g.gonderen) ?? 'Oyuncu', d = g.replik === null ? null : donusDenetle(m, { proje: o.proje.id, replik: g.replik, uye: g.gonderen, ad: adlariDagit(uyeler).get(g.gonderen) ?? ad, baglar: this.defter.ek.baglar, uyeler: new Set(uyeler.map(u => u.uye)) });
@@ -517,7 +519,7 @@ export class Canli {
       for (const t0 = performance.now(); performance.now() - t0 < GIDIS_MS;) {
         const g = this.sonGidis();
         if (!g) return null;
-        if (g.hal === 'indi' || g.hal === 'islendi') { if (fs.existsSync(gelenYolu(this.klasor, g.dosya))) return await paketAc(gelenYolu(this.klasor, g.dosya)); await this.defter.yaz({ gelen: [{ ...g, hal: 'duyuldu' }] }); }
+        if (g.hal === 'indi' || g.hal === 'islendi') { if (fs.existsSync(gelenYolu(this.klasor, g.dosya))) return await odaPaketiAc(gelenYolu(this.klasor, g.dosya)); await this.defter.yaz({ gelen: [{ ...g, hal: 'duyuldu' }] }); }
         if (this.geri.indir >= this.t.sure.geriEnAz * 4) break;
         this.indirici.uyan();
         await new Promise(c => setTimeout(c, 50));
