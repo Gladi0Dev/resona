@@ -108,9 +108,10 @@ function toparla(c: Icerik): void {
   for (const g of [...c.gelen.values()]) if (g.hal === 'bildirildi' || (g.tur !== 'donus' && g.hal === 'bozuk') || (g.tur === 'gidis' && g.sira < son)) c.gelen.delete(g.dosya);
 }
 
+const SIKISMA = 16 * 1024 * 1024;
 export class Defter {
   private readonly yol: string; private readonly c: Icerik;
-  private d: fs.promises.FileHandle | null = null; private sira: Promise<unknown> = Promise.resolve(); private kapandi = false;
+  private d: fs.promises.FileHandle | null = null; private sira: Promise<unknown> = Promise.resolve(); private kapandi = false; private eklenen = 0;
   private constructor(klasor: string, c: Icerik) { this.yol = path.join(klasor, 'defter.jsonl'); this.c = c; }
   static async ac(klasor: string): Promise<Defter> { const c = defterOku(klasor), d = new Defter(klasor, c); toparla(c); await d.sikistir(); return d; }
   get giden(): ReadonlyMap<DosyaKimligi, Giden> { return this.c.giden; }
@@ -120,13 +121,15 @@ export class Defter {
   private async sikistir(): Promise<void> {
     const { giden, gelen, ek } = this.c;
     await yerineYaz(this.yol, [{ ek }, ...[...giden.values()].map(g => ({ giden: [g] })), ...[...gelen.values()].map(g => ({ gelen: [g] }))].map(crcSatiri).join(''));
-    this.d = await fs.promises.open(this.yol, 'a');
+    this.d = await fs.promises.open(this.yol, 'a'); this.eklenen = 0;
   }
   yaz(s: DefterSatiri): Promise<void> {
     const is = this.sira.then(async () => {
       if (this.kapandi) throw new Error('oda defteri kapalı');
+      if (this.eklenen > SIKISMA) { const { d } = this; this.d = null; await d?.close().catch(() => {}); }
       if (!this.d) await this.sikistir();
-      try { await this.d!.appendFile(crcSatiri(s)); await this.d!.datasync(); } catch (e) { const d = this.d; this.d = null; await d?.close().catch(() => {}); throw e; }
+      const satir = crcSatiri(s);
+      try { await this.d!.appendFile(satir); await this.d!.datasync(); this.eklenen += satir.length; } catch (e) { const d = this.d; this.d = null; await d?.close().catch(() => {}); throw e; }
       isle(this.c, s);
     });
     this.sira = is.catch(() => {});

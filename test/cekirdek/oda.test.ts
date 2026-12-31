@@ -334,6 +334,9 @@ test('durum ve replik işaretleri kuyruğa göre hesaplanır', () => {
   const hal: D.OdaHali = { p: o, ben: UYE2, yonetmen: false, sunucu: SUNUCU, baglanti: 'bagli', neden: null, sorun: null, uyeler: cozuk, gidenler: g('gonderilemedi', 'yukleniyor', 'alindi'), gidisBekler: true, gidenOran: 0.5, gelenler: [l[1]!.id], gelenOran: 0.2, gelenBekler: true, video: null, videoDegisti: true, degisiklik: 14, kendiliginden: true };
   expect(D.odaDurumu(hal)).toMatchObject({ proje: o.id, yonetmen: false, giden: { sayi: 3, oran: 0.5 }, gelen: { sayi: 0, oran: null, bekler: false }, videoDegisti: false, degisiklik: 0, replikler: { [l[1]!.id]: 'bekliyor', [l[2]!.id]: 'yonetmende', [l[3]!.id]: 'bekliyor' } });
   expect(D.odaDurumu({ ...hal, p: y, yonetmen: true, ben: UYE })).toMatchObject({ proje: y.id, giden: { sayi: 1, oran: 0.5 }, gelen: { sayi: 1, oran: 0.2, bekler: true }, videoDegisti: true, degisiklik: 14, replikler: { [l[1]!.id]: 'yolda' } });
+  const biten = (neden: D.OdaHali['neden']) => { const { giden, replikler } = D.odaDurumu({ ...hal, gidenler: g('hazir', 'yuklendi', 'alindi', 'gonderilemedi'), gidenOran: null, baglanti: 'bitti', neden }); return [giden.sayi, replikler]; };
+  expect(biten('kapandi')).toEqual([3, { [l[2]!.id]: 'yonetmende' }]); expect(biten('atildin')).toEqual([2, { [l[1]!.id]: 'gitti', [l[2]!.id]: 'yonetmende' }]);
+  expect(biten('baskaYerde')).toEqual([2, { [l[0]!.id]: 'bekliyor', [l[1]!.id]: 'gitti', [l[2]!.id]: 'yonetmende' }]);
   expect(JSON.stringify(D.odaDurumu(hal))).not.toContain(SIR.toString('hex'));
 });
 test('rastgele baytlar ve kesik metinler okuyucuyu çökertmez', () => {

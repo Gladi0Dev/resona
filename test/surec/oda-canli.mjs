@@ -158,6 +158,10 @@ try {
   const v = acilan.at(-1), kay = path.join(v.k, 'projeler/Bölüm 1'), kopya = path.join(v.k, 'projeler/Kopya');
   { const x = (await p(v)).replikler[7], once = donusSayisi(); await v.cagir('kayitBasla', x.id, x.giris, 0); await bekle(900); const t = Date.now(); fs.writeFileSync(v.soruKancasi, '0'); await v.cagir('projeKapat');
     denet('kayıt sürerken "Gönder, sonra kapat": kayıt durur, son kayıt da gider', donusSayisi() >= once + 1 && Date.now() - t < 2400, `${Date.now() - t} ms, ${once} → ${donusSayisi()}`); await v.cagir('projeAc', (await v.cagir('sonProjeler'))[0].kimlik); await kadarF('bağlandı', async () => (await oda(v))?.baglanti === 'bagli'); }
+  { const x = (await p(v)).replikler[3], n = (await p(v)).alimlar.length; await kadarF('mikrofon', async () => (await v.k_('kayitBasla', x.id, x.giris, 0)).tamam); await bekle(900); await v.cagir('kayitDur'); s.boz({ ne: 'gecik', ms: 1800 }, { yontem: 'PUT', yol: /dosya/ });
+    await v.js('window.__kapat = resona.projeKapat(); true'); await bekle(500); const acikti = !!(await v.durum()).proje, l = []; for (const c of [['kayitBasla', x.id, x.giris, 0], ['provaBasla', x.id, x.giris, 0, null, false, false], ['wavAktar', 32]]) l.push(await v.k_(...c));
+    const y = await v.js('window.__kapat'); denet('gönderip kapatırken kayıt, prova ve aktarma başlamaz', acikti && y.tamam && l.every(z => z.kod === 'mesgul' && z.ileti.startsWith('Proje kapanıyor.')), JSON.stringify(l.map(z => z.kod ?? 'başladı')));
+    s.duzelt(); await v.cagir('projeAc', (await v.cagir('sonProjeler'))[0].kimlik); const q = await p(v); denet('kapanırken kayıt yarım kalmaz, açılınca kayıt başlar', q.alimlar.length === n + 1 && q.medya.every(m => !m.kayit?.yarim)); await kadarF('bağlandı', async () => (await oda(v))?.baglanti === 'bagli'); }
   { const x = (await p(v)).replikler[4]; await kadarF('mikrofon', async () => (await v.k_('kayitBasla', x.id, x.giris, 0)).tamam); await bekle(900); await v.cagir('kayitDur'); }
   fs.writeFileSync(v.soruKancasi, '1'); await v.cagir('projeKapat');
   const l = await v.cagir('sonProjeler');

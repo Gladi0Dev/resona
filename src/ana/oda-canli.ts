@@ -233,7 +233,7 @@ export class Canli {
     for (const id of atilan) { this.kesilenler.get(id)?.abort(); await this.gelenSil(id); }
     for (const y of sonrasi) await dosyaSil(y);
     for (const g of bozulan) await this.yenile(g);
-    this.indirici.uyan(); this.bildirici.uyan(); this.yayla();
+    this.indirici.uyan(); this.bildirici.uyan(); this.durumcu.uyan(); this.yayla();
   }
   private async gelenSil(id: DosyaKimligi): Promise<void> { for (const y of [gelenYolu(this.klasor, id), `${gelenYolu(this.klasor, id)}.yarim`]) await dosyaSil(y); if (this.o) await kaldir(videoKlasoru(this.o.klasor, id)); }
 
@@ -360,7 +360,7 @@ export class Canli {
     return null;
   }
   private degisiklikKoy(n: number): void { if (n !== this.degisiklik) { this.degisiklik = n; this.yayla(); } }
-  gidisiGonder(): void { this.gidisZorla = true; this.gidisci.uyan(); }
+  gidisiGonder(): void { this.yer = this.kota = false; this.gidisZorla = true; this.gidisci.uyan(); this.yukleyici.uyan(); }
   gidisBekliyor(): 'gidiyor' | 'gonderilemedi' | null { const l = [...this.defter.giden.values()].filter(g => g.tur === 'gidis'); return l.some(g => g.hal === 'gonderilemedi') ? 'gonderilemedi' : l.length || this.defter.ek.iz === null || this.gidisZorla ? 'gidiyor' : null; }
 
   etkinVideo(): Video | null { return this.o?.proje.videolar.find(v => v.goster) ?? null; }
@@ -591,8 +591,10 @@ export class Canli {
     if (this.paketlenmeyen().length) this.acele = true;
     this.paketci.uyan(); this.yukleyici.uyan();
     for (const t0 = performance.now(); performance.now() - t0 < this.t.sure.kapanis && this.bagli && this.gitmeyen() > this.yapilamayan.size;) await new Promise(c => setTimeout(c, 50));
+    this.durumAni = -Infinity; await this.durumGonder();
   }
-  private sorun(): OdaSorunu | null { return this.yer ? 'yer' : this.kota ? 'kota' : this.yapilamayan.size || [...this.defter.giden.values()].some(g => g.hal === 'gonderilemedi') ? 'gonderilemedi' : null; }
+  get eklenecek(): boolean { return this.yonetmen && [...this.defter.gelen.values()].some(g => g.tur === 'donus' && g.hal === 'indi'); }
+  sorun(): OdaSorunu | null { return this.yer ? 'yer' : this.kota ? 'kota' : this.yapilamayan.size || [...this.defter.giden.values()].some(g => g.hal === 'gonderilemedi') ? 'gonderilemedi' : null; }
   durum(): OdaDurumu | null {
     const { o } = this;
     if (!o || !this.defter.ek.kuruldu) return null;

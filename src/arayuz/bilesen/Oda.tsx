@@ -103,15 +103,15 @@ function useIs(): { surer: string | null; hata: string | null; hataKoy: (h: stri
 const AdKutusu = ({ ad, koy, kapali, odak }: { ad: string; koy: (v: string) => void; kapali: boolean; odak: boolean }) => <label className="odaS"><span>Adın</span><input type="text" value={ad} maxLength={ODA_SINIR.ad} disabled={kapali} spellCheck={false} data-odak={odak} onChange={e => koy(e.target.value)} /></label>;
 
 function OdaAc() {
-  const s = useIs(), [k, kKoy] = useState<OdaKurulumu | null>(null), [ad, adKoy] = useState(''), [video, videoKoy] = useState(true), [kod, kodKoy] = useState(''), [kodSor, kodSorKoy] = useState(false), [acildi, acildiKoy] = useState(false);
-  useEffect(() => { let iptal = false; void cagir(kopru().odaKurulumu()).then(y => { if (iptal) return; if (!y) return odaPenceresiKapat(); kKoy(y); adKoy(y.ad); kodSorKoy(y.sunucu === null); }); return () => { iptal = true; }; }, []);
+  const s = useIs(), [k, kKoy] = useState<OdaKurulumu | null>(null), [ad, adKoy] = useState(''), [video, videoKoy] = useState(true), [kod, kodKoy] = useState(''), [kodSor, kodSorKoy] = useState<'' | 'gerek' | 'olur'>(''), [acildi, acildiKoy] = useState(false);
+  useEffect(() => { let iptal = false; void cagir(kopru().odaKurulumu()).then(y => { if (iptal) return; if (!y) return odaPenceresiKapat(); kKoy(y); adKoy(y.ad); if (y.sunucu === null) kodSorKoy('gerek'); }); return () => { iptal = true; }; }, []);
   if (!k) return null;
-  const hazir = ad.trim() !== '' && (!kodSor || kod.trim() !== ''), kapali = s.surer !== null;
+  const hazir = ad.trim() !== '' && (kodSor !== 'gerek' || kod.trim() !== ''), kapali = s.surer !== null;
   const ac = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
     if (!hazir || kapali) return;
-    const y = await s.yap('Oda açılıyor…', () => odayiAc({ ad: ad.trim(), video: k.video && video, sunucuKodu: kodSor ? kod.trim() : null }));
-    if (y.tamam) acildiKoy(true); else if (y.kod === 'yetki' || y.kod === 'kodBozuk') kodSorKoy(true);
+    const y = await s.yap('Oda açılıyor…', () => odayiAc({ ad: ad.trim(), video: k.video && video, sunucuKodu: kodSor && kod.trim() || null }));
+    if (y.tamam) acildiKoy(true); else if (y.kod === 'yetki' || y.kod === 'kodBozuk') kodSorKoy('gerek'); else if (y.kod === 'ulasilamadi' && !kodSor) kodSorKoy('olur');
   };
   if (acildi) return <Pencere baslik="Oda açık" surer={null} hata={s.hata} alt={<button className="dg" onClick={odaPenceresiKapat}>Kapat</button>}>
     <div className="odaO"><DavetDugmesi asil bitti={y => s.hataKoy(y.tamam ? null : y.ileti)} /><p>WhatsApp grubuna yapıştır. Herkes aynı davetle girer.</p></div>
@@ -121,7 +121,7 @@ function OdaAc() {
     <p>Ekibin kayıtları sana kendiliğinden gelir. Yaptığın değişiklikler onlara gider.</p>
     <form id="odaAc" className="odaF" onSubmit={e => void ac(e)}>
       <AdKutusu ad={ad} koy={adKoy} kapali={kapali} odak />
-      {kodSor && <label className="odaS"><span>Sunucu kodu</span><input type="text" value={kod} maxLength={ODA_SINIR.sunucuKodu} disabled={kapali} spellCheck={false} onChange={e => kodKoy(e.target.value)} /><small>Sunucuyu kurunca çıkan metni bir kez yapıştır.</small></label>}
+      {kodSor && <label className="odaS"><span>Sunucu kodu</span><input type="text" value={kod} maxLength={ODA_SINIR.sunucuKodu} disabled={kapali} spellCheck={false} onChange={e => kodKoy(e.target.value)} /><small>{kodSor === 'olur' ? 'Sunucu değiştiyse yeni kodu yapıştır, değişmediyse boş bırak.' : 'Sunucuyu kurunca çıkan metni bir kez yapıştır.'}</small></label>}
       {k.video && <div><Anahtar ad="Videoyu da gönder" acik={video} kapali={kapali} koy={videoKoy} />
         {k.videoUyarisi && <p className={video ? 'odaU' : 'odaU soluk'}><Simge ad="uyar" /><span>Videonun içinde bir klasör yolu yazılı, bilgisayarındaki kullanıcı adın görünebilir.</span></p>}</div>}
     </form>

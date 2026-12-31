@@ -8,8 +8,8 @@ import { sunucuKoduYaz, ustveriKutula, yeniOdaKimligi } from '../../src/cekirdek
 import { KullaniciHatasi } from '../../src/ana/ipc.ts';
 import { dosyaOzetle, yukle } from '../../src/ana/oda-aktarim.ts';
 import type { Canli } from '../../src/ana/oda-canli.ts';
-import { sonGidisOku } from '../../src/ana/oda-dosya.ts';
-import { donusYazisi, paketYaz } from '../../src/ana/paket.ts';
+import { Defter, sonGidisOku } from '../../src/ana/oda-dosya.ts';
+import { donusYazisi, paketAc, paketiIsle, paketYaz } from '../../src/ana/paket.ts';
 import { gecici, temizle } from '../cekirdek/uretec.ts';
 import { bekle, duyulan, kadar, Kisi, KURMA, sunucuKodu } from './odaOrtak.ts';
 import { odaSahteAc, type Ariza, type OdaSahte } from './odaSahte.ts';
@@ -18,7 +18,7 @@ vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '' }, ipcM
 let k = '', s: OdaSahte;
 const kisiler: Kisi[] = [], kisi = (ad: string, a?: ConstructorParameters<typeof Kisi>[1]): Kisi => { const x = new Kisi(path.join(k, ad), a); kisiler.push(x); return x; };
 beforeEach(async () => { k = gecici('oda'); s = await odaSahteAc(KURMA); });
-afterEach(async () => { for (const x of kisiler.splice(0)) await x.kapat(); await s.dur(); temizle(k); });
+afterEach(async () => { vi.restoreAllMocks(); for (const x of kisiler.splice(0)) await x.kapat(); await s.dur(); temizle(k); });
 async function kur(replik: [string, string][] = [['Bir', 'Ayşe'], ['İki', 'Ayşe'], ['Üç', 'Mehmet']]): Promise<[Kisi, Kisi]> {
   const y = kisi('yonetmen'), o = kisi('oyuncu');
   await y.yeniProje('Bölüm 1'); await y.replikler(replik);
@@ -415,3 +415,128 @@ test('defteri silinen yönetmen aynı odaya döner, bekleyen kayıt gelir', asyn
   await y.oda.ac({ ad: 'Yönetmen', video: false, sunucuKodu: null });
   await kadar('geldi', () => gelen(y, 0) === 1); expect(s.odalar.size).toBe(1);
 });
+
+const yolda = (y: Kisi): number | undefined => y.durum?.kisiler.find(x => x.ad === 'Ayşe')?.yolda;
+const dolu = (): NodeJS.ErrnoException => Object.assign(new Error('ENOSPC'), { code: 'ENOSPC', kod: 'ENOSPC' });
+
+test('kaydın geldiği haberi yükleme yanıtından önce gelse de yönetmende “yolda” kalmaz', async () => {
+  const [y, o] = await kur();
+  s.boz({ ne: 'gecik', ms: 700 }, { yontem: 'POST', yol: /bitir/ });
+  await o.kaydet(o.replik(0).id);
+  await kadar('yolda', () => yolda(y) === 1); await kadar('geldi', () => gelen(y, 0) === 1);
+  await kadar('yolda kalmadı', () => yolda(y) === 0 && !Object.keys(y.durum!.replikler).length, 5000);
+});
+
+test('gönder, sonra kapat: yönetmende “yolda” kalmaz', async () => {
+  const [y, o] = await kur();
+  await o.kaydet(o.replik(0).id); await kadar('yolda', () => yolda(y) === 1 || gelen(y, 0) === 1);
+  await kadar('gitti', () => gelen(y, 0) === 1 && yolda(y) === 0);
+  const sure = o.oda['t'].sure as { durumArasi: number }; sure.durumArasi = 400; await o.kaydet(o.replik(1).id, 2); await kadar('yeniden yolda', () => yolda(y) === 1); sure.durumArasi = 60_000;
+  await o.oda.gonderipBekle(); await o.kapat();
+  await kadar('geldi', () => gelen(y, 1) === 1); await kadar('yolda kalmadı', () => yolda(y) === 0, 3000);
+});
+
+test('oda kapanınca yönetmenin almadığı kayıt gitmemiş sayılır, gidecek ya da gitti işareti kalmaz', async () => {
+  const [y, o] = await kur();
+  s.boz({ ne: 'hata', kod: 'ic' }, { yontem: 'GET', yol: /parca/, kac: 1e9 });
+  await o.kaydet(o.replik(0).id); await kadar('sunucuda', () => o.durum?.replikler[o.replik(0).id] === 'gitti'); expect(o.durum?.giden.sayi).toBe(0);
+  await y.oda.kapat(); await kadar('kapandı', () => o.durum?.neden === 'kapandi');
+  await o.kaydet(o.replik(1).id, 2); await bekle(300);
+  expect(o.durum?.giden).toEqual({ sayi: 2, oran: null }); expect(o.durum?.replikler).toEqual({});
+});
+
+test('dönüş noktasına dönen oyuncuda yönetmenin son metni kalır', async () => {
+  const [y, o] = await kur(); o.o!.nokta('Önce');
+  await y.metin(0, 'Bir yeni'); await kadar('metin', () => o.replik(0).metin === 'Bir yeni' && canli(o)['sonGidis']()?.hal === 'islendi');
+  await o.kaydet(o.replik(1).id); await kadar('geldi', () => gelen(y, 1) === 1);
+  o.oda.noktayaDon(o.o!, o.o!.noktalar().find(x => x.ad === 'Önce')!.kimlik);
+  expect(duyulan(o.p, o.replik(1).id)).toEqual([]); expect(o.replik(0).metin).toBe('Bir yeni');
+});
+
+test('oda defteri yazılamazsa bir kez söylenir, yeniden denenir ve kayıt gider', async () => {
+  const [y, o] = await kur(); await o.kapat();
+  const e = vi.spyOn(Defter, 'ac').mockRejectedValueOnce(dolu()).mockRejectedValueOnce(dolu());
+  expect(await kod(o.projeAc())).toBe('ENOSPC'); expect(o.oda.odada).toBe(false);
+  await o.kaydet(o.replik(0).id);
+  await kadar('geldi', () => gelen(y, 0) === 1); e.mockRestore();
+  expect(uyarilar(o)).toEqual(['Diskte yer kalmadı, odaya bağlanılamadı. Yer açınca kendiliğinden bağlanır.']);
+});
+
+test('eski yerde başka klasör varken taşınan proje odasında kalır', async () => {
+  const [y, o] = await kur(), eski = o.o!.klasor, yeniYer = path.join(k, 'tasindi'); await o.kapat();
+  fs.renameSync(eski, yeniYer); fs.mkdirSync(eski); await o.projeAc(yeniYer); expect(o.oda.odada).toBe(true);
+  await o.kapat(); fs.rmdirSync(eski); const b = kisi('baska'); await b.yeniProje('Başka'); const baska = b.o!.klasor; await b.kapat(); const uc = path.join(k, 'uc'); fs.renameSync(yeniYer, uc); fs.renameSync(baska, yeniYer);
+  await o.projeAc(uc); await o.kaydet(o.replik(0).id); await kadar('geldi', () => gelen(y, 0) === 1);
+});
+
+test('Başla hata verince aynı pencereden yeniden başlanır, açık projenin odasına karışmaz', async () => {
+  const [, o] = await kur(), z = kisi('ikinci'), ilk = canli(o).k.oda, d = o.oda['d'], { hedefAc } = d;
+  await z.yeniProje('Bölüm 2'); await z.replikler([['Bir', 'Zeynep']]); await z.oda.ac({ ad: 'Z', video: false, sunucuKodu: sunucuKodu(s.sunucu) }); await z.oda.davetKopyala();
+  const kt = await o.oda.katil((await o.oda.davetOku(z.pano)).davet, 'Ayşe'), l = kt.karakterler.map(x => x.id);
+  for (const acik of [true, false]) { if (!acik) await o.kapat(); d.hedefAc = async () => { throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); }; expect(await kod(o.oda.basla(l))).toBe('vazgecildi'); }
+  d.hedefAc = hedefAc; await o.oda.basla(l);
+  expect(o.p.ad).toBe('Bölüm 2'); expect(canli(o).k.oda).not.toBe(ilk); await kadar('bağlı', () => o.durum?.baglanti === 'bagli');
+});
+
+test('başlarken inen daha yeni oyuncu paketi atlanmaz', async () => {
+  const [y, o] = await kur(), d = o.oda['d'], { hedefAc } = d, once = canli(o)['sonGidis']()!.dosya;
+  o.mesgul = true; const kt = await o.oda.katil((await o.oda.davetOku(y.pano)).davet, 'Ayşe');
+  d.hedefAc = async m => { await y.metin(0, 'Daha yeni'); await y.oda.simdi(); await kadar('yenisi indi', () => { const g = canli(o)['sonGidis'](); return g?.dosya !== once && g?.hal === 'indi'; }); return hedefAc(m); };
+  await o.oda.basla(kt.secili); expect(o.replik(0).metin).toBe('Bir'); o.mesgul = false;
+  await kadar('uygulandı', () => o.replik(0).metin === 'Daha yeni');
+});
+
+test('gelip eklenmemiş kayıt varken oda kaldırılmaz', async () => {
+  const [y, o] = await kur(); y.mesgul = true;
+  await o.kaydet(o.replik(0).id); await kadar('indi', () => [...canli(y).defter.gelen.values()].some(g => g.hal === 'indi'));
+  await y.oda.kapat(); expect(await kod(y.oda.ayril())).toBe('eklenmedi'); y.mesgul = false;
+  await kadar('eklendi', () => gelen(y, 0) === 1 && [...canli(y).defter.gelen.values()].every(g => g.hal !== 'indi')); await y.oda.ayril(); expect(y.oda.odada).toBe(false);
+});
+
+test('açık kalan defter büyüyünce sıkışır, içeriği korunur', async () => {
+  const klasor = path.join(k, 'defter'); fs.mkdirSync(klasor); const d = await Defter.ac(klasor), dosya = path.join(klasor, 'defter.jsonl'); let enCok = 0;
+  for (let i = 0; i < 40; i++) { await d.yaz({ ek: { iz: { ozet: String(i), replikler: { a: ['x'.repeat(1e6), null] } } } }); enCok = Math.max(enCok, fs.statSync(dosya).size); }
+  await d.kapat(); expect(enCok).toBeLessThan(20e6); const e = await Defter.ac(klasor); expect(e.ek.iz?.ozet).toBe('39'); await e.kapat();
+});
+
+test('sunucu yok olunca oyuncu ve yönetmen ikinci basışta odadan yalnız bu bilgisayarda çıkar', async () => {
+  const [y, o] = await kur(); await s.dur(); await kadar('koptu', () => o.durum?.baglanti === 'koptu' && y.durum?.baglanti === 'koptu');
+  expect(await kod(o.oda.ayril())).toBe('ulasilamadi'); expect(o.oda.odada).toBe(true); await o.oda.ayril(); expect([o.oda.odada, o.durum]).toEqual([false, null]);
+  expect(await kod(y.oda.kapat())).toBe('ulasilamadi'); expect(y.durum?.neden).toBeNull(); await y.oda.kapat(); await kadar('kapandı', () => y.durum?.neden === 'kapandi'); await y.oda.ayril(); expect(y.oda.odada).toBe(false);
+  await s.basla();
+});
+
+test('ikinci basış geç kalırsa ya da sunucu dönerse oda yalnız yerelde bırakılmaz', async () => {
+  const [, o] = await kur(); s.boz({ ne: 'kopar' }, { yontem: 'DELETE', kac: 2 }); for (let i = 0; i < 2; i++) { expect(await kod(o.oda.ayril())).toBe('ulasilamadi'); expect(o.oda.odada).toBe(true); }
+  await s.dur(); await kadar('koptu', () => o.durum?.baglanti === 'koptu');
+  expect(await kod(o.oda.ayril())).toBe('ulasilamadi'); const t = performance.now(), z = vi.spyOn(performance, 'now').mockImplementation(() => t + 120_000);
+  expect(await kod(o.oda.ayril())).toBe('ulasilamadi'); z.mockRestore(); expect(o.oda.odada).toBe(true);
+  await s.basla(); await o.oda.ayril(); expect(o.oda.odada).toBe(false); expect([...oda().uyeler.values()].map(u => u.cikti)).toEqual([null, 'ayrildi']);
+});
+
+test('sunucu yoğunsa bir kez beklenip yinelenir, sürerse internet suçlanmaz', async () => {
+  const [y, o] = await kur(), uye = canli(o).k.uye; s.boz({ ne: 'hata', kod: 'yavas', bekleSn: 1 }, { yontem: 'POST', yol: /davet/ }); s.boz({ ne: 'hata', kod: 'yavas', bekleSn: 1 }, { yontem: 'DELETE', kac: 2 });
+  canli(y).davetBitis = 1; await y.oda.davetKopyala();
+  expect(await kod(y.oda.cikar(uye))).toBe('yogun'); s.boz({ ne: 'hata', kod: 'yavas', bekleSn: 60 }, { yontem: 'DELETE' }); const t = performance.now(); expect(await kod(y.oda.kapat())).toBe('yogun'); expect(performance.now() - t).toBeLessThan(1000);
+  s.boz({ ne: 'hata', kod: 'yavas', bekleSn: 1 }, { yontem: 'DELETE' }); await y.oda.cikar(uye); expect(y.durum?.neden).toBeNull();
+});
+
+test('oda açılırken disk dolarsa beklemeden söylenir, yer açılınca sürer', async () => {
+  const y = kisi('yonetmen'); await y.yeniProje('Bölüm 1'); await y.replikler([['Bir', 'Ayşe']]);
+  const { open } = fs.promises, e = vi.spyOn(fs.promises, 'open').mockImplementation((...a) => /[\\/]giden[\\/]/.test(String(a[0])) ? Promise.reject(dolu()) : open(...a)), t = performance.now(), ayar = { ad: 'Y', video: false, sunucuKodu: sunucuKodu(s.sunucu) };
+  y.oda['isMs'] = 6000; expect(await kod(y.oda.ac(ayar))).toBe('yer'); expect(performance.now() - t).toBeLessThan(3000); e.mockRestore();
+  await y.oda.ac(ayar); expect([...oda().dosyalar.values()].map(d => d.tur)).toEqual(['gidis']);
+});
+
+test('büyük kayıt çıkarılırken diske parça parça boşaltılır', async () => {
+  const [y, o] = await kur(); canli(o).k = { ...canli(o).k, kendiliginden: false };
+  const a = await o.kaydet(o.replik(0).id, 1, 10_500_000), yol = path.join(k, 'buyuk.resonapaket'); await paketYaz(yol, donusYazisi(o.o!, { kisi: 'Ayşe', hepsi: false, yalniz: new Set([a]) }), new AbortController().signal, () => {});
+  let bekleyen = 0, enCok = 0; const { open } = fs.promises;
+  const e = vi.spyOn(fs.promises, 'open').mockImplementation(async (...x) => {
+    const d = await open(...x); if (!/[\\/]\.paket-.*\.wav$/.test(String(x[0])) || x[1] !== 'wx') return d;
+    const { write, sync, datasync } = d; d.write = (async (...v: Parameters<typeof write>) => { const r = await write.apply(d, v); enCok = Math.max(enCok, bekleyen += r.bytesWritten); return r; }) as typeof d.write;
+    d.sync = async () => { await sync.call(d); bekleyen = 0; }; d.datasync = async () => { await datasync.call(d); bekleyen = 0; }; return d;
+  });
+  await paketiIsle(y.o!, await paketAc(yol)); e.mockRestore();
+  expect(gelen(y, 0)).toBe(1); expect(y.ses(y.p.alimlar[0]!).equals(o.ses(o.p.alimlar[0]!))).toBe(true); expect(enCok).toBeGreaterThan(1e6); expect(enCok).toBeLessThan(35e6);
+}, 60_000);

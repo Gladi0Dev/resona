@@ -23,7 +23,7 @@ import { Kayit } from './kayit.ts';
 import { Prova } from './prova.ts';
 import { kodlayiciyiKur } from './kodlayici.ts';
 import { hedefBul, donusYazisi, gidisYazisi, onizle, paketAc, paketBoyu, paketDurdu, paketHedefi, paketiIsle, paketTani, paketYaz, type AcikPaket, type PaketYazisi } from './paket.ts';
-import { Oda, yeriBosalan } from './oda.ts';
+import { Oda } from './oda.ts';
 import { odaOturumu } from './oda-ag.ts';
 import { bosProjeyiSil, Oturum, projeOzeti, type OturumAyari } from './oturum.ts';
 import { KOKEN, protokoluKur, semayiTanit } from './protokol.ts';
@@ -214,12 +214,16 @@ async function istenenProjeyiAc(): Promise<Sonuc> {
   return projeyiAc(() => projeyiOku(y.klasor, path.basename(dosya)));
 }
 const KAYIT_BITER_MS = 4000, KAYIT_TOPARLA_MS = 20_000, GUZEL_BITER_MS = 3000, AKTAR_BITER_MS = 5000, CIKIS_MS = 3000;
-async function projeyiKapat(bosuSil = false): Promise<void> {
+let kapatiliyor = false;
+const kapanmasin = (): void => { if (kapatiliyor) throw new KullaniciHatasi('mesgul', 'Proje kapanıyor. Yeniden açınca sürdürebilirsin.'); };
+async function projeyiKapat(bosuSil = false): Promise<void> { try { await projeyiKapat_(bosuSil); } finally { kapatiliyor = false; } }
+async function projeyiKapat_(bosuSil: boolean): Promise<void> {
   if (!oturum) return;
   asama = 'dışa aktarma';
   await aktarimiSor();
   asama = 'oda';
   const gonder = await oda?.kapanis((ileti, ayrinti, dugmeler) => soru(ileti, ayrinti, dugmeler, 0, 1, 2));
+  kapatiliyor = true;
   await oda?.yolVer();
   const o = oturum;
   if (!o) return;
@@ -313,6 +317,7 @@ const ilerle = (oran: number): void => yay({ t: 'aktar', oran, bitti: false });
 async function aktarimaBasla(ne: Aktarilan, hazirla: (o: Oturum, iptal: AbortSignal) => Promise<(() => Promise<AktarSonu>) | null>): Promise<Sonuc> {
   kayitsiz();
   await oda?.yolVer();
+  kapanmasin();
   const o = kayitsiz();
   if (aktarimda) throw new KullaniciHatasi('mesgul', 'Zaten bir dosya yazılıyor.');
   aktarimda = true; aktarilan = ne;
@@ -481,7 +486,7 @@ function ipcKur(): void {
   k('yinele', [], sessiz(() => oda!.geriSar(kayitsiz(), 'yinele')));
   k('noktaKoy', [dizge(200, 1)], async ad => ({ tamam: true, deger: acik().nokta(ad) }));
   k('noktalar', [], () => acik().noktalar());
-  k('noktayaDon', [dizge(200, 1)], async id => { const o = kayitsiz(), once = o.proje; o.noktayaDon(id); const n = oda?.odada ? yeriBosalan(once, o.proje) : 0; if (n) o.uyar('uyari', `${n} kayıt bu noktadan sonra gelmişti. Tekrarlar’da duruyor.`); return tamam; });
+  k('noktayaDon', [dizge(200, 1)], id => { oda!.noktayaDon(kayitsiz(), id); return tamam; });
   k('dosyaEkle', [secenek('video', 'ses', 'srt')], async tur => {
     const o = kayitsiz(), yol = await dosyaSec(tur, tur === 'video' ? 'Video ekle' : tur === 'srt' ? 'Altyazı ekle' : 'Ses ekle');
     if (!yol) return vazgecildi;
@@ -532,6 +537,7 @@ function ipcKur(): void {
   });
   k('provaBasla', [bosOlur(kimlik), ornek, tam(0, 30), bosOlur(kimlik), mantik, mantik], async (r, konum, gs, iz, bip, dongu) => {
     await oda?.yolVer();
+    kapanmasin();
     const o = kayitsiz();
     if (o.ekleniyor) throw new KullaniciHatasi('mesgul', 'Dosya ekleniyor. Bitince prova yapabilirsin.');
     dinlemeyiBirak();
@@ -541,6 +547,7 @@ function ipcKur(): void {
   k('dur', [], async () => { if (!kayit.suruyor) ses.dur(); return tamam; });
   k('kayitBasla', [bosOlur(kimlik), ornek, tam(0, 30), bosOlur(kimlik), bosOlur(mantik)], async (r, konum, gs, iz, bip) => {
     await oda?.yolVer();
+    kapanmasin();
     const o = acik();
     if (aktarimda) throw new KullaniciHatasi('mesgul', `${aktarilan} yazılıyor. Bitince kaydedebilirsin.`);
     if (o.ekleniyor) throw new KullaniciHatasi('mesgul', 'Dosya ekleniyor. Bitince kaydedebilirsin.');

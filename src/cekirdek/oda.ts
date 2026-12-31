@@ -305,9 +305,10 @@ export interface OdaHali {
   video: OdaDurumu['video']; videoDegisti: boolean; degisiklik: number; kendiliginden: boolean;
 }
 export function odaDurumu(h: OdaHali): OdaDurumu {
-  const gitmeyen = h.yonetmen ? Number(h.gidisBekler) : bekleyenler(h.p, h.gidenler).length + [...h.gidenler.values()].filter(g => g.hal === 'gonderilemedi').length;
+  const kapandi = h.neden === 'kapandi', gitmez: readonly OdaReplikHali[] = kapandi ? ['bekliyor', 'gitti'] : h.neden === 'atildin' ? ['bekliyor'] : [];
+  const gitmeyen = h.yonetmen ? Number(h.gidisBekler) : bekleyenler(h.p, h.gidenler).length + [...h.gidenler.values()].filter(g => g.hal === 'gonderilemedi' || (kapandi && g.hal === 'yuklendi')).length;
   return { proje: h.p.id, yonetmen: h.yonetmen, sunucu: h.sunucu, baglanti: h.baglanti, neden: h.neden, sorun: h.sorun, kisiler: odaKisileri(h.uyeler, h.ben),
     giden: { sayi: gitmeyen, oran: gitmeyen ? h.gidenOran : null }, gelen: h.yonetmen ? { sayi: h.gelenler.length, oran: h.gelenler.length ? h.gelenOran : null, bekler: h.gelenBekler } : { sayi: 0, oran: null, bekler: false },
     video: h.video, videoDegisti: h.yonetmen && h.videoDegisti, degisiklik: h.yonetmen ? h.degisiklik : 0, kendiliginden: h.kendiliginden,
-    replikler: h.yonetmen ? yonetmenHalleri(h.p, h.uyeler.map(u => u.durum), h.gelenler) : oyuncuHalleri(h.p, h.gidenler) };
+    replikler: h.yonetmen ? yonetmenHalleri(h.p, h.uyeler.map(u => u.durum), h.gelenler) : Object.fromEntries(Object.entries(oyuncuHalleri(h.p, h.gidenler)).filter(([, hal]) => !gitmez.includes(hal))) };
 }

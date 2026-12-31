@@ -18,7 +18,7 @@ import { projeKunyesi, type Oturum, type VideoHazirligi } from './oturum.ts';
 import { ARA_LISTE, araSil, araSupur } from './temizlik.ts';
 import { klasorYoluVar } from './video-yolu.ts';
 
-const DILIM = 1024 * 1024, EN_COK_MANIFEST = 32 * 1024 * 1024, EN_COK_DIZIN = 16 * 1024 * 1024, PAY = 50e6;
+const DILIM = 1024 * 1024, EN_COK_MANIFEST = 32 * 1024 * 1024, EN_COK_DIZIN = 16 * 1024 * 1024, PAY = 50e6, BOSALT = 32 * 1024 * 1024;
 const kisa = (yol: string): string => { const ad = path.basename(yol); return ad.length > 80 ? `${ad.slice(0, 80)}…` : ad; };
 const vazgec = (iptal: AbortSignal): void => { if (iptal.aborted) throw new KullaniciHatasi('vazgecildi', 'Vazgeçildi.'); };
 const adet = (n: number, ad: string): string => `${n} ${ad}`;
@@ -136,8 +136,8 @@ async function cikar(p: AcikPaket, ad: string, boy: number, sha256: string, hede
   try {
     c = await fs.promises.open(hedef, 'wx');
     const h = createHash('sha256');
-    let n = 0;
-    for await (const b of oku(d, g.veri, boy, iptal)) { h.update(b); await tamYaz(c, b, n); n += b.length; }
+    let n = 0, bosalan = 0;
+    for await (const b of oku(d, g.veri, boy, iptal)) { h.update(b); await tamYaz(c, b, n); n += b.length; if (n - bosalan >= BOSALT) { await c.datasync(); bosalan = n; } }
     tamam = n === boy && h.digest('hex') === sha256;
     if (tamam) await c.sync();
     return tamam;
