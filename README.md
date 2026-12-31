@@ -6,6 +6,8 @@
 
 ![Kayıt yap: video, replik ve mikrofon düzeyi aynı ekranda](gorsel/kayit.png)
 
+**[İndir](https://github.com/Gladi0Dev/resona/releases/latest)** · Windows 10 ve 11 · Ücretsiz
+
 > Resona geliştirme aşamasında.
 
 ## Neler yapıyor?
@@ -22,11 +24,24 @@
 
 ## Kurulum
 
-Windows 10 ya da 11, 64 bit gerekir.
+### Sistem gereksinimleri
+
+| | En az | Önerilen |
+|---|---|---|
+| Windows | 10, 64 bit | 11, 64 bit |
+| İşlemci | 2 çekirdek | 4 çekirdek ve üstü |
+| Bellek | 4 GB | 8 GB |
+| Boş disk | 1 GB ve projelerin | SSD, 10 GB ve üstü |
+| Ekran | 1366 x 768 | 1920 x 1080 |
+| Ses | Mikrofon ve kulaklık | ASIO destekli ses kartı |
+
+- 1080p videoda kayıt ve çalma sırasında yaklaşık 700 MB bellek kullandığı ölçüldü. 4 GB bellekli bir bilgisayarda henüz denenmedi.
+- Bir dakikalık tek kanal kayıt yaklaşık 12 MB tutar. Eklediğin video da projeye kopyalanır.
+- İnternet gerekmez, ses bilgisayarından çıkmaz.
 
 ### Hazır kurulum
 
-Yayımlanan sürümler [Releases](https://github.com/Gladi0Dev/resona/releases) sayfasındadır. Sayfa boşsa henüz sürüm yayımlanmamıştır, aşağıdaki gibi kaynaktan derle.
+Son sürüm [Releases](https://github.com/Gladi0Dev/resona/releases/latest) sayfasında, **Assets** bölümündedir.
 
 - **Resona-Kur-….exe** kurar. Yönetici izni istemez. `.resona` dosyasına çift tıklayınca proje açılır.
 - **Resona-…-tasinabilir.zip** kurulmadan çalışır. Klasöre çıkar, `Resona.exe`'yi aç.
