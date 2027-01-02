@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as KE, type PointerEvent as PE, type ReactNode } from 'react';
 import type { Kesir, Kimlik, Proje } from '../../ortak/proje.ts';
 import { cetvelAdimi, kis, pikselde, type Gorunum } from '../mantik/gorunum.ts';
 import { isaretYakin, sonIsaret } from '../mantik/isaret.ts';
@@ -14,7 +14,7 @@ import '../stil/serit.css';
 
 export type TepeOkuyucu = (belge: Kimlik, boy: number, bas: number, son: number, kat: number, sonuc: [number, number]) => boolean;
 export interface SahneSeridiOzellikleri {
-  p: Proje; seciliReplik?: Kimlik | null | undefined;
+  p: Proje; sol?: ReactNode; seciliReplik?: Kimlik | null | undefined;
   imlecOku: () => number; imlecTasi: (ornek: number) => void;
   cal: () => void; dur: () => void; caliyorMu: () => boolean; kayittaMi: () => boolean;
   gorunumOku: () => Gorunum | null; gorunumKoy: (g: Gorunum) => void;
@@ -307,9 +307,10 @@ export function SahneSeridi(o: SahneSeridiOzellikleri) {
     if (!akiyor) { const y = yakin.current!, t = sayacYaz(konum, p.oran); if (y.getAttribute('aria-valuetext') !== t) { y.setAttribute('aria-valuetext', t); y.setAttribute('aria-valuenow', String(Math.round(konum / p.oran))); } }
   });
 
-  return <section className="ss" aria-label="Sahne şeridi" style={degisken({ '--boy': `${boy}px`, '--harita': `${kat.harita}px` })}>
+  return <section className={o.sol ? 'ss solu' : 'ss'} aria-label="Sahne şeridi" style={degisken({ '--boy': `${boy}px`, '--harita': `${kat.harita}px` })}>
     <div className="ssBoy" role="separator" aria-orientation="horizontal" aria-label="Şeridin boyu" aria-valuenow={boy} aria-valuemin={BOY_EN_AZ} aria-valuemax={boyEnCok(ekran)} tabIndex={0}
       title="Yukarı aşağı çek: boyu değişir. Çift tık: ilk boyu" onMouseDown={odaksiz} onPointerDown={boyBas} {...isaretci} onDoubleClick={() => o.boyKoy(null, true)} onKeyDown={boyTusu} />
+    {o.sol && <div className="ssSol">{o.sol}</div>}
     <div className="ssIc" ref={ic} onMouseDown={odaksiz}>
       <div className="ssYakin" ref={yakin} role="slider" tabIndex={0} aria-label="Sahnedeki yer" aria-valuemin={0} aria-valuemax={Math.ceil(d.uzunluk / p.oran)} aria-valuenow={0}
         onPointerDown={yakinBas} {...isaretci} onPointerLeave={() => { if (!suruk.current) fare.current = null; }} onKeyDown={kareTusu}>

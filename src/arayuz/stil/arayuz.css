@@ -203,11 +203,12 @@ textarea{background:var(--kuyu);border:1px solid var(--cizgi);border-radius:6px;
 .olcer li:nth-child(2){top:calc(10% + 8px);bottom:calc(60% + 1px);min-height:18px}
 .olcer li:nth-child(3){top:calc(40% + 1px);bottom:0}
 .olcer li.acik{color:var(--metin1);font-weight:600}
-.tekerlek{flex:none;width:60px;align-self:center;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}
-.tekerlek i{width:48px;height:48px;border-radius:50%;position:relative;background:conic-gradient(from -135deg,var(--vurgu) 0 var(--dolu),var(--kuyu) var(--dolu) 270deg,transparent 270deg)}
-.tekerlek i::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--uzeri);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .08)}.tekerlek:hover i::before{filter:brightness(1.25)}
-.tekerlek b{position:absolute;inset:4px;transform:rotate(var(--aci))}.tekerlek b::after{content:"";position:absolute;left:calc(50% - 1.5px);top:3px;width:3px;height:12px;border-radius:2px;background:var(--metin1)}
-.tekerlek span{font-size:13px;line-height:18px;color:var(--metin1);font-variant-numeric:tabular-nums;white-space:nowrap}.tekerlek[aria-disabled=true]{opacity:.5;cursor:default}
+.tekerlek{--cap:48px;flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}
+.tekerlek i{width:var(--cap);height:var(--cap);border-radius:50%;position:relative;color:var(--metin2);background:conic-gradient(from -135deg,var(--vurgu) 0 var(--dolu),var(--kuyu) var(--dolu) 270deg,transparent 270deg)}
+.tekerlek i::before{content:"";position:absolute;inset:calc(var(--cap)/12);border-radius:50%;background:var(--uzeri);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .08)}.tekerlek:hover i::before{filter:brightness(1.25)}
+.tekerlek b{position:absolute;inset:calc(var(--cap)/12);transform:rotate(var(--aci))}.tekerlek b::after{content:"";position:absolute;left:calc(50% - 1.5px);top:2px;width:3px;height:calc(var(--cap)/5);border-radius:2px;background:var(--metin1)}
+.tekerlek svg{position:absolute;left:50%;top:54%;width:calc(var(--cap)*.36);height:calc(var(--cap)*.36);transform:translate(-50%,-50%)}
+.tekerlek span{font-size:13px;line-height:16px;color:var(--metin1);font-variant-numeric:tabular-nums;white-space:nowrap}.tekerlek[aria-disabled=true]{opacity:.5;cursor:default}
 .alanlar{display:flex;flex-direction:column;gap:10px}
 .alanlar label{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px}
 .alanlar label>span{color:var(--metin2)}.bipS span{display:flex;align-items:center;gap:8px}.bipS input,.izSec input{accent-color:var(--vurgu);width:16px;height:16px;margin:0}
@@ -253,6 +254,9 @@ textarea{background:var(--kuyu);border:1px solid var(--cizgi);border-radius:6px;
 .pan i{position:absolute;left:var(--sol);width:var(--pay);top:0;bottom:0;background:var(--vurguKoyu)}.pan span{position:relative}.pan::after{content:"";position:absolute;inset:0;border-radius:4px;box-shadow:inset 0 0 0 1px var(--cizgi);background:linear-gradient(var(--kenar),var(--kenar)) 50% 0/1px 3px no-repeat,linear-gradient(var(--kenar),var(--kenar)) 50% 100%/1px 3px no-repeat;pointer-events:none}
 .pan:hover,.pan.oynak{color:var(--metin1)}.pan:hover::after{box-shadow:inset 0 0 0 1px var(--kenar)}.pan[aria-disabled=true]{opacity:.5;cursor:default}
 @container (max-width:199px){.izB .surgu output{display:none}}
+.izB>.tekerlek{--cap:36px;position:absolute;left:15px;top:50%;width:44px;transform:translateY(-50%)}.izB:has(>.tekerlek){padding-left:66px}.izB.alcak>.tekerlek{--cap:24px;gap:0}
+@container (max-width:255px){.izB>.tekerlek~.alt output{display:none}}
+@container (max-width:215px){.izB>.tekerlek{display:none}.izB:has(>.tekerlek){padding-left:26px}}
 .renkSerit{position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--renk)}
 .izB .ust{display:flex;align-items:center;gap:4px;min-width:0}
 .izB .ad{flex:1;font-weight:600;text-align:left;height:26px;border-radius:3px}

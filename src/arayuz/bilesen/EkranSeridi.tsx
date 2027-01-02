@@ -1,6 +1,7 @@
 import { boyKoy, cal, canli, donguCiz, donguSimdi, dur, imleceGit, imlecSuruk, kayitta, konumSimdi, proje, projesi, suruk, tepeAdimi, useArayuz } from '../durum.ts';
 import { kayitIlki } from '../mantik/serit.ts';
 import { SahneSeridi } from './SahneSeridi.tsx';
+import { useMikrofonTekerlegi } from './Tekerlek.tsx';
 import { tepeOku, tepeSurumu } from './tepeler.ts';
 
 export const GUZEL_SERIT_BOY = 56;
@@ -16,8 +17,8 @@ const SERIT = {
 const SERIT_D = { ...SERIT, imlecTasi: imleceGit };
 
 export function KayitSeridi() {
-  const p = useArayuz(projesi)!, replik = useArayuz(s => s.replik), boy = useArayuz(s => s.boylar.serit);
-  return <SahneSeridi {...SERIT} p={p} seciliReplik={replik} boy={boy} boyKoy={(px, yaz) => boyKoy('serit', px, yaz)} gorunumOku={() => al().seritGorunum} gorunumKoy={g => koy({ seritGorunum: g })} />;
+  const p = useArayuz(projesi)!, replik = useArayuz(s => s.replik), boy = useArayuz(s => s.boylar.serit), tekerlek = useMikrofonTekerlegi();
+  return <SahneSeridi {...SERIT} p={p} sol={tekerlek} seciliReplik={replik} boy={boy} boyKoy={(px, yaz) => boyKoy('serit', px, yaz)} gorunumOku={() => al().seritGorunum} gorunumKoy={g => koy({ seritGorunum: g })} />;
 }
 export function GuzelSeridi() {
   const p = useArayuz(projesi)!, boy = useArayuz(s => s.boylar.seritG);

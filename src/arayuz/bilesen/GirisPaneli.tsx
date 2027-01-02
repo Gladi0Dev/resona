@@ -7,7 +7,6 @@ import { asioOzeti, bicimYaz, kanalSecenekleri } from '../mantik/giris.ts';
 import { bolge, dbye, olcekYeri, type Bolge } from '../mantik/seviye.ts';
 import { oranYaz } from '../mantik/yazim.ts';
 import { Panel, Simge, useHerKare } from './ortak.tsx';
-import { Tekerlek } from './Tekerlek.tsx';
 import asioUyumlu from '../gorsel/asio-uyumlu.svg';
 
 const OLU = 'Mikrofon açık ama hiç ses gelmiyor. Sessizden çıkar ya da başkasını seç.';
@@ -28,9 +27,7 @@ function useSecim(): [string | null, (deger: string, is: Promise<unknown>) => vo
 }
 
 function Olcer() {
-  const aciliyor = useUzunAcilis(), olu = useArayuz(s => s.girisOlu), yuzer = useArayuz(s => !!s.ses?.asio?.bicim.startsWith('Float')), duzey = useArayuz(s => s.ses?.girisDuzeyi ?? null), kayitli = useArayuz(s => kayitta(s)), acilirken = useArayuz(s => sesAciliyor(s.ses)), sonDuzey = useRef(duzey);
-  if (!acilirken) sonDuzey.current = duzey;
-  const gosterilen = acilirken ? sonDuzey.current : duzey;
+  const aciliyor = useUzunAcilis(), olu = useArayuz(s => s.girisOlu), yuzer = useArayuz(s => !!s.ses?.asio?.bicim.startsWith('Float'));
   const dolgu = useRef<HTMLDivElement>(null), [b, bKoy] = useState<Bolge | 'kapali'>('kapali'), tut = useRef({ tepe: 0, ms: 0, patladiMs: -1e9, tastiMs: -1e9, bolgeTepe: 0, bolgeMs: 0 });
   useHerKare(() => {
     const e = dolgu.current, t = tut.current, simdi = performance.now(), o = canli.olcer, var_ = o.anMs > 0 && simdi - o.anMs < 800;
@@ -45,7 +42,7 @@ function Olcer() {
     if (y !== b) bKoy(y);
   });
   return <><div className={`olcer ${b}`}><div className="olcC" ref={dolgu}><i /><b /></div>
-    <ul aria-hidden="true"><li className={b === 'yuksek' || b === 'tasti' || b === 'patladi' ? 'acik' : ''}>Çok yüksek</li><li className={b === 'karar' ? 'acik' : ''}>Tam kararında</li><li className={b === 'az' ? 'acik' : ''}>Az</li></ul>{gosterilen && <Tekerlek duzey={gosterilen} kapali={kayitli || acilirken} />}</div>
+    <ul aria-hidden="true"><li className={b === 'yuksek' || b === 'tasti' || b === 'patladi' ? 'acik' : ''}>Çok yüksek</li><li className={b === 'karar' ? 'acik' : ''}>Tam kararında</li><li className={b === 'az' ? 'acik' : ''}>Az</li></ul></div>
     <p className={b === 'patladi' || b === 'yuksek' || (olu && b === 'sessiz') ? 'not uyari' : 'not'} role="status">{aciliyor ? 'Mikrofon açılıyor…' : olu && b === 'sessiz' ? OLU : SOZ[b]}</p></>;
 }
 

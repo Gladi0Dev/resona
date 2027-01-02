@@ -55,3 +55,7 @@
 .phKayit{position:absolute;left:0;top:0;bottom:0;width:var(--w,0);transform:translateX(var(--a,0));background:rgb(255 90 77/.45);pointer-events:none}.phKayit[hidden]{display:none}
 .phIc>.ssImlec::before{content:"";position:absolute;left:-5px;top:8px;width:12px;height:12px;background:inherit;clip-path:polygon(0 0,100% 0,100% 45%,50% 100%,0 45%)}
 .phIc.kayitta .ssImlec{background:var(--kayit)}
+
+.ss.solu{grid-template-columns:auto minmax(0,1fr) auto}
+.ssSol{container-type:size;width:76px;display:flex;align-items:center;justify-content:center;border-right:1px solid var(--cizgi)}
+@container (max-height:71px){.ssSol .tekerlek{--cap:26px;width:72px;flex-direction:row;justify-content:center}}
