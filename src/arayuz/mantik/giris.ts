@@ -1,4 +1,4 @@
-import type { AsioBilgisi, AygitBilgisi } from '../../ortak/sozlesme.ts';
+import type { AsioBilgisi, GirisDuzeyi } from '../../ortak/sozlesme.ts';
 
 export interface KanalSecenegi { deger: string; ad: string; kanallar: number[] }
 const EN_COK_KANAL = 32;
@@ -14,17 +14,13 @@ export function kanalSecenekleri(sayi: number, adlar: readonly string[], secili:
   return l;
 }
 
-const SOZCUK_DISI = new Set(['asio', 'driver', 'surucu', 'mikrofon', 'microphone', 'float', 'audio', 'usb', 'gen', 'the', 'ses']);
-const sozcukler = (ad: string): string[] => ad.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(s => s.length > 1 && !SOZCUK_DISI.has(s));
-export function windowsKarsiligi(ad: string, girisler: readonly AygitBilgisi[]): AygitBilgisi | null {
-  const ara = new Set(sozcukler(ad)), puan = (g: AygitBilgisi): number => new Set(sozcukler(g.ad).filter(s => ara.has(s))).size, l = girisler.filter(g => g.kip !== 'asio');
-  const en = l.reduce<AygitBilgisi | null>((a, g) => puan(g) > (a ? puan(a) : 0) ? g : a, null);
-  return en ?? l.find(g => g.varsayilan) ?? l[0] ?? null;
-}
-
 export function bicimYaz(bicim: string): string {
   const m = /^(Int|Float)(\d+)LSB(\d*)$/.exec(bicim);
   return m ? `${m[3] || m[2]} bit${m[1] === 'Float' ? ' float' : ''}` : bicim;
 }
 const ms = (kare: number, oran: number): string => (kare * 1000 / oran).toFixed(1).replace('.', ',');
 export const asioOzeti = (a: AsioBilgisi): string => `Arabellek ${a.arabellek} örnek (${ms(a.arabellek, a.aygitOrani)} ms), sürücünün bildirdiği gecikme ${ms(a.gecikmeKare, a.aygitOrani)} ms.`;
+
+export const duzeyAdimi = (d: GirisDuzeyi): number => Math.max(1, d.adim);
+export const duzeySinirla = (d: GirisDuzeyi, x: number): number => Math.min(d.enCok, Math.max(d.enAz, Math.round(x)));
+export const duzeyYaz = (db: number): string => `${db < 0 ? '−' : ''}${Math.abs(Math.round(db * 10) / 10).toString().replace('.', ',')} dB`;

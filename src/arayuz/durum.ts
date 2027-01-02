@@ -594,6 +594,11 @@ export const mikrofonSec = (id: string | null, kip: SesKipi): Promise<unknown> =
 export const kulaklikSec = (id: string | null): Promise<unknown> => cagir(kopru().cikisSec(id), 'cikis');
 export const girisKanalSec = (kanallar: number[]): Promise<unknown> => cagir(kopru().girisKanal(kanallar), 'giris');
 export const surucuPaneli = (): Promise<unknown> => cagir(kopru().surucuPaneli());
+let duzeySon: number | null = null, duzeyIsi: Promise<void> | null = null;
+export function girisDuzeyKoy(db: number): Promise<void> {
+  duzeySon = db;
+  return duzeyIsi ??= (async () => { try { while (duzeySon !== null) { const x = duzeySon; duzeySon = null; await cagir(kopru().girisDuzeyKoy(x), 'giris'); } } finally { duzeyIsi = null; } })();
+}
 export const aygitYenile = (): Promise<unknown> => cagir(kopru().aygitYenile(), 'aygit');
 export const sesAciliyor = (s: SesDurumu | null): boolean => !s || s.girisAciliyor || s.cikisAciliyor;
 

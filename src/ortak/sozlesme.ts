@@ -11,12 +11,15 @@ export type SesKipi = 'paylasimli' | 'ozel' | 'asio' | 'sahte';
 export interface AygitBilgisi { id: string; ad: string; yon: 'giris' | 'cikis'; varsayilan: boolean; kip: SesKipi; oran: number; kanal: number; bluetooth: boolean }
 export interface AsioBilgisi { aygitOrani: number; arabellek: number; oneri: number; gecikmeKare: number; bicim: string; kanalSayisi: number; kanalAdlari: string[] }
 
+export interface GirisDuzeyi { db: number; enAz: number; enCok: number; adim: number }
+
 export type AygitKomut = { no: number } & (
   | { k: 'listele' }
   | { k: 'cikisAc'; id: string | null; kip: 'paylasimli' | 'sahte'; oran: number; boru: string; sir: string }
   | { k: 'cikisKapat' }
   | { k: 'girisAc'; id: string | null; kip: SesKipi; oran: number; kanallar: number[]; arabellek?: number; oneri?: number }
   | { k: 'panel' }
+  | { k: 'duzey'; id: string | null; db?: number }
   | { k: 'girisKapat' }
   | { k: 'kayitHazirla' }
   | { k: 'kayitBasla'; kayit: Kimlik; yol: string; gunlukYol: string; kopyaYol: string | null; yedekKlasor: string | null }
@@ -29,7 +32,7 @@ export type AygitKomut = { no: number } & (
 export type AygitOlay =
   | { t: 'yanit'; no: number; tamam: boolean; kod?: string; ileti?: string;
       aygitlar?: AygitBilgisi[]; listeHatasi?: string | null; izleniyor?: boolean;
-      oran?: number; aygitOrani?: number; kanal?: number; arabellek?: number; gecikmeKare?: number; asio?: AsioBilgisi | null }
+      oran?: number; aygitOrani?: number; kanal?: number; arabellek?: number; gecikmeKare?: number; asio?: AsioBilgisi | null; duzey?: GirisDuzeyi | null }
   | { t: 'girisBilgi'; asio: AsioBilgisi }
   | { t: 'olcer'; tepe: number[]; rms: number[]; kirpma: boolean }
   | { t: 'saat'; nesil: number; duyulan: Ornek; qpc: number; aclik: number }
@@ -132,7 +135,7 @@ export interface SesDurumu {
   hazir: boolean; hata: string | null; girisler: AygitBilgisi[]; cikislar: AygitBilgisi[];
   giris: string | null; cikis: string | null; girisKip: SesKipi; girisOran: number | null; aygitOrani: number | null; projeOrani: number;
   girisAciliyor: boolean; cikisAciliyor: boolean; girisKoptu: boolean; cikisKoptu: boolean;
-  girisKanallar: number[]; girisKanalSayisi: number | null; asio: AsioBilgisi | null; windowsOner: boolean;
+  girisKanallar: number[]; girisKanalSayisi: number | null; asio: AsioBilgisi | null; windowsOner: boolean; girisDuzeyi: GirisDuzeyi | null;
 }
 export interface YoutubeSonucu { onceki: number | null; gercekTepeDb: number | null; kisilanDb: number; durum: 'oldu' | 'ezilirdi' | 'kisildi' | 'cokKisik' | 'sessiz' }
 export interface AktarSonu { lufs?: number | null; tepeDb?: number | null; dosyaAdi?: string; klasorAdi?: string; klasorVar?: true; toplam?: number; vazgecildi?: true; ileti?: string; notlar?: string[] }
@@ -172,7 +175,7 @@ export interface KopruApi {
   videoAdresi(video: Kimlik): Promise<Sonuc<VideoBilgisi>>;
   tepeler(belge: Kimlik, kanal: number, bas: number, son: number, sutun: number): Promise<Sonuc<Float32Array>>;
   sesDurumu(): Promise<SesDurumu>; girisSec(id: string | null, kip: SesKipi): Promise<Sonuc>; cikisSec(id: string | null): Promise<Sonuc>;
-  girisKanal(kanallar: number[]): Promise<Sonuc>; surucuPaneli(): Promise<Sonuc>;
+  girisKanal(kanallar: number[]): Promise<Sonuc>; surucuPaneli(): Promise<Sonuc>; girisDuzeyKoy(db: number): Promise<Sonuc>;
   cal(konum: Ornek, dongu?: [Ornek, Ornek]): Promise<Sonuc>; dur(): Promise<Sonuc>;
   aygitYenile(): Promise<Sonuc<null>>;
   alimDinle(alim: Kimlik): Promise<Sonuc<{ bas: Ornek; son: Ornek }>>;

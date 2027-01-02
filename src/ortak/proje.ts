@@ -2,6 +2,7 @@ export type Kimlik = string;
 export type Ornek = number;
 export type KOrnek = number;
 export type Db = number | '-inf';
+export const TAVAN_USTU = 1.0001;
 export type Renk = string;
 export interface Kesir { pay: number; payda: number }
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };

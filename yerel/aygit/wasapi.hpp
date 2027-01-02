@@ -7,8 +7,10 @@
 #include <propsys.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <avrt.h>
+#include <mutex>
 #include <thread>
 #ifndef AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
 #define AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM 0x80000000
@@ -55,6 +57,21 @@ inline HRESULT aygitBul(const std::string& id, EDataFlow yon, Com<IMMDevice>& a)
   Com<IMMEndpoint> u; EDataFlow f = yon;
   if (FAILED(h = s->GetDevice(genis(id).c_str(), a.al())) || FAILED(h = a->QueryInterface(__uuidof(IMMEndpoint), u.alV())) || FAILED(h = u->GetDataFlow(&f)) || f != yon) return sesHizmetiHatasi(h) ? h : (HRESULT)0x80070490;
   return S_OK;
+}
+struct Duzey { bool var = false; float db = 0, enAz = 0, enCok = 0, adim = 0; };
+inline HRESULT girisDuzeyi(const std::string& id, const float* yeni, Duzey& d) {
+  if (id.rfind("sahte", 0) == 0) {
+    static std::mutex m; static float db = 34; std::lock_guard<std::mutex> l(m); if (GetEnvironmentVariableW(L"RESONA_SAHTE_DUZEY", nullptr, 0) == 0) return S_OK;
+    if (yeni) db = std::clamp(*yeni, 0.f, 60.f); d = {true, db, 0, 60, 1}; return S_OK;
+  }
+  ComOturum co; Com<IMMDevice> a; Com<IAudioEndpointVolume> v; DWORD donanim = 0; HRESULT h;
+  if (FAILED(h = aygitBul(id, eCapture, a)) || FAILED(h = a->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, v.alV())) || FAILED(h = v->QueryHardwareSupport(&donanim))) return h;
+  if (!(donanim & ENDPOINT_HARDWARE_SUPPORT_VOLUME)) return S_OK;
+  if (FAILED(h = v->GetVolumeRange(&d.enAz, &d.enCok, &d.adim))) return h;
+  if (d.enCok - d.enAz < 1) return S_OK;
+  if (yeni && FAILED(h = v->SetMasterVolumeLevel(std::clamp(*yeni, d.enAz, d.enCok), nullptr))) return h;
+  if (FAILED(h = v->GetMasterVolumeLevel(&d.db))) return h;
+  d.var = true; return S_OK;
 }
 class AygitIzleyici final : public IMMNotificationClient {
   std::atomic<int> ne_{0}; std::atomic<int64_t> son_{0}, ilk_{0}; std::atomic<bool> kayitli_{false};

@@ -5,7 +5,7 @@
 namespace resona {
 class SahteAsio final : public IASIO {
   std::string id_; std::atomic<ULONG> sayi_{1}; const DWORD parcacik_ = GetCurrentThreadId();
-  int tur_, kanal_, enAz_, enCok_, oneri_, adim_, gecikme_, boy_ = 0; double oran_ = 48000, ppm_; bool eski_, konumsuz_, dongu_, zamanli_ = false;
+  const float kat_ = (float)std::max(1, sayi("kat", 1)); int tur_, kanal_, enAz_, enCok_, oneri_, adim_, gecikme_, boy_ = 0; double oran_ = 48000, ppm_; bool eski_, konumsuz_, dongu_, zamanli_ = false;
   std::vector<int> acik_; std::vector<std::vector<uint8_t>> tampon_; ASIOCallbacks geri_{}; HANDLE dur_ = CreateEventW(nullptr, TRUE, FALSE, nullptr); std::thread is_; std::atomic<int64_t> konum_{0};
   static std::atomic<int>& acilis() { static std::atomic<int> a{0}; return a; }
 
@@ -25,7 +25,7 @@ class SahteAsio final : public IASIO {
       case ASIOSTInt16LSB: { const int16_t v = (int16_t)(x >> 8); yaz(&v, 2); break; }
       case ASIOSTInt24LSB: yaz(&x, 3); break;
       case ASIOSTInt32LSB: { const int32_t v = (int32_t)((uint32_t)x << 8); yaz(&v, 4); break; }
-      case ASIOSTFloat32LSB: { const float v = (float)x / 8388608.f; yaz(&v, 4); break; }
+      case ASIOSTFloat32LSB: { const float v = (float)x / 8388608.f * kat_; yaz(&v, 4); break; }
       case ASIOSTFloat64LSB: { const double v = (double)x / 8388608.0; yaz(&v, 8); break; }
       case ASIOSTInt32LSB16: { const int32_t v = x >> 8; yaz(&v, 4); break; }
       case ASIOSTInt32LSB18: { const int32_t v = x >> 6; yaz(&v, 4); break; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asioOzeti, bicimYaz, kanalSecenekleri, windowsKarsiligi } from '../../src/arayuz/mantik/giris.ts';
+import { asioOzeti, bicimYaz, duzeyAdimi, duzeySinirla, duzeyYaz, kanalSecenekleri } from '../../src/arayuz/mantik/giris.ts';
+import { floatKardesi, floatMi, kesinKarsilik, windowsKarsiligi } from '../../src/ortak/aygitAdi.ts';
 import { ayarKoy, kanallarGecerli, sesTercihiOku, type AygitAyari } from '../../src/ana/ses-tercihi.ts';
 import type { AygitBilgisi } from '../../src/ortak/sozlesme.ts';
 
@@ -16,6 +17,21 @@ describe('ASIO sürücüsünün Windows karşılığı', () => {
   const l = [aygit('a', 'NT1 5th Gen (Float) ASIO Driver', { kip: 'asio' }), aygit('b', 'Mikrofon (Realtek Audio)', { varsayilan: true }), aygit('c', 'Mikrofon (NT1 5th Gen)')];
   it('adı tutanı bulur', () => expect(windowsKarsiligi('NT1 5th Gen (Float) ASIO Driver', l)?.id).toBe('c'));
   it('tutan yoksa varsayılanı, o da yoksa hiçbirini verir', () => { expect(windowsKarsiligi('Focusrite USB ASIO', l)?.id).toBe('b'); expect(windowsKarsiligi('x', l.slice(0, 1))).toBeNull(); });
+});
+
+describe('Float sürücü', () => {
+  const f = aygit('f', 'NT1 5th Gen (Float) ASIO Driver', { kip: 'asio' }), t = aygit('t', 'NT1 5th Gen ASIO Driver', { kip: 'asio' }), b = aygit('b', 'Focusrite USB ASIO', { kip: 'asio' });
+  it('yalnız adı tutan kardeşi önerir', () => { expect(floatKardesi(t, [b, t, f])).toBe(f); expect(floatKardesi(f, [t, f])).toBeNull(); expect(floatKardesi(b, [t, f])).toBeNull(); });
+  it('Windows aygıtı Float sayılmaz', () => expect([f, t, aygit('w', 'Float mikrofon')].map(floatMi)).toEqual([true, false, false]));
+  it('ses ayarı için karşılık kesin değilse aygıt seçmez', () => {
+    expect(kesinKarsilik(f.ad, [f, aygit('c', 'Mikrofon (NT1 5th Gen)'), aygit('d', 'Mikrofon (Realtek)', { varsayilan: true })])?.id).toBe('c');
+    expect(kesinKarsilik(b.ad, [aygit('d', 'Mikrofon (Realtek)', { varsayilan: true })])).toBeNull();
+    expect(kesinKarsilik(f.ad, [aygit('c', 'Mikrofon (NT1 5th Gen)'), aygit('e', 'Mikrofon (2- NT1 5th Gen)')])).toBeNull();
+  });
+});
+
+describe('mikrofon düzeyi', () => {
+  it('sınırda kalır, tam dB yazar', () => { const d = { db: 34, enAz: 0, enCok: 60, adim: 1 }; expect([duzeySinirla(d, 70), duzeySinirla(d, -3), duzeySinirla(d, 33.6)]).toEqual([60, 0, 34]); expect([duzeyYaz(34), duzeyYaz(-2.06)]).toEqual(['34 dB', '−2,1 dB']); expect(duzeyAdimi({ ...d, adim: 0.03125 })).toBe(1); });
 });
 
 describe('ASIO bilgisi', () => {

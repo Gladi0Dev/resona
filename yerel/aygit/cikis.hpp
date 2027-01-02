@@ -182,7 +182,9 @@ private:
           FAILED(h = c->GetService(__uuidof(IAudioRenderClient), r.alV())) || FAILED(h = c->GetService(__uuidof(IAudioClock), saat.alV())) || FAILED(h = saat->GetFrequency(&hiz)) || !hiz) return FAILED(h) ? h : E_FAIL;
       c->GetStreamLatency(&gec); arabellek = (int)boy; gecikme = (int)(gec * oran / 10000000) + std::min((int)boy, oran * DOLUM_MS / 1000); return S_OK;
     };
-    if (FAILED(h = ac())) { wasapiHata(h, kod, ileti); acilis = 2; CloseHandle(olay); return; }
+    h = ac();
+    for (int n = 0; n < 6 && h == AUDCLNT_E_DEVICE_IN_USE && WaitForSingleObject(dur_, 250) == WAIT_TIMEOUT; n++) { if (b.p) { CoTaskMemFree(b.p); b.p = nullptr; } saat.birak(); r.birak(); c.birak(); h = ac(); }
+    if (FAILED(h)) { wasapiHata(h, kod, ileti); if (kod == "aygitMesgul") ileti = "Kulaklık çıkışı şu an meşgul. Başka bir kulaklık seç ya da onu kullanan programı kapat. Boşalınca kendiliğinden bağlanır."; acilis = 2; CloseHandle(olay); return; }
     std::vector<float> t((size_t)boy * 2); int64_t s = 0; ProAudio pa;
     auto doldur = [&]() -> HRESULT {
       UINT32 dolu = 0; HRESULT x = c->GetCurrentPadding(&dolu); if (FAILED(x)) return x;

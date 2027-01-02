@@ -12,7 +12,7 @@
 
 ## Neler yapıyor?
 
-- **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez.
+- **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez. Mikrofonun sesi, destekliyorsa panelden bir tekerlekle açılıp kısılır.
 - **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
 - **İşaretler (marker):** Çalarken ya da kaydederken `M`'ye bas, o ana bayrak dikilir. Adını ve rengini değiştir, listeden tıklayıp oraya git.
 - **Sesi güzelleştir:** On dertten seninkini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, yankılı oda, vızıltı, sertçe çıkan S. Önce ve Sonra'yı eşit yükseklikte dinle.

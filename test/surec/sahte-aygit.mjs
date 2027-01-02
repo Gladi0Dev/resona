@@ -124,7 +124,8 @@ function komut(o) {
   if (hizmet?.startsWith('kop') && giris && o.k === 'listele') { giris = false; for (const yon of ['cikis', 'giris']) yolla({ t: 'koptu', yon, kod: 'aygitKoptu', ileti: 'Ses aygıtının bağlantısı koptu ya da ayarı değişti.' }); }
   if (hizmet?.endsWith('liste') && o.k === 'listele') return y({ aygitlar: [], listeHatasi: HIZMET });
   if (hizmet === 'baska' && (o.k === 'girisAc' || o.k === 'cikisAc')) return ret('aygitKoptu', 'Ses aygıtının bağlantısı koptu ya da ayarı değişti.');
-  if (hizmet && (o.k === 'girisAc' || (o.k === 'cikisAc' && hizmet !== 'giris'))) return ret('sesHizmeti', HIZMET);
+  if (hizmet === 'mesgul' && o.k === 'cikisAc') return ret('aygitMesgul', 'Kulaklık çıkışı şu an meşgul.');
+  if (hizmet && hizmet !== 'mesgul' && (o.k === 'girisAc' || (o.k === 'cikisAc' && hizmet !== 'giris'))) return ret('sesHizmeti', HIZMET);
   switch (o.k) {
     case 'listele': return y({ aygitlar: ['giris', 'cikis'].map(yon => ({ id: `sahte-${yon}`, ad: yon === 'giris' ? 'Sahte mikrofon' : 'Sahte kulaklık', yon, varsayilan: true, kip: 'sahte', oran: 48000, kanal: yon === 'giris' ? 1 : 2, bluetooth: false })).concat(process.env.SAHTE_IKINCI ? [{ id: 'sahte-ikinci', ad: 'Sahte ikinci mikrofon', yon: 'giris', varsayilan: false, kip: 'sahte', oran: 48000, kanal: 2, bluetooth: false }] : []) });
     case 'cikisAc':

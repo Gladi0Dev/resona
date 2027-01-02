@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Alim, Db, Kimlik, Klip, Medya, Proje, SesBelgesi } from '../ortak/proje.ts';
+import { TAVAN_USTU } from '../ortak/proje.ts';
 import type { AygitOlay, Islem, KopruOlay, MiksGoruntusu } from '../ortak/sozlesme.ts';
 import { alimKur, alimYerlestir, belgeKur, islemKur, kayitIzi, kayitUyarilari, ozgunSes, replikAdi, replikKlipleri } from '../cekirdek/islemler.ts';
 import { dosyaOzeti, kurtarmaMedyasi, muhurle, WavDosya } from '../cekirdek/wavDosya.ts';
@@ -256,7 +257,7 @@ export class Kayit {
       if (b.neden === 'koptu') iletiler.unshift(`${this.ses.durum.girisKip === 'asio' ? this.kopma : 'Kayıt yarıda kesildi'}. O ana kadarki ses kaydedildi (${sure}).`);
       if (b.neden === 'disk') iletiler.unshift(`${b.sha256 ? 'Diske yazılamadı' : 'Kayıt yazıcısı çalıştırılamadı'}, kayıt durdu. O ana kadarki ses güvende (${sure}).`);
       if (tepe === 0) iletiler.push(`${this.ses.girisAdi === null ? 'Mikrofondan' : `“${this.ses.girisAdi}” mikrofonundan`} hiç ses gelmedi, bu kayıt boş. Mikrofonu sessizden çıkar ya da başkasını seç.`);
-      else if (tepe >= 0.999) iletiler.push('Ses tepede kırpılmış olabilir. Mikrofon kazancını düşürüp yeniden kaydet.');
+      else if (tepe >= 0.999 && tepe <= TAVAN_USTU) iletiler.push('Ses tepede kırpılmış olabilir. Mikrofon kazancını düşürüp yeniden kaydet.');
       if (s.duyulan === null) iletiler.push('Kaydın çizelgedeki yeri kesin ölçülemedi. Dinleyip denetle.');
       const belge = belgeKur(medya), i = yerlestir(p, medya, belge, s.replik, s.iz, s.ref, s.duyulan ?? s.calBas, tepe, {});
       if (!i) throw new Error('kayıt projeye eklenemedi');
@@ -300,7 +301,7 @@ function yerlestir(p: Proje, medya: Medya, belge: SesBelgesi, replik: Kimlik | n
     for (const k of p.klipler) if (k.iz === iz.iz.id && !kendi.has(k.id) && k.bas < r.giris) bas = Math.max(bas, Math.min(k.bas + k.uzunluk, r.giris));
   }
   const dosyaBas = Math.min(s.ornekSayisi - 1, Math.max(0, Math.round((bas - duyulan) * oran)));
-  const alim = alimKur(medya, belge, { dosyaBas, dosyaBoy: s.ornekSayisi - dosyaBas, tepe: dbYaz(tepe), kirpma: tepe >= 0.999, ...ek });
+  const alim = alimKur(medya, belge, { dosyaBas, dosyaBoy: s.ornekSayisi - dosyaBas, tepe: dbYaz(tepe), kirpma: tepe >= 0.999 && tepe <= TAVAN_USTU, ...ek });
   return alimYerlestir(p, { medya, belge, alim, replik: r?.id ?? null, iz: hedefIz !== null && !iz.yeni ? iz.iz.id : null, konum: duyulan + Math.round(dosyaBas / oran) });
 }
 

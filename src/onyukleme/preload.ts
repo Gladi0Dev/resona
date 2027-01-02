@@ -37,6 +37,7 @@ const api: KopruApi = {
   cikisSec: (id: string | null) => c('cikisSec', id),
   girisKanal: (kanallar: number[]) => c('girisKanal', kanallar),
   surucuPaneli: () => c('surucuPaneli'),
+  girisDuzeyKoy: (db: number) => c('girisDuzeyKoy', db),
   aygitYenile: () => c('aygitYenile'),
   cal: (konum: number, dongu?: [number, number]) => c('cal', konum, dongu ?? null),
   alimDinle: (alim: string) => c('alimDinle', alim),

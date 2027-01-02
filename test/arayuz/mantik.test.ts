@@ -294,7 +294,7 @@ describe('yazım, düzey, renk', () => {
     for (let s = 0.5; s <= 100; s += 0.5) { const d = surguden(s) as number; expect(d).toBeGreaterThanOrEqual(onceki); onceki = d; expect(surguye(d)).toBeCloseTo(s, 0); }
     expect(dbYaz(-3)).toBe('−3,0 dB'); expect(dbYaz('-inf')).toBe('Kapalı');
   });
-  it('ölçer bölgeleri', () => { expect([0, 0.01, 0.2, 0.7, 1].map(t => bolge(t, false))).toEqual(['sessiz', 'az', 'karar', 'yuksek', 'patladi']); expect(bolge(0.1, true)).toBe('patladi'); expect(olcekYeri(-Infinity)).toBe(0); });
+  it('ölçer bölgeleri', () => { expect([0, 0.01, 0.2, 0.7, 1].map(t => bolge(t, false))).toEqual(['sessiz', 'az', 'karar', 'yuksek', 'patladi']); expect(bolge(0.1, true)).toBe('patladi'); expect([bolge(2, true, true), bolge(1, false, true), bolge(1, true, true)]).toEqual(['tasti', 'yuksek', 'patladi']); expect(olcekYeri(-Infinity)).toBe(0); });
   it('her renkte dalga ve yazı okunur', () => {
     for (const c of ['#000000', '#FFFFFF', '#4C8DFF', '#F2A541', '#101112', '#FF0000', 'bozuk']) { const t = turet(c); expect(kontrast(t.dalga, t.govde)).toBeGreaterThanOrEqual(4.4); expect(kontrast('#E8E8E4', t.baslik)).toBeGreaterThanOrEqual(4.4); }
   });

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AygitBilgisi, SesDurumu, SesKipi } from '../../ortak/sozlesme.ts';
 import { aygitAnahtari, aygitYenile, canli, girisKanalSec, kayitta, kulaklikSec, mikrofonSec, sesAciliyor, surucuPaneli, tercihKoy, useArayuz } from '../durum.ts';
-import { asioOzeti, bicimYaz, kanalSecenekleri, windowsKarsiligi } from '../mantik/giris.ts';
+import { floatKardesi, floatMi, windowsKarsiligi } from '../../ortak/aygitAdi.ts';
+import { TAVAN_USTU } from '../../ortak/proje.ts';
+import { asioOzeti, bicimYaz, kanalSecenekleri } from '../mantik/giris.ts';
 import { bolge, dbye, olcekYeri, type Bolge } from '../mantik/seviye.ts';
 import { oranYaz } from '../mantik/yazim.ts';
 import { Panel, Simge, useHerKare } from './ortak.tsx';
+import { Tekerlek } from './Tekerlek.tsx';
 import asioUyumlu from '../gorsel/asio-uyumlu.svg';
 
 const OLU = 'Mikrofon açık ama hiç ses gelmiyor. Sessizden çıkar ya da başkasını seç.';
 const SOZ: Record<Bolge | 'kapali', string> = {
   kapali: 'Mikrofondan ses gelmiyor.', sessiz: 'Mikrofon açık. Konuşunca çubuk yükselir.', az: 'Sesin az geliyor. Mikrofona yaklaş ya da mikrofonun ayarını aç.',
   karar: 'Ses iyi.', yuksek: 'Biraz yüksek. Mikrofondan az uzaklaş.', patladi: 'Ses patlıyor. Mikrofonun ayarını kıs, bu kayıt bozuk çıkar.',
+  tasti: 'Ses tavanı aşıyor ama kayıt bozulmaz. Sonradan kısman yeter.',
 };
 
 function useUzunAcilis(): boolean {
@@ -24,22 +28,24 @@ function useSecim(): [string | null, (deger: string, is: Promise<unknown>) => vo
 }
 
 function Olcer() {
-  const aciliyor = useUzunAcilis(), olu = useArayuz(s => s.girisOlu);
-  const dolgu = useRef<HTMLDivElement>(null), [b, bKoy] = useState<Bolge | 'kapali'>('kapali'), tut = useRef({ tepe: 0, ms: 0, patladiMs: -1e9, bolgeTepe: 0, bolgeMs: 0 });
+  const aciliyor = useUzunAcilis(), olu = useArayuz(s => s.girisOlu), yuzer = useArayuz(s => !!s.ses?.asio?.bicim.startsWith('Float')), duzey = useArayuz(s => s.ses?.girisDuzeyi ?? null), kayitli = useArayuz(s => kayitta(s)), acilirken = useArayuz(s => sesAciliyor(s.ses)), sonDuzey = useRef(duzey);
+  if (!acilirken) sonDuzey.current = duzey;
+  const gosterilen = acilirken ? sonDuzey.current : duzey;
+  const dolgu = useRef<HTMLDivElement>(null), [b, bKoy] = useState<Bolge | 'kapali'>('kapali'), tut = useRef({ tepe: 0, ms: 0, patladiMs: -1e9, tastiMs: -1e9, bolgeTepe: 0, bolgeMs: 0 });
   useHerKare(() => {
     const e = dolgu.current, t = tut.current, simdi = performance.now(), o = canli.olcer, var_ = o.anMs > 0 && simdi - o.anMs < 800;
     if (!e) return;
     const tepe = var_ ? o.tepe : 0;
     if (tepe >= t.tepe || simdi - t.ms > 1200) { t.tepe = tepe; t.ms = simdi; }
     if (tepe >= t.bolgeTepe || simdi - t.bolgeMs > 900) { t.bolgeTepe = tepe; t.bolgeMs = simdi; }
-    if (var_ && o.kirpma) t.patladiMs = simdi;
+    if (var_ && tepe > TAVAN_USTU) t.tastiMs = simdi; else if (var_ && o.kirpma) t.patladiMs = simdi;
     e.style.setProperty('--dolu', String(olcekYeri(dbye(tepe))));
     e.style.setProperty('--tepe', String(olcekYeri(dbye(t.tepe))));
-    const y = !var_ ? 'kapali' : bolge(t.bolgeTepe, simdi - t.patladiMs < 2500);
+    const y = !var_ ? 'kapali' : simdi - t.tastiMs < 2500 ? 'tasti' : bolge(t.bolgeTepe, simdi - t.patladiMs < 2500, yuzer);
     if (y !== b) bKoy(y);
   });
   return <><div className={`olcer ${b}`}><div className="olcC" ref={dolgu}><i /><b /></div>
-    <ul aria-hidden="true"><li className={b === 'yuksek' || b === 'patladi' ? 'acik' : ''}>Çok yüksek</li><li className={b === 'karar' ? 'acik' : ''}>Tam kararında</li><li className={b === 'az' ? 'acik' : ''}>Az</li></ul></div>
+    <ul aria-hidden="true"><li className={b === 'yuksek' || b === 'tasti' || b === 'patladi' ? 'acik' : ''}>Çok yüksek</li><li className={b === 'karar' ? 'acik' : ''}>Tam kararında</li><li className={b === 'az' ? 'acik' : ''}>Az</li></ul>{gosterilen && <Tekerlek duzey={gosterilen} kapali={kayitli || acilirken} />}</div>
     <p className={b === 'patladi' || b === 'yuksek' || (olu && b === 'sessiz') ? 'not uyari' : 'not'} role="status">{aciliyor ? 'Mikrofon açılıyor…' : olu && b === 'sessiz' ? OLU : SOZ[b]}</p></>;
 }
 
@@ -54,8 +60,8 @@ export function GirisPaneli({ boy }: { boy?: number | undefined }) {
   const girisler = ses?.girisler ?? [], cikislar = ses?.cikislar.filter(a => a.kip !== 'asio') ?? [];
   const secilen = girisler.find(a => a.id === ses?.giris && a.kip === ses.girisKip) ?? (ses?.giris === null ? girisler.find(a => a.varsayilan) : undefined);
   const cikis = cikislar.find(a => a.id === ses?.cikis) ?? (ses?.cikis === null ? cikislar.find(a => a.varsayilan) : undefined);
-  const asiolar = girisler.filter(a => a.kip === 'asio'), pencereler = girisler.filter(a => a.kip !== 'asio'), asio = bilgi?.asio ?? null, asioSecili = secilen?.kip === 'asio', karsilik = ses?.windowsOner && secilen ? windowsKarsiligi(secilen.ad, girisler) : null;
-  const secenek = (a: AygitBilgisi) => <option key={aygitAnahtari(a)} value={aygitAnahtari(a)}>{a.ad}{kipEki(a)}</option>;
+  const asiolar = girisler.filter(a => a.kip === 'asio').sort((a, b) => Number(floatMi(b)) - Number(floatMi(a))), kardes = secilen ? floatKardesi(secilen, girisler) : null, pencereler = girisler.filter(a => a.kip !== 'asio'), asio = bilgi?.asio ?? null, asioSecili = secilen?.kip === 'asio', karsilik = ses?.windowsOner && secilen ? windowsKarsiligi(secilen.ad, girisler) : null;
+  const secenek = (a: AygitBilgisi) => <option key={aygitAnahtari(a)} value={aygitAnahtari(a)}>{a.ad}{kipEki(a)}{floatMi(a) ? ' (önerilen)' : ''}</option>;
   const kanallar = ses && bilgi?.girisKanalSayisi ? kanalSecenekleri(bilgi.girisKanalSayisi, asio?.kanalAdlari ?? [], ses.girisKanallar) : [];
   const kopuk = !!ses && (ses.girisKoptu || ses.cikisKoptu), sorun = !!ses && !sesAciliyor(ses) && (kopuk || !!ses.hata || !girisler.length || !cikislar.length);
   return <Panel ad="giris" ozet={ses?.girisKoptu ? 'mikrofon koptu' : secilen?.ad ?? 'mikrofon yok'} sinif="giris" boy={boy}>
@@ -69,6 +75,7 @@ export function GirisPaneli({ boy }: { boy?: number | undefined }) {
           {(!secilen || ses?.girisKoptu) && <option value="" disabled>{ses?.girisKoptu ? 'Bağlantı koptu' : girisler.length ? 'Mikrofon seç' : 'Mikrofon bulunamadı'}</option>}
           {asiolar.length ? <><optgroup label="ASIO">{asiolar.map(secenek)}</optgroup><optgroup label="Windows">{pencereler.map(secenek)}</optgroup></> : pencereler.map(secenek)}
         </select></label>
+      {kardes && !kopuk && <><p className="uyN"><Simge ad="uyar" />Bu sürücüde patlayan ses sonradan düzelmez. Float olanı önerilir.</p><div className="yenileS"><button className="dg kck vurgulu" disabled={kapali || sesAciliyor(ses)} title={kardes.ad} onClick={() => void mikrofonSec(kardes.id, kardes.kip)}>Float’a geç</button></div></>}
       {karsilik && <div className="yenileS"><button className="dg kck vurgulu windowsla" disabled={kapali} title={`Mikrofonu ASIO olmadan açar: ${karsilik.ad}`} onClick={() => void mikrofonSec(karsilik.id, karsilik.kip)}>Windows ile aç</button></div>}
       {bilgi?.aygitOrani ? <p className="k s2 oran">Gerçek hız: <b>{oranYaz(bilgi.aygitOrani)}</b>{asio ? `, ${bicimYaz(asio.bicim)}` : ''}{bilgi.girisOran && bilgi.girisOran !== bilgi.aygitOrani ? `. Windows ${oranYaz(bilgi.girisOran)} olarak çeviriyor.` : bilgi.aygitOrani !== bilgi.projeOrani ? `. Proje ${oranYaz(bilgi.projeOrani)}.` : ''}{asio ? <><br />{asioOzeti(asio)}</> : null}</p> : null}
       {kanallar.length > 0 && ses && <label><span>Kanal</span>

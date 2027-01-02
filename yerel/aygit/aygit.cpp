@@ -251,6 +251,15 @@ class Program {
       else if (!giris || giris->kip != "asio" || giris->acilis != 1 || giris->bitti) yanit(no, false, "girisYok", "Önce bir ASIO sürücüsü aç.");
       else { giris->panelAc(); yanit(no, true); }
     }
+    else if (k == "duzey") {
+      double e = 0; const bool koy = j.sayi("db", e); if (koy && !(e >= -200 && e <= 200)) return yanit(no, false, "gecersiz", "Ses düzeyi geçersiz."), true;
+      if (koy && kayit) return yanit(no, false, "kayitVar", "Kayıt sürerken mikrofonun sesi değişmez."), true;
+      std::thread([no, koy, e, id = j.yazi("id")] {
+        Duzey d; const float y = (float)e; const HRESULT h = girisDuzeyi(id, koy ? &y : nullptr, d);
+        if (FAILED(h)) return yanit(no, false, "duzey", "Mikrofonun sesi ayarlanamadı: " + hataMetni((DWORD)h));
+        cikti->yaz(Yaz().s("t", "yanit").n("no", no).b("tamam", true).ham("duzey", d.var ? "{\"db\":" + Yaz::kisa(d.db) + ",\"enAz\":" + Yaz::kisa(d.enAz) + ",\"enCok\":" + Yaz::kisa(d.enCok) + ",\"adim\":" + Yaz::kisa(d.adim) + "}" : "null").bitir());
+      }).detach();
+    }
     else if (k == "girisKapat") { girisKapatlar.push_back(no); if (kayit) { sonlandir("istek"); girisKapanacak = true; } else girisBirak(); }
     else if (k == "kayitHazirla") kayitHazirla(no);
     else if (k == "kayitBasla") kayitBasla(no, j);

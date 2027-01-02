@@ -39,6 +39,10 @@ try {
   fs.writeFileSync(bozuk, 'giris'); await u.k_('girisSec', 'sahte-giris', 'sahte'); await panelde('Bu mikrofon açılamadı', 5000);
   denet('yalnız mikrofon açılmıyorsa kulaklık da bozuk demez', await metin() === 0 && /Başka bir mikrofon seç/.test(await panel()), await panel()); await resim('tek');
   fs.unlinkSync(bozuk); await u.kadar(acik, 14000);
+  fs.writeFileSync(bozuk, 'mesgul'); await u.k_('cikisSec', 'sahte-cikis'); await panelde('çıkışı şu an meşgul', 5000);
+  denet('kulaklık meşgulken mikrofon açık kalır', (await ses()).hazir); await u.js('__o = __o.filter(o => o.t !== "ses"); true'); await bekle(12500);
+  denet('meşgul kulaklığı arkada dener, ekran oynamaz', (await u.olaylar('ses')).length >= 1 && (await u.olaylar('ses')).every(o => !o.ses.cikisAciliyor && o.ses.hata));
+  fs.unlinkSync(bozuk); await u.kadar(acik, 14000); denet('boşalınca kulaklık kendiliğinden bağlanır', !(await ses()).hata);
   denet('konsol temiz', !u.konsol.length, u.konsol.join(' | '));
 } catch (e) { denet('akış', false, `${e.stack}\n${u.cikti.slice(-800)}`); await resim('hata'); } finally { await u.kapat(); }
 bitir();

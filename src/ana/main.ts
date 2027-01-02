@@ -27,7 +27,7 @@ import { Oda } from './oda.ts';
 import { odaOturumu } from './oda-ag.ts';
 import { bosProjeyiSil, Oturum, projeOzeti, type OturumAyari } from './oturum.ts';
 import { KOKEN, protokoluKur, semayiTanit } from './protokol.ts';
-import { ayirAyari, bosOlur, davetMetni, dilim, dizge, donusAyari, gidisAyari, guzelAyari, islem, kanallar, karsilastirma, kimlik, kimlikListesi, kip, klipListesi, mantik, odaAcAyari, odaAdi, odaUyesi, ornek, sarmaHizi, secenek, tam, type Denet } from './sema.ts';
+import { ayirAyari, bosOlur, davetMetni, dilim, dizge, donusAyari, gidisAyari, guzelAyari, islem, kanallar, karsilastirma, kimlik, kimlikListesi, kip, klipListesi, mantik, odaAcAyari, odaAdi, odaUyesi, ornek, sarmaHizi, sayi, secenek, tam, type Denet } from './sema.ts';
 import { Ses } from './ses.ts';
 import { BOS_TERCIH, sesTercihiOku, type SesTercihi } from './ses-tercihi.ts';
 import { yetis } from './yetis.ts';
@@ -503,6 +503,7 @@ function ipcKur(): void {
   k('cikisSec', [bosOlur(dizge(1000))], async id => { if (kayit.suruyor) kayitsiz(); await ses.cikisSec(id); return tamam; });
   k('girisKanal', [kanallar], async l => { if (kayit.suruyor) kayitsiz(); await ses.girisKanal(l); return tamam; });
   k('surucuPaneli', [], async () => { if (kayit.suruyor) kayitsiz(); await ses.surucuPaneli(); return tamam; });
+  k('girisDuzeyKoy', [sayi(-200, 200)], async db => { if (kayit.suruyor) kayitsiz(); await ses.girisDuzeyKoy(db); return tamam; });
   k('aygitYenile', [], async () => { kayitsiz(); await ses.yenile(); return tamam; });
   k('cal', [ornek, dilim], async (konum, dongu) => {
     const son = projeUzunlugu(kayitsiz().proje);

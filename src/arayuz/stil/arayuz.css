@@ -196,13 +196,18 @@ textarea{background:var(--kuyu);border:1px solid var(--cizgi);border-radius:6px;
 .olcC{width:40px;position:relative;background:var(--kuyu);overflow:hidden;--dolu:0;--tepe:0}
 .olcC i{position:absolute;inset:0;background:linear-gradient(0deg,#4E8F62 0 60%,var(--iyi) 60% 90%,var(--uyari) 90% 98%,var(--kayit) 98%);clip-path:inset(calc((1 - var(--dolu))*100%) 0 0 0)}
 .olcC b{position:absolute;left:0;right:0;height:2px;background:var(--metin1);bottom:calc(var(--tepe)*100% - 2px)}
-.olcer ul{width:120px;position:relative;font-size:13px;line-height:18px;color:var(--metin3)}
+.olcer ul{width:120px;flex:0 1 auto;position:relative;font-size:13px;line-height:18px;color:var(--metin3)}
 .olcer ul::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(0deg,var(--kenar) 0 calc(60% - 1px),transparent 0 calc(60% + 1px),var(--iyi) 0 calc(90% - 1px),transparent 0 calc(90% + 1px),var(--uyari) 0)}
 .olcer li{position:absolute;left:0;padding-left:13px;display:flex;align-items:center}
 .olcer li:nth-child(1){top:0;height:18px}
 .olcer li:nth-child(2){top:calc(10% + 8px);bottom:calc(60% + 1px);min-height:18px}
 .olcer li:nth-child(3){top:calc(40% + 1px);bottom:0}
 .olcer li.acik{color:var(--metin1);font-weight:600}
+.tekerlek{flex:none;width:60px;align-self:center;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}
+.tekerlek i{width:48px;height:48px;border-radius:50%;position:relative;background:conic-gradient(from -135deg,var(--vurgu) 0 var(--dolu),var(--kuyu) var(--dolu) 270deg,transparent 270deg)}
+.tekerlek i::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--uzeri);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .08)}.tekerlek:hover i::before{filter:brightness(1.25)}
+.tekerlek b{position:absolute;inset:4px;transform:rotate(var(--aci))}.tekerlek b::after{content:"";position:absolute;left:calc(50% - 1.5px);top:3px;width:3px;height:12px;border-radius:2px;background:var(--metin1)}
+.tekerlek span{font-size:13px;line-height:18px;color:var(--metin1);font-variant-numeric:tabular-nums;white-space:nowrap}.tekerlek[aria-disabled=true]{opacity:.5;cursor:default}
 .alanlar{display:flex;flex-direction:column;gap:10px}
 .alanlar label{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px}
 .alanlar label>span{color:var(--metin2)}.bipS span{display:flex;align-items:center;gap:8px}.bipS input,.izSec input{accent-color:var(--vurgu);width:16px;height:16px;margin:0}

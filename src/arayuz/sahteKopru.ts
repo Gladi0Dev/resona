@@ -61,8 +61,8 @@ export function sahteKopru(): KopruApi {
   const son: ProjeOzeti[] = [['Tuz Rotası, bölüm 3', 0, 24, 21, 0], ['Tuz Rotası, bölüm 2', 1, 31, 31, 0], ['Kısa film: Merdiven', 5, 45, 12, 2], ['Kitap tanıtımı', 11, 3, 3, 0]].map(([ad, gun, replik, t, kurtarilan], i) => ({ kimlik: `sahte-${i}`, ad: ad as string, yol: `C:\\Belgeler\\Resona\\${ad}`, degisti: new Date(Date.now() - (gun as number) * 86400000).toISOString(), replik: replik as number, tamam: t as number, kurtarilan: kurtarilan as number }));
   const aygit = (id: string, ad: string, yon: 'giris' | 'cikis', ek: Partial<AygitBilgisi> = {}): AygitBilgisi => ({ id, ad, yon, varsayilan: false, kip: 'paylasimli', oran: 48000, kanal: 1, bluetooth: false, ...ek });
   let ses: SesDurumu = {
-    hazir: true, hata: null, girisAciliyor: false, cikisAciliyor: false, girisKoptu: false, cikisKoptu: false, giris: 'g1', cikis: 'c1', girisKip: 'paylasimli', girisOran: 48000, aygitOrani: 48000, projeOrani: 48000, girisKanallar: [0], girisKanalSayisi: 1, asio: null, windowsOner: false,
-    girisler: [aygit('g1', 'Mikrofon (NT1 5th Gen)', 'giris', { varsayilan: true }), aygit('g2', 'Kulaklık mikrofonu (WH-1000XM4)', 'giris', { bluetooth: true, oran: 16000 }), aygit('NT1 5th Gen (Float) ASIO Driver', 'NT1 5th Gen (Float) ASIO Driver', 'giris', { kip: 'asio', oran: 0, kanal: 0 })],
+    hazir: true, hata: null, girisAciliyor: false, cikisAciliyor: false, girisKoptu: false, cikisKoptu: false, giris: 'g1', cikis: 'c1', girisKip: 'paylasimli', girisOran: 48000, aygitOrani: 48000, projeOrani: 48000, girisKanallar: [0], girisKanalSayisi: 1, asio: null, windowsOner: false, girisDuzeyi: { db: 34, enAz: 0, enCok: 60, adim: 1 },
+    girisler: [aygit('g1', 'Mikrofon (NT1 5th Gen)', 'giris', { varsayilan: true }), aygit('g2', 'Kulaklık mikrofonu (WH-1000XM4)', 'giris', { bluetooth: true, oran: 16000 }), aygit('NT1 5th Gen ASIO Driver', 'NT1 5th Gen ASIO Driver', 'giris', { kip: 'asio', oran: 0, kanal: 0 }), aygit('NT1 5th Gen (Float) ASIO Driver', 'NT1 5th Gen (Float) ASIO Driver', 'giris', { kip: 'asio', oran: 0, kanal: 0 })],
     cikislar: [aygit('c1', 'Kulaklık (Realtek)', 'cikis', { varsayilan: true, kanal: 2 }), aygit('c2', 'Hoparlör (Realtek)', 'cikis', { kanal: 2 })],
   };
   const noktalar: (DonusNoktasi & { proje: Proje })[] = [];
@@ -179,6 +179,7 @@ export function sahteKopru(): KopruApi {
     cikisSec: async id => { ses = { ...ses, cikis: id }; yay({ t: 'ses', ses }); return tamam; },
     girisKanal: async girisKanallar => { ses = { ...ses, girisKanallar }; yay({ t: 'ses', ses }); return tamam; },
     surucuPaneli: async () => tamam,
+    girisDuzeyKoy: async db => { ses = { ...ses, girisDuzeyi: ses.girisDuzeyi && { ...ses.girisDuzeyi, db } }; yay({ t: 'ses', ses }); return tamam; },
     aygitYenile: async () => { await bekle(300); ses = { ...ses, hazir: true, hata: null, girisKoptu: false, cikisKoptu: false }; yay({ t: 'ses', ses }); return tamam; },
     alimDinle: async a => { const d = proje && alimDinleme(proje, a); if (!d) return hata('yok', 'Bu kayıt çalınamadı.'); calis(d.bas, d.son); return { tamam: true, deger: { bas: d.bas, son: d.son } }; },
     cal: async k => { calis(k); return tamam; },

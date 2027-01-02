@@ -1,13 +1,13 @@
-import type { Db } from '../../ortak/proje.ts';
+import { TAVAN_USTU, type Db } from '../../ortak/proje.ts';
 
 export const dbye = (tepe: number): number => (tepe > 0 ? 20 * Math.log10(tepe) : -Infinity);
 export const olcekYeri = (db: number): number => Math.min(1, Math.max(0, (db + 60) / 60));
 
-export type Bolge = 'sessiz' | 'az' | 'karar' | 'yuksek' | 'patladi';
+export type Bolge = 'sessiz' | 'az' | 'karar' | 'yuksek' | 'tasti' | 'patladi';
 export const AZ_DB = -24, YUKSEK_DB = -6, SESSIZ_DB = -50;
-export function bolge(tepe: number, kirpma: boolean): Bolge {
+export function bolge(tepe: number, kirpma: boolean, yuzer = false): Bolge {
   const d = dbye(tepe);
-  return kirpma || d >= -0.1 ? 'patladi' : d > YUKSEK_DB ? 'yuksek' : d >= AZ_DB ? 'karar' : d > SESSIZ_DB ? 'az' : 'sessiz';
+  return tepe > TAVAN_USTU ? 'tasti' : kirpma || (!yuzer && d >= -0.1) ? 'patladi' : d > YUKSEK_DB ? 'yuksek' : d >= AZ_DB ? 'karar' : d > SESSIZ_DB ? 'az' : 'sessiz';
 }
 
 export interface SessizlikTakibi { mikrofon: string; bas: number; son: number; duyuldu: boolean }

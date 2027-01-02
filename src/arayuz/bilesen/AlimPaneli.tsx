@@ -38,7 +38,7 @@ function KucukDalga({ belge, boy, renk }: { belge: string; boy: number; renk: st
 function Satir({ p, r, a, no, kullaniliyor, renk }: { p: Proje; r: Replik; a: Alim; no: number; kullaniliyor: boolean; renk: string }) {
   const dinlenen = useArayuz(s => s.dinlenen === a.id), kapali = useArayuz(s => kayitta(s));
   const boy = belgeBoyu(p, a.belge), ham = p.medya.find(m => m.id === a.hamMedya)?.kayit;
-  const notlar = [a.kirpma && 'Ses patlamış, yeniden kaydetmek daha iyi.', ham?.bosluklar.length ? 'Kayıtta kısa bir boşluk var.' : false, ham?.yarim && 'Yarım kalmıştı, kurtarıldı.', a.kisa && 'Replikten kısa.'].filter(Boolean);
+  const notlar = [a.kirpma && 'Ses patlamış, yeniden kaydetmek daha iyi.', !a.kirpma && a.tepe !== '-inf' && a.tepe > 0 && 'Ses tavanı aşmış ama bozulmamış, sesini kısman yeter.', ham?.bosluklar.length ? 'Kayıtta kısa bir boşluk var.' : false, ham?.yarim && 'Yarım kalmıştı, kurtarıldı.', a.kisa && 'Replikten kısa.'].filter(Boolean);
   return <li className={kullaniliyor ? 'alim secili' : 'alim'}>
     <span className="alimS" title={ham ? `${no}. tekrar, ${tarihYaz(ham.zaman)}` : `${no}. tekrar`}><b>{no}</b>{ham && <small>{saatYaz(ham.zaman)}</small>}</span>
     <button className="dg kare" disabled={kapali} aria-pressed={dinlenen} title={dinlenen ? 'Durdur' : 'Baştan sona dinle. Çizelge değişmez.'} aria-label={`Tekrar ${no}: ${dinlenen ? 'durdur' : 'dinle'}`} onClick={() => void alimDinle(a.id)}><Simge ad={dinlenen ? 'dur' : 'cal'} /></button>
