@@ -8,12 +8,13 @@
 
 **[İndir](https://github.com/Gladi0Dev/resona/releases/latest)** · Windows 10 ve 11 · Ücretsiz
 
-> Resona geliştirme aşamasında.
+> Resona geliştirme aşamasında, 1.0 henüz çıkmadı. İndirme sayfasındakiler geliştirme sürümüdür.
 
 ## Neler yapıyor?
 
 - **Kayıt:** Windows ses aygıtları ve ASIO. Replik replik ya da serbest kayıt, geri sayım, üç bip, prova, döngü. Yeni tekrar eskisini silmez. Mikrofonun sesi, destekliyorsa kaydın gittiği izin üstündeki tekerlekle açılıp kısılır.
-- **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, geri alma.
+- **Ekiple çalış:** Oyuncuya videoyu ve repliklerini tek dosyada gönder. O kaydeder, sana tek dosya geri yollar; açınca her kayıt yerine oturur.
+- **Kurgu:** Çok izli çizelge. Kesme, taşıma, kırpma, yumuşak giriş ve çıkış, her ize sağ/sol ayarı, geri alma.
 - **İşaretler (marker):** Çalarken ya da kaydederken `M`'ye bas, o ana bayrak dikilir. Adını ve rengini değiştir, listeden tıklayıp oraya git.
 - **Sesi güzelleştir:** On dertten seninkini seç, Resona ayarlasın: fan sesi, patlayan P ve B harfleri, yankılı oda, vızıltı, sertçe çıkan S. Önce ve Sonra'yı eşit yükseklikte dinle.
 - **Dışa aktar:** Bitmiş video, tek WAV ya da her iz ayrı WAV. 16, 24 ve 32 bit. İstersen sesi YouTube yüksekliğine getirir.
@@ -37,13 +38,13 @@
 
 - 1080p videoda kayıt ve çalma sırasında yaklaşık 700 MB bellek kullandığı ölçüldü. 4 GB bellekli bir bilgisayarda henüz denenmedi.
 - Bir dakikalık tek kanal kayıt yaklaşık 12 MB tutar. Eklediğin video da projeye kopyalanır.
-- İnternet gerekmez, ses bilgisayarından çıkmaz.
+- İnternet gerekmez, ses bilgisayarından çıkmaz. Tek istisnası Canlı Stüdyo: odaya girersen kayıtların şifrelenip oda sunucusu üstünden ekibine gider.
 
 ### Hazır kurulum
 
-Son sürüm [Releases](https://github.com/Gladi0Dev/resona/releases/latest) sayfasında, **Assets** bölümündedir.
+Hazır dosyalar [Releases](https://github.com/Gladi0Dev/resona/releases/latest) sayfasında, **Assets** bölümündedir. Bunlar 1.0 öncesi geliştirme sürümleridir.
 
-- **Resona-Kur-….exe** kurar. Yönetici izni istemez. `.resona` dosyasına çift tıklayınca proje açılır.
+- **Resona-Kur-….exe** kurar. Yönetici izni istemez. `.resona` ve `.resonapaket` dosyaları çift tıklayınca açılır.
 - **Resona-…-tasinabilir.zip** kurulmadan çalışır. Klasöre çıkar, `Resona.exe`'yi aç.
 
 Yeni sürümü eskisinin üstüne kur; projelerin ve ayarların durur. Resona'yı kaldırınca da projelerine dokunulmaz.
@@ -87,7 +88,7 @@ Ekranın üstündeki dört adımı sırayla izle.
 
 ![Düzelt: çok izli çizelge ve işaretler](gorsel/duzelt.png)
 
-Klipleri sürükle, kenarından kırp, `R` ile kes. İzin üstündeki **R** düğmesi açıkken bütün kayıtlar o ize gider. Kapatmak için yeniden bas.
+Klipleri sürükle, kenarından kırp, `R` ile kes. Klibin üst köşesindeki yuvarlağı içeri çekersen ses yumuşak girer ya da çıkar. İz başlığındaki **Orta** yazısını sağa sola sürükleyince ses o yana kayar. İzin üstündeki **R** düğmesi açıkken bütün kayıtlar o ize gider. Kapatmak için yeniden bas.
 
 ### 3. Sesi güzelleştir
 
@@ -107,23 +108,30 @@ Projeler `Belgeler\Resona` klasöründe durur ve kendiliğinden kaydedilir. Eski
 
 ## Ekiple çalışma
 
-**Projeyi yollamak için**
+Herkes kendi evinde kaydeder, dosyalar WhatsApp, Discord ya da Drive ile gidip gelir. İkisinde de Resona kurulu olmalı.
 
-1. **Dosya > Projeyi kapat**. Proje açıkken klasör tam kopyalanmaz, zip yapılamayabilir.
-2. `Belgeler\Resona` içindeki proje klasörünün tamamını kopyala ya da zip yapıp yolla. İçinden dosya seçme.
-3. Alan kişi klasörü bilgisayarına koyar (zip geldiyse önce çıkarır), **Proje aç**'a basıp içindeki `.resona` dosyasını seçer.
+**Yönetmen gönderir**
 
-Aynı projede çalışan iki kişinin kopyaları kendiliğinden birleşmez. Herkes kendi repliklerini kaydedip yalnız sesini yollasın.
+1. Videoyu ve altyazıyı ekle, **Dosya > Oyuncuya gönder**'e bas.
+2. Oyuncunun adını yaz, okuyacağı karakterleri işaretle, dosyayı kaydedip yolla.
 
-**Yalnız sesini yollamak için**
+**Oyuncu kaydeder**
 
-1. **Dışa aktar > İzleri ayır**'da yalnız kendi izini işaretle, **Ayır**'a bas.
-2. Bitince **Klasörü aç**'a bas, çıkan WAV'ı yolla.
+1. Gelen `.resonapaket` dosyasına çift tıkla ya da Resona'nın açılış ekranına bırak, **Projeyi kur**'a bas.
+2. Repliklerini kaydet. Bitince **Dosya > Kayıtlarımı gönder**.
 
-**Gelen sesi eklemek için**
+**Yönetmen birleştirir**
 
-1. **Düzelt**'i aç, WAV'ı pencereye bırak. Kendi izinde, doğru yerinde açılır.
-2. Projede aynı kişinin eski izi varsa **Sustur**, yoksa ses iki kez duyulur.
+1. Gelen dosyayı Resona'ya bırak, **Kayıtları ekle**'ye bas. Her kayıt kendi repliğine oturur, eskiler silinmez. Aynı dosyayı iki kez açmak bir şeyi bozmaz.
+2. Bir replik olmadıysa üstünde **Yeniden iste**'ye bas, notunu yaz, oyuncuya yeniden gönder. Oyuncu notunu repliğin üstünde görür.
+
+WhatsApp'tan yollarken **Belge** olarak ekle. Drive ya da WhatsApp adın sonuna `.zip` koyarsa sorun değil, Resona yine tanır.
+
+**Resona kullanmayandan ses gelirse:** **Düzelt**'i aç, WAV'ı pencereye bırak. Kendi izinde açılır, yerine sürükle.
+
+**Projenin tamamını başka bilgisayara taşımak için:** **Dosya > Projeyi kapat**, sonra `Belgeler\Resona` içindeki klasörün tamamını kopyala. Orada **Proje aç** ile içindeki `.resona` dosyasını seç.
+
+**Canlı Stüdyo (deneme aşamasında):** **Dosya > Oda aç** ile ekip aynı projede buluşur, kayıtlar dosya yollamadan yönetmene gelir. Oda bir sunucu ister; şu an hazır bir sunucumuz yok, o yüzden ekip paketini kullan.
 
 Kayıt yap'ta listenin üstünden kendi karakterini seçersen yalnız onun replikleri kalır. Resona bunu o bilgisayarda hatırlar.
 
@@ -149,9 +157,9 @@ Kayıt yap'ta listenin üstünden kendi karakterini seçersen yalnız onun repli
 ## Şimdilik olmayanlar
 
 - Kendi kendine güncelleme
+- Canlı Stüdyo için hazır sunucu
 - MP4 ve MOV dışındaki video biçimleri
 - VST eklentileri
-- İz başına sağ/sol (pan) ayarı ve klibe elle yumuşatma verme
 - Audition projesini (`.sesx`) Resona'da açmak
 - Mac ve Linux sürümü
 
